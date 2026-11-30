@@ -9158,6 +9158,19 @@ function scaleProps(el, f) { /* 글자 크기·선 굵기·그림자 등 mm 값�
 }
 /* contain: 디자인 전체를 비율 그대로 줄이거나 키워 새 쪽 안에 모두 (잘림 없음) / cover: 비율 그대로 새 쪽을 빈틈없이 (넘치는 곳 잘림) / keep: 크기 그대로
    A = 기준 위치 [가로 0·0.5·1, 세로 0·0.5·1]. 쪽 전체 배경은 새 쪽을 꽉 채우고, contain·keep에서는 쪽을 가로지르는 띠도 그 방향으로 늘림 */
+/* 11/30: 쪽 전체에 걸친 벡터 경로(계절 액자 바탕·테두리·언덕·물결)를 비율이 다른 크기로 바꿀 때 — 그냥 늘리면 둥근 모서리·물결이 한쪽으로 찌그러짐.
+   「9칸 나누기」: 가장자리 35% 안의 점은 그 가장자리에서의 거리를 (글자와 같은 배율 f로) 지키고, 가운데만 늘림. 경로가 절대 좌표(M L H V C S Q T Z)일 때만 — 아니면 예전처럼 늘림 */
+function slicePath(el, ow, oh, f) {
+  if (el.type !== 'path' || !el.d || !(el.vw > 0) || !(el.vh > 0) || !(ow > 0) || !(oh > 0) || !(el.w > 0) || !(el.h > 0)) return;
+  if (Math.abs((el.w / ow) / (el.h / oh) - 1) < 0.01 || /[^MLHVCSQTZ0-9eE.,\s+-]/.test(el.d)) return;
+  const ux = ow / el.vw, uy = oh / el.vh, vw2 = el.w / (ux * f), vh2 = el.h / (uy * f), m = 0.35 * Math.min(ow, oh), mx = m / ux, my = m / uy;
+  const map = (v, L, L2, mg) => { if (L2 - 2 * mg <= 0 || L - 2 * mg <= 0) return v * L2 / L; if (v <= mg) return v; if (v >= L - mg) return v + (L2 - L); return mg + (v - mg) * (L2 - 2 * mg) / (L - 2 * mg); };
+  const R = v => Math.round(v * 100) / 100, X = v => R(map(v, el.vw, vw2, mx)), Y = v => R(map(v, el.vh, vh2, my));
+  const toks = el.d.match(/[MLHVCSQTZ]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g); if (!toks) return;
+  let cmd = '', k = 0; const out = [];
+  for (const t of toks) { if (/^[A-Z]$/.test(t)) { cmd = t; k = 0; out.push(t); continue; } const v = Number(t); if (!cmd || cmd === 'Z') return; out.push(cmd === 'H' ? X(v) : cmd === 'V' ? Y(v) : (k % 2 === 0 ? X(v) : Y(v))); k++; }
+  el.d = out.join(' ').replace(/ ([MLHVCSQTZ]) /g, '$1').replace(/^([MLHVCSQTZ]) /, '$1'); el.vw = R(vw2); el.vh = R(vh2);
+}
 function resizeUniform(els, w0, h0, W, H, mode, A) {
   A = A || [0.5, 0.5]; const s = mode === 'keep' ? 1 : mode === 'contain' ? Math.min(W / w0, H / h0) : Math.max(W / w0, H / h0), ox = (W - w0 * s) * A[0], oy = (H - h0 * s) * A[1];
   els.forEach(el => {
@@ -9165,8 +9178,9 @@ function resizeUniform(els, w0, h0, W, H, mode, A) {
     const bandX = free && mode !== 'cover' && full(el.x, el.w, w0), bandY = free && mode !== 'cover' && full(el.y, el.h, h0), bg = free && full(el.x, el.w, w0) && full(el.y, el.h, h0);
     const sx_ = bg || bandX ? W / w0 : s, sy_ = bg || bandY ? H / h0 : s;
     if (el.pts) el.pts = el.pts.map(q => [r1(q[0] * sx_), r1(q[1] * sy_)]);
+    const ow = el.w, oh = el.h;
     el.x = r1(bg || bandX ? el.x * sx_ : ox + el.x * s); el.y = r1(bg || bandY ? el.y * sy_ : oy + el.y * s); el.w = r1(el.w * sx_); el.h = r1(el.h * sy_);
-    scaleProps(el, s);
+    slicePath(el, ow, oh, s); scaleProps(el, s);
   });
 }
 function resizeEls(els, w0, h0, W, H, mode, A) {
@@ -9196,8 +9210,9 @@ function resizeEls(els, w0, h0, W, H, mode, A) {
     list.forEach(el => {
       const ex = fx, ey = fy;
       if (el.pts) el.pts = el.pts.map(q => [r1(q[0] * ex), r1(q[1] * ey)]);
+      const ow = el.w, oh = el.h;
       el.x = r1(nx + (el.x - bx) * fx); el.y = r1(ny + (el.y - by) * fy); el.w = r1(el.w * ex); el.h = r1(el.h * ey);
-      scaleProps(el, f);
+      if (mode !== 'stretch' && (bandX || bandY)) slicePath(el, ow, oh, f); scaleProps(el, f);
     });
   });
 }
