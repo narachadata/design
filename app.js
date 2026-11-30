@@ -1796,61 +1796,10 @@ async function newsTplFrame() {
    소식지 엔진(다른 저장소)의 기본 템플릿은 고치지 않음 → 공방에서 계절마다 2개씩 「표지 바탕·본문 바탕」 그림을 만들어 한 문서(16쪽)로 열고,
    [템플릿으로 보내기]를 누르면 8종을 한꺼번에 엔진의 「공방」 템플릿으로 넣음(이 기기 소식지에 저장 — 다른 PC는 그 PC에서 한 번 더).
    엔진은 그림 위에 연한 판(표지 x60·위 약 74 · 본문 x48·위 56)을 깔고 글자를 얹으므로, 장식은 판 바깥(위·옆 테두리, 아래 띠)에 모음. 단위 px(가로 1080) → mm */
-/* 색: 11/30 디자인 전문가 검토 — 연한 강조색은 인쇄에서 점선이 사라져 한 단계 진하게, 바탕 아래색과 언덕이 같으면 언덕이 묻혀 갈라 놓음, 노랑·황토는 채도를 올려 탁함 막기, 어두운 바탕은 판 자리를 밝게 */
-const NEWS_SEASON = [
-  { name: '봄 · 튤립 정원', ac: '#EC8AA3', desc: '분홍 바탕 · 튤립 꽃밭', s: '봄', g: ['#FFF8F3', '#FCE1E6'], deco: '04', ground: ['#D9EEC4', '#B3DB94'], emo: ['1f337', '1f337', '1f331', '1f337'], dots: '#F7B8C6' },
-  { name: '봄 · 연두 새싹', ac: '#8CC665', desc: '연두 바탕 · 새싹과 네잎클로버', s: '봄', g: ['#F6FCEE', '#E6F5D6'], deco: '05', ground: ['#BFE3A0', '#86C25A'], emo: ['1f331', '1f340', '1f33f', '1f331'], dots: '#B9DE94' },
-  { name: '봄 · 벚꽃 꽃길', ac: '#E27A9A', desc: '하얀 꽃잎 날리는 3월 · 분홍 꽃길', s: '봄', g: ['#FFFBFC', '#F8E6EE'], deco: '03', ground: ['#F6D2DE', '#EDB2C6'], emo: ['1f338', '2728', '1f338'], dots: '#F4B7CB' },
-  { name: '봄 · 오월 소풍', ac: '#4FAA6E', desc: '어린이날 하늘과 클로버 들판', s: '봄', g: ['#EEF7FF', '#E3F4D9'], deco: '05', ground: ['#C5E6B5', '#8FCF8A', '#5DB872'], emo: ['1f388', '1f308', '1f340'], dots: '#A8D8F0' },
-  { name: '여름 · 시원한 바다', ac: '#5DB6E0', desc: '하늘색 바탕 · 조개와 파도', s: '여름', g: ['#ECF9FF', '#C4E9F8'], deco: '07', wave: ['#A6DDF2', '#6CC0E5', '#3A9CCF'], emo: ['26f1'], dots: '#9FD8F0' },
-  { name: '여름 · 해바라기 수박', ac: '#EE9F2A', desc: '노란 바탕 · 해바라기와 수박', s: '여름', g: ['#FFFCEC', '#FFF2C4'], deco: '08', ground: ['#C3E5A4', '#8DCB69'], emo: ['1f349', '1f349'], dots: '#FFD34D' },
-  { name: '여름 · 수국 비 갠 날', ac: '#7586D6', desc: '장마 사이 맑게 갠 6월 · 수국', s: '여름', g: ['#F4F5FF', '#DCE2F8'], deco: '06', wave: ['#C8D0F3', '#A5B1EA', '#8391DC'], emo: ['1f308', '2728'], dots: '#B9C3F2' },
-  { name: '여름 · 노을 해변', ac: '#E8735A', desc: '조개 줍는 저녁 바닷가', s: '여름', g: ['#FFF5EC', '#FFD9C6'], deco: '07', wave: ['#8CD8D1', '#4FBAB5'], sand: '#F5DDBA', emo: ['26f1', '1f30a'], dots: '#F6B49A' },
-  { name: '가을 · 은행잎 산책', ac: '#DE9B22', desc: '금빛 바탕 · 은행잎과 도토리', s: '가을', g: ['#FFF9E8', '#FBE6AE'], deco: '11', ground: ['#F5D46A', '#E2B23A'], emo: ['1f342', '1f330', '1f342'], dots: '#F2C94C' },
-  { name: '가을 · 코스모스 하늘', ac: '#B57FD6', desc: '연보라 바탕 · 코스모스와 잠자리', s: '가을', g: ['#F5F3FF', '#FCE5EE'], deco: '09', ground: ['#D2E8BC', '#A6D18A'], emo: ['1f342'], dots: '#F3A9C7' },
-  { name: '가을 · 단풍 동산', ac: '#D4572E', desc: '빨갛게 물든 10월 동산', s: '가을', g: ['#FFF8EC', '#F8D7B4'], deco: '10', ground: ['#F5B27E', '#E8854E'], emo: ['1f341', '1f342', '1f341'], dots: '#F2A36B' },
-  { name: '가을 · 한가위 달밤', ac: '#F3C969', desc: '달 뜬 추석 밤 · 금빛 별', s: '가을', g: ['#2C2752', '#54467A'], ground: ['#7C66A0', '#5E4B85'], emo: ['1f319', '1f330', '1f34e'], stars: '#F3C969', dark: true },
-  { name: '겨울 · 눈 내리는 밤', ac: '#9DB7F0', desc: '남색 밤하늘 · 눈송이와 눈사람', s: '겨울', g: ['#1F2B5C', '#3D5194'], deco: '01', ground: ['#E9F1FF', '#FFFFFF'], emo: ['26c4', '1f384'], snow: true, dark: true },
-  { name: '겨울 · 크리스마스', ac: '#C94848', desc: '따뜻한 미색 · 호랑가시와 트리', s: '겨울', g: ['#FFF7EF', '#F8E7DD'], deco: '12', ground: ['#EEF2F5', '#FFFFFF'], emo: ['1f384', '1f381', '1f384'], dots: '#E6A3A3', sparkle: true },
-  { name: '겨울 · 설날 색동', ac: '#D0506E', desc: '1월 새해 설빔 · 색동 언덕', s: '겨울', g: ['#F4FAF7', '#DCEFE6'], deco: '01', ground: ['#F4B6C2', '#FFE19A', '#A9D9F0'], emo: ['1f31f', '2728'], dots: '#F4B6C2' },
-  { name: '겨울 · 홍매화 설경', ac: '#B8346A', desc: '눈 속에 핀 2월 매화', s: '겨울', g: ['#FFFBF8', '#F2E6EE'], deco: '02', ground: ['#F3EEF6', '#FFFFFF'], emo: ['2744', '2728'], dots: '#E79AB8' },
-];
+const NEWS_SEASON = NC.seasonFrame.list;  /* 16종 색·장식은 templates8.js (일반 템플릿과 함께 씀) */
 function newsSeasonEls(sp, H, part, si) {
-  const mm = v => Math.round(v * 25.4 / 96 * 100) / 100, W = 1080, cover = part === 'cover', out = [];
-  let seed = 7 + si * 31 + (cover ? 0 : 101); const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
-  const P = (d, vw, vh, x, y, w, h, st) => out.push(Object.assign({ id: uid(), type: 'path', d, vw, vh, x: mm(x), y: mm(y), w: mm(w), h: mm(h), rot: 0, fill: '#ffffff', stroke: '', strokeW: 0, opacity: 1, name: '' }, st));
-  const IMG = (src, x, y, w, h, st) => out.push(Object.assign({ id: uid(), type: 'image', src, x: mm(x), y: mm(y), w: mm(w), h: mm(h), rot: 0, fit: 'contain', pos: '50% 50%', flip: false, radius: 0, opacity: 1, name: '' }, st));
-  const DOT = (x, y, r, c, op) => out.push({ id: uid(), type: 'shape', kind: 'ellipse', x: mm(x - r), y: mm(y - r), w: mm(2 * r), h: mm(2 * r), rot: 0, fill: c, stroke: '', strokeW: 0, radius: 0, opacity: op, name: '점' });
-  /* 바탕 그라데이션 */
-  P(`M0 0H${W}V${H}H0Z`, W, H, 0, 0, W, H, { fillType: 'gradient', g1: sp.g[0], g2: sp.g[1], gAngle: 90, name: '바탕' });
-  /* 은은한 점 (판 바깥 테두리에 주로) */
-  const band = Math.round(Math.max(130, Math.min(280, H * 0.125))), gy = H - band;
-  if (sp.dots) for (let i = 0; i < 26; i++) { const side = i % 4, x = side === 0 ? rnd() * 52 : side === 1 ? W - rnd() * 52 : 80 + rnd() * (W - 160), y = side < 2 ? 80 + rnd() * (gy - 120) : (side === 2 ? rnd() * 50 : gy - 30 - rnd() * 40); DOT(x, y, 3 + rnd() * 6, sp.dots, 0.55 + rnd() * 0.3); }
-  if (sp.dark) { const [x, y, w, h] = cover ? [52, Math.round(H * 0.055) - 8, W - 104, (H === 1080 ? 900 : H === 1920 ? 1640 : 1180) - Math.round(H * 0.055) + 16]  /* 엔진 표지 판: x60 · 위 H×0.055 · 아래 900/1180/1640 */ : (H === 1920 ? [56, 94, W - 112, H - 278] : [42, 50, W - 84, H - 184]), r = 44;  /* 엔진 본문 판: 1:1·4:5 = 48·56·W-96·H-196, 9:16 = 62·100·W-124·H-290 (조금 안쪽 크게) */ P(`M${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h - r}Q${x + w} ${y + h} ${x + w - r} ${y + h}H${x + r}Q${x} ${y + h} ${x} ${y + h - r}V${y + r}Q${x} ${y} ${x + r} ${y}Z`, W, H, 0, 0, W, H, { fill: '#F4F6FF', name: '판 자리(밝게)' }); }  /* 어두운 바탕: 엔진의 연한 판(90%) 밑이 비쳐 탁해지지 않게 판 자리만 밝게 */
-  if (sp.snow) for (let i = 0; i < 70; i++) DOT(rnd() * W, rnd() * (gy + 20), 1.5 + rnd() * 4.5, '#FFFFFF', 0.35 + rnd() * 0.5);
-  if (sp.sparkle) [[40, 120], [W - 50, 220], [30, gy - 160], [W - 40, gy - 90]].forEach(([x, y], k) => IMG('assets/emoji/emoji_u2728.svg', x - 24, y - 24, 48 - k * 4, 48 - k * 4, { opacity: 0.85, name: '반짝' }));
-  /* 액자 테두리 선 (판 바깥 옆·위에 보임, 아래는 언덕 뒤로) */
-  { const m = cover ? 24 : 20, r = 34, x1 = W - m, y1 = H - m; P(`M${m + r} ${m}H${x1 - r}Q${x1} ${m} ${x1} ${m + r}V${y1 - r}Q${x1} ${y1} ${x1 - r} ${y1}H${m + r}Q${m} ${y1} ${m} ${y1 - r}V${m + r}Q${m} ${m} ${m + r} ${m}Z`, W, H, 0, 0, W, H, { fill: '', stroke: sp.ac, strokeW: Math.round(3.2 * 25.4 / 96 * 100) / 100, dash: '', opacity: sp.dark ? 0.75 : 0.6, name: '테두리' }); P(`M${m + 10 + r} ${m + 10}H${x1 - 10 - r}Q${x1 - 10} ${m + 10} ${x1 - 10} ${m + 10 + r}V${y1 - 10 - r}Q${x1 - 10} ${y1 - 10} ${x1 - 10 - r} ${y1 - 10}H${m + 10 + r}Q${m + 10} ${y1 - 10} ${m + 10} ${y1 - 10 - r}V${m + 10 + r}Q${m + 10} ${m + 10} ${m + 10 + r} ${m + 10}Z`, W, H, 0, 0, W, H, { fill: '', stroke: sp.ac, strokeW: Math.round(1.4 * 25.4 / 96 * 100) / 100, dash: '6 6', opacity: sp.dark ? 0.6 : 0.45, name: '테두리' }); }
-  /* 위 모서리 계절 장식 (오른쪽 · 왼쪽은 뒤집어서) */
-  const dw = cover ? 400 : 330, dh = dw * 0.8, src = sp.deco ? `assets/deco/season-${sp.deco}.svg` : '';
-  if (src) { IMG(src, W - dw + 18, -14, dw, dh, { name: '계절 장식' }); IMG(src, -18, -14, dw, dh, { flip: true, name: '계절 장식' }); }
-  if (sp.moon) { const ms = cover ? 190 : 150; IMG('assets/emoji/emoji_u1f319.svg', W - ms - 6, -ms * 0.18, ms, ms, { name: '보름달' }); }
-  if (sp.stars) for (let i = 0; i < 34; i++) { const side = i % 3, x = side === 0 ? 8 + rnd() * 40 : side === 1 ? W - 8 - rnd() * 40 : 60 + rnd() * (W - 300), y = side < 2 ? 70 + rnd() * (gy - 120) : 8 + rnd() * 48; DOT(x, y, 1.6 + rnd() * 3.2, sp.stars, 0.55 + rnd() * 0.4); }
-  /* 아래 띠: 언덕 두 겹 또는 물결 세 겹 */
-  if (sp.wave) {
-    sp.wave.forEach((c, k) => { const y0 = gy + 18 + k * 34, amp = 16 - k * 3, per = 180 - k * 20, off = k * 50; let d = `M0 ${y0}`; for (let x = -off; x < W + per; x += per) d += ` Q${x + per / 4} ${y0 - amp} ${x + per / 2} ${y0} T${x + per} ${y0}`; d += ` V${H} H0 Z`; P(d, W, H, 0, 0, W, H, { fill: c, name: '물결' }); });
-    if (sp.sand) P(`M0 ${H - 46} C${W * 0.3} ${H - 62} ${W * 0.65} ${H - 34} ${W} ${H - 52} V${H} H0 Z`, W, H, 0, 0, W, H, { fill: sp.sand, name: '모래' });
-  } else if (sp.ground) {
-    const [c1, c2] = sp.ground;
-    P(`M0 ${gy + 34} C${W * 0.22} ${gy - 26} ${W * 0.46} ${gy + 44} ${W * 0.7} ${gy + 6} S${W * 0.94} ${gy - 8} ${W} ${gy + 18} V${H} H0 Z`, W, H, 0, 0, W, H, { fill: c1, name: '언덕' });
-    P(`M0 ${gy + 78} C${W * 0.3} ${gy + 34} ${W * 0.55} ${gy + 96} ${W * 0.8} ${gy + 54} S${W} ${gy + 60} ${W} ${gy + 70} V${H} H0 Z`, W, H, 0, 0, W, H, { fill: c2, name: '언덕' });
-    if (sp.ground[2]) P(`M0 ${gy + 118} C${W * 0.25} ${gy + 92} ${W * 0.5} ${gy + 132} ${W * 0.75} ${gy + 104} S${W} ${gy + 108} ${W} ${gy + 114} V${H} H0 Z`, W, H, 0, 0, W, H, { fill: sp.ground[2], name: '언덕' });
-  }
-  /* 아래 띠 그림 (가운데 도장 이름 자리는 비움) */
-  const es = sp.emo || [], n = es.length, sz = cover ? 96 : 84, yE = gy + (sp.wave ? -sz * 0.55 : 6);
-  es.forEach((e, k) => { const left = k % 2 === 0, j = Math.floor(k / 2), x = left ? 44 + j * (sz * 1.05) : W - 44 - sz - j * (sz * 1.05), s = sz * (1 - j * 0.12); IMG(`assets/emoji/emoji_u${e}.svg`, x, yE + (sz - s), s, s, { name: '계절 그림' }); });
-  if (cover && src) { IMG(src, W - dw * 0.8 + 10, H - dh * 0.8 + 10, dw * 0.8, dh * 0.8, { flipV: true, opacity: sp.dark ? 0.9 : 0.75, name: '계절 장식' }); }
-  return out;
+  const cover = part === 'cover', W = 1080, light = !sp.dark ? null : cover ? [52, Math.round(H * 0.055) - 8, W - 104, (H === 1080 ? 900 : H === 1920 ? 1640 : 1180) - Math.round(H * 0.055) + 16]  /* 엔진 표지 판: x60 · 위 H×0.055 · 아래 900/1180/1640 */ : (H === 1920 ? [56, 94, W - 112, H - 278] : [42, 50, W - 84, H - 184]);  /* 엔진 본문 판: 1:1·4:5 = 48·56·W-96·H-196, 9:16 = 62·100·W-124·H-290 (조금 안쪽 크게) */
+  return NC.seasonFrame.els(sp, H, { k: 25.4 / 96, cover, si, uid, light });
 }
 async function newsSeasonPack() {
   let w; try { w = await newsEngine(); } catch (e) { return; }
