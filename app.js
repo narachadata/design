@@ -1669,6 +1669,7 @@ function renderNewsSide(body) {
   <h3>소식지 템플릿</h3>
   <button class="btn full" id="nwTplPick"><svg class="ic"><use href="#i-tpl"/></svg>템플릿 고르기</button>
   <div class="row" style="gap:6px;margin-top:6px"><button class="btn sm" id="nwTplFrame" style="flex:1">템플릿 틀 만들기</button><button class="btn sm" id="nwTplSend" style="flex:1">템플릿으로 보내기</button></div>
+  <button class="btn sm full" id="nwTplSeason" style="margin-top:6px" title="봄·여름·가을·겨울 2개씩 — 표지·본문 바탕 16쪽을 열고, [템플릿으로 보내기]로 소식지에 한꺼번에">🌸 계절 템플릿 8종 만들기</button>
   <p class="hint">공방에서 표지·본문 바탕을 직접 꾸며 소식지 템플릿으로 쓸 수 있습니다. <b>템플릿 틀 만들기</b> → 파란 안내 칸(내용이 들어가는 자리) 바깥을 꾸미기 → <b>템플릿으로 보내기</b>. 안내 칸은 보낼 때 빠집니다.</p>
   <h3>디자인</h3>
   <button class="btn primary full" id="nwImport"><svg class="ic"><use href="#i-news"/></svg>공방 디자인으로 가져오기</button>
@@ -1686,7 +1687,7 @@ function renderNewsSide(body) {
     const id = (e.target.closest('button') || {}).id;
     if (id === 'nwOpenProg') { window.open(NC.news.ENGINE, 'naracha_news'); return; }
     if (id === 'nwImport') newsImport(false); else if (id === 'nwTvDoc') newsImport(true); else if (id === 'nwRe') newsReimport(); else if (id === 'nwSync') newsSync(false);
-    else if (id === 'nwTplPick') newsGo('tplGrid'); else if (id === 'nwTplFrame') newsTplFrame(); else if (id === 'nwTplSend') newsTplSend();
+    else if (id === 'nwTplPick') newsGo('tplGrid'); else if (id === 'nwTplFrame') newsTplFrame(); else if (id === 'nwTplSend') newsTplSend(); else if (id === 'nwTplSeason') newsSeasonPack();
     else if (id === 'nwPng' || id === 'nwPdf') { if (!doc.news && !window.confirm('지금 문서는 소식지가 아닙니다. 지금 문서를 그대로 내보낼까요? (소식지는 먼저 [공방 디자인으로 가져오기])')) return; setNewsMode(false); openDownload(id === 'nwPng' ? 'png' : 'pdfhq'); }
     else if (id === 'nwVideo') newsVideo();
   };
@@ -1791,12 +1792,83 @@ async function newsTplFrame() {
   newsMode = false; $('#stage').classList.remove('newsmode'); zoom = 0; renderAll(); fitCanvas(); updateSaveBadge(); sideTab = 'news'; renderRail(); renderSide();
   toast('소식지 템플릿 틀을 만들었습니다 — 1쪽은 표지 바탕, 2쪽은 본문 바탕입니다. 배경·사진·요소로 파란 칸 바깥을 꾸민 뒤 [템플릿으로 보내기]를 누르세요');
 }
+/* ---- 소식지 계절 템플릿 8종 (11/30 팀장님 「소식지 템플릿 계절별로 2개씩 더」) ----
+   소식지 엔진(다른 저장소)의 기본 템플릿은 고치지 않음 → 공방에서 계절마다 2개씩 「표지 바탕·본문 바탕」 그림을 만들어 한 문서(16쪽)로 열고,
+   [템플릿으로 보내기]를 누르면 8종을 한꺼번에 엔진의 「공방」 템플릿으로 넣음(이 기기 소식지에 저장 — 다른 PC는 그 PC에서 한 번 더).
+   엔진은 그림 위에 연한 판(표지 x60·위 약 74 · 본문 x48·위 56)을 깔고 글자를 얹으므로, 장식은 판 바깥(위·옆 테두리, 아래 띠)에 모음. 단위 px(가로 1080) → mm */
+const NEWS_SEASON = [
+  { name: '봄 · 튤립 정원', ac: '#F29BB0', desc: '분홍 바탕 · 튤립 꽃밭', s: '봄', g: ['#FFF8F3', '#FCE1E6'], deco: '04', ground: ['#D9EEC4', '#B3DB94'], emo: ['1f337', '1f337', '1f331', '1f337'], dots: '#F7B8C6' },
+  { name: '봄 · 연두 새싹', ac: '#8CC665', desc: '연두 바탕 · 새싹과 네잎클로버', s: '봄', g: ['#F6FCEE', '#DDF1CB'], deco: '05', ground: ['#CDE8B0', '#9ACF76'], emo: ['1f331', '1f340', '1f33f', '1f331'], dots: '#B9DE94' },
+  { name: '여름 · 시원한 바다', ac: '#5DB6E0', desc: '하늘색 바탕 · 조개와 파도', s: '여름', g: ['#ECF9FF', '#C4E9F8'], deco: '07', wave: ['#A6DDF2', '#6CC0E5', '#3A9CCF'], emo: ['26f1'], dots: '#9FD8F0' },
+  { name: '여름 · 해바라기 수박', ac: '#F2B635', desc: '노란 바탕 · 해바라기와 수박', s: '여름', g: ['#FFFCEC', '#FFEFB3'], deco: '08', ground: ['#C3E5A4', '#8DCB69'], emo: ['1f349', '1f349'], dots: '#FFD34D' },
+  { name: '가을 · 은행잎 산책', ac: '#E3A83A', desc: '금빛 바탕 · 은행잎과 도토리', s: '가을', g: ['#FFF9E8', '#FAE3A8'], deco: '11', ground: ['#F0D184', '#DDB052'], emo: ['1f342', '1f330', '1f342'], dots: '#F2C94C' },
+  { name: '가을 · 코스모스 하늘', ac: '#C99BE0', desc: '연보라 바탕 · 코스모스와 잠자리', s: '가을', g: ['#F5F3FF', '#FCE5EE'], deco: '09', ground: ['#D2E8BC', '#A6D18A'], emo: ['1f342'], dots: '#F3A9C7' },
+  { name: '겨울 · 눈 내리는 밤', ac: '#9DB7F0', desc: '남색 밤하늘 · 눈송이와 눈사람', s: '겨울', g: ['#1F2B5C', '#3D5194'], deco: '01', ground: ['#E9F1FF', '#FFFFFF'], emo: ['26c4', '1f384'], snow: true, dark: true },
+  { name: '겨울 · 크리스마스', ac: '#C94848', desc: '따뜻한 미색 · 호랑가시와 트리', s: '겨울', g: ['#FFF7EF', '#F6E0D4'], deco: '12', ground: ['#EEF2F5', '#FFFFFF'], emo: ['1f384', '1f381', '1f384'], dots: '#E6A3A3', sparkle: true },
+];
+function newsSeasonEls(sp, H, part, si) {
+  const mm = v => Math.round(v * 25.4 / 96 * 100) / 100, W = 1080, cover = part === 'cover', out = [];
+  let seed = 7 + si * 31 + (cover ? 0 : 101); const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+  const P = (d, vw, vh, x, y, w, h, st) => out.push(Object.assign({ id: uid(), type: 'path', d, vw, vh, x: mm(x), y: mm(y), w: mm(w), h: mm(h), rot: 0, fill: '#ffffff', stroke: '', strokeW: 0, opacity: 1, name: '' }, st));
+  const IMG = (src, x, y, w, h, st) => out.push(Object.assign({ id: uid(), type: 'image', src, x: mm(x), y: mm(y), w: mm(w), h: mm(h), rot: 0, fit: 'contain', pos: '50% 50%', flip: false, radius: 0, opacity: 1, name: '' }, st));
+  const DOT = (x, y, r, c, op) => out.push({ id: uid(), type: 'shape', kind: 'ellipse', x: mm(x - r), y: mm(y - r), w: mm(2 * r), h: mm(2 * r), rot: 0, fill: c, stroke: '', strokeW: 0, radius: 0, opacity: op, name: '점' });
+  /* 바탕 그라데이션 */
+  P(`M0 0H${W}V${H}H0Z`, W, H, 0, 0, W, H, { fillType: 'gradient', g1: sp.g[0], g2: sp.g[1], gAngle: 90, name: '바탕' });
+  /* 은은한 점 (판 바깥 테두리에 주로) */
+  const band = Math.round(Math.max(130, Math.min(280, H * 0.125))), gy = H - band;
+  if (sp.dots) for (let i = 0; i < 26; i++) { const side = i % 4, x = side === 0 ? rnd() * 52 : side === 1 ? W - rnd() * 52 : 80 + rnd() * (W - 160), y = side < 2 ? 80 + rnd() * (gy - 120) : (side === 2 ? rnd() * 50 : gy - 30 - rnd() * 40); DOT(x, y, 3 + rnd() * 6, sp.dots, 0.55 + rnd() * 0.3); }
+  if (sp.dark) { const [x, y, w, h] = cover ? [52, Math.round(H * 0.055) - 8, W - 104, (H === 1080 ? 900 : H === 1920 ? 1640 : 1180) - Math.round(H * 0.055) + 16]  /* 엔진 표지 판: x60 · 위 H×0.055 · 아래 900/1180/1640 */ : (H === 1920 ? [56, 94, W - 112, H - 278] : [42, 50, W - 84, H - 184]), r = 44;  /* 엔진 본문 판: 1:1·4:5 = 48·56·W-96·H-196, 9:16 = 62·100·W-124·H-290 (조금 안쪽 크게) */ P(`M${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h - r}Q${x + w} ${y + h} ${x + w - r} ${y + h}H${x + r}Q${x} ${y + h} ${x} ${y + h - r}V${y + r}Q${x} ${y} ${x + r} ${y}Z`, W, H, 0, 0, W, H, { fill: '#F4F6FF', name: '판 자리(밝게)' }); }  /* 어두운 바탕: 엔진의 연한 판(90%) 밑이 비쳐 탁해지지 않게 판 자리만 밝게 */
+  if (sp.snow) for (let i = 0; i < 70; i++) DOT(rnd() * W, rnd() * (gy + 20), 1.5 + rnd() * 4.5, '#FFFFFF', 0.35 + rnd() * 0.5);
+  if (sp.sparkle) [[40, 120], [W - 50, 220], [30, gy - 160], [W - 40, gy - 90]].forEach(([x, y], k) => IMG('assets/emoji/emoji_u2728.svg', x - 24, y - 24, 48 - k * 4, 48 - k * 4, { opacity: 0.85, name: '반짝' }));
+  /* 액자 테두리 선 (판 바깥 옆·위에 보임, 아래는 언덕 뒤로) */
+  { const m = cover ? 24 : 20, r = 34, x1 = W - m, y1 = H - m; P(`M${m + r} ${m}H${x1 - r}Q${x1} ${m} ${x1} ${m + r}V${y1 - r}Q${x1} ${y1} ${x1 - r} ${y1}H${m + r}Q${m} ${y1} ${m} ${y1 - r}V${m + r}Q${m} ${m} ${m + r} ${m}Z`, W, H, 0, 0, W, H, { fill: '', stroke: sp.ac, strokeW: Math.round(3.2 * 25.4 / 96 * 100) / 100, dash: '', opacity: sp.dark ? 0.75 : 0.6, name: '테두리' }); P(`M${m + 10 + r} ${m + 10}H${x1 - 10 - r}Q${x1 - 10} ${m + 10} ${x1 - 10} ${m + 10 + r}V${y1 - 10 - r}Q${x1 - 10} ${y1 - 10} ${x1 - 10 - r} ${y1 - 10}H${m + 10 + r}Q${m + 10} ${y1 - 10} ${m + 10} ${y1 - 10 - r}V${m + 10 + r}Q${m + 10} ${m + 10} ${m + 10 + r} ${m + 10}Z`, W, H, 0, 0, W, H, { fill: '', stroke: sp.ac, strokeW: Math.round(1.4 * 25.4 / 96 * 100) / 100, dash: '6 6', opacity: sp.dark ? 0.6 : 0.45, name: '테두리' }); }
+  /* 위 모서리 계절 장식 (오른쪽 · 왼쪽은 뒤집어서) */
+  const dw = cover ? 400 : 330, dh = dw * 0.8, src = `assets/deco/season-${sp.deco}.svg`;
+  IMG(src, W - dw + 18, -14, dw, dh, { name: '계절 장식' }); IMG(src, -18, -14, dw, dh, { flip: true, name: '계절 장식' });
+  /* 아래 띠: 언덕 두 겹 또는 물결 세 겹 */
+  if (sp.wave) {
+    sp.wave.forEach((c, k) => { const y0 = gy + 18 + k * 34, amp = 16 - k * 3, per = 180 - k * 20, off = k * 50; let d = `M0 ${y0}`; for (let x = -off; x < W + per; x += per) d += ` Q${x + per / 4} ${y0 - amp} ${x + per / 2} ${y0} T${x + per} ${y0}`; d += ` V${H} H0 Z`; P(d, W, H, 0, 0, W, H, { fill: c, name: '물결' }); });
+  } else if (sp.ground) {
+    const [c1, c2] = sp.ground;
+    P(`M0 ${gy + 34} C${W * 0.22} ${gy - 26} ${W * 0.46} ${gy + 44} ${W * 0.7} ${gy + 6} S${W * 0.94} ${gy - 8} ${W} ${gy + 18} V${H} H0 Z`, W, H, 0, 0, W, H, { fill: c1, name: '언덕' });
+    P(`M0 ${gy + 78} C${W * 0.3} ${gy + 34} ${W * 0.55} ${gy + 96} ${W * 0.8} ${gy + 54} S${W} ${gy + 60} ${W} ${gy + 70} V${H} H0 Z`, W, H, 0, 0, W, H, { fill: c2, name: '언덕' });
+  }
+  /* 아래 띠 그림 (가운데 도장 이름 자리는 비움) */
+  const es = sp.emo || [], n = es.length, sz = cover ? 96 : 84, yE = gy + (sp.wave ? -sz * 0.55 : 6);
+  es.forEach((e, k) => { const left = k % 2 === 0, j = Math.floor(k / 2), x = left ? 44 + j * (sz * 1.05) : W - 44 - sz - j * (sz * 1.05), s = sz * (1 - j * 0.12); IMG(`assets/emoji/emoji_u${e}.svg`, x, yE + (sz - s), s, s, { name: '계절 그림' }); });
+  if (cover) { IMG(src, W - dw * 0.8 + 10, H - dh * 0.8 + 10, dw * 0.8, dh * 0.8, { flipV: true, opacity: sp.dark ? 0.9 : 0.75, name: '계절 장식' }); }
+  return out;
+}
+async function newsSeasonPack() {
+  let w; try { w = await newsEngine(); } catch (e) { return; }
+  const ratio = (w.S && w.S.ratio) || '45', G = newsGeom(ratio), mm = v => Math.round(v * 25.4 / 96 * 100) / 100;
+  if (doc.pages.some(p => p.els.length) && !window.confirm(`소식지 계절 템플릿 8종(계절마다 2개 · ${{ '45': '4:5', '11': '1:1', '916': '9:16' }[ratio] || ratio})을 새 문서로 엽니다. 지금 문서를 닫을까요? (${keepNote()})`)) return;
+  await keepCurrentDoc(); await store.disconnect();
+  const nd = newDoc(['custom', '소식지 템플릿', mm(1080), mm(G.H)]);
+  nd.name = '소식지 계절 템플릿 8종'; nd.fmt = ratio === '11' ? 'nl-sq' : ratio === '916' ? 'nl-916' : 'nl-45';
+  nd.pages = []; NEWS_SEASON.forEach((sp, si) => ['cover', 'bg'].forEach(part => { const p = newPage(sp.g[0]); p.label = `${sp.name} — ${part === 'cover' ? '표지 바탕' : '본문 바탕'}`; p.nlTpl = { name: sp.name, part, desc: sp.desc }; p.els = newsSeasonEls(sp, G.H, part, si); nd.pages.push(p); }));
+  nd.calendar = doc.calendar; nd.holidays = doc.holidays; nd.rules = doc.rules;
+  doc = nd; hist = []; histMeta = []; hptr = -1; cur = 0; sel = []; $('#pname').value = doc.name; commit(); clearTimeout(fileTimer);
+  newsMode = false; $('#stage').classList.remove('newsmode'); zoom = 0; renderAll(); fitCanvas(); updateSaveBadge(); sideTab = 'news'; renderRail(); renderSide();
+  toast('소식지 계절 템플릿 8종(16쪽 — 표지 바탕·본문 바탕)을 열었습니다. 마음에 안 드는 곳은 고친 뒤 [템플릿으로 보내기]를 누르면 8종이 한꺼번에 들어갑니다');
+}
+/* [템플릿으로 보내기] — 계절 템플릿 문서(쪽에 nlTpl 표시)면 8종을 한꺼번에. 같은 이름이 이미 있으면 건너뜀 */
+async function newsSeasonSend(w, toURL) {
+  const have = new Set(((w.NL_CUSTOM || [])).map(t => t.name)), groups = new Map();
+  doc.pages.forEach(p => { if (!p.nlTpl || p.hide) return; const g = groups.get(p.nlTpl.name) || { name: p.nlTpl.name, desc: p.nlTpl.desc }; g[p.nlTpl.part] = p; groups.set(p.nlTpl.name, g); });
+  const todo = [...groups.values()].filter(g => g.cover && g.bg), skip = todo.filter(g => have.has(g.name)), go = todo.filter(g => !have.has(g.name));
+  if (!go.length) { toast(skip.length ? `계절 템플릿 ${skip.length}종은 이 기기 소식지에 이미 있습니다 (소식지 「템플릿 고르기」 → 공방)` : '보낼 템플릿 쪽(표지·본문 짝)이 없습니다', !skip.length); return; }
+  let n = 0; for (const g of go) { setStatus(`계절 템플릿 보내는 중 ${n + 1}/${go.length} — ${g.name}`); const cover = await toURL(g.cover), bg = await toURL(g.bg); await w.nlAddTemplate({ name: g.name, cover, bg, panel: true, coverText: true, desc: g.desc + ' · 공방 계절 템플릿' }); n++; }
+  toast(`계절 템플릿 ${n}종을 소식지에 넣었습니다${skip.length ? ` (이미 있던 ${skip.length}종은 건너뜀)` : ''} — 「템플릿 고르기」 → 공방에서 고르세요`);
+  newsGo('tplGrid');
+}
 async function newsTplSend() {
   if (!doc.pages.length) return;
   let w; try { w = await newsEngine(); } catch (e) { return; }
   if (typeof w.nlAddTemplate !== 'function') { toast('소식지 프로그램이 예전 판입니다. 새로 고친 뒤 다시 해 주세요', true); return; }
   const ratio = (w.S && w.S.ratio) || '45', G = newsGeom(ratio), want = 1080 / G.H, have = doc.w / doc.h;
   if (Math.abs(want - have) > 0.03 && !window.confirm(`이 문서 비율(${doc.w.toFixed(0)}×${doc.h.toFixed(0)}mm)이 소식지 비율(1080×${G.H})과 달라 가장자리가 잘릴 수 있습니다. 그래도 보낼까요?`)) return;
+  if (doc.pages.some(p => p.nlTpl)) { const dpi = 1080 * 25.4 / doc.w, toURL = async pg => { const c = await renderPageCanvas(Object.assign({}, pg, { els: pg.els.filter(e => e.role !== 'nlguide') }), dpi, 'thumb', '#ffffff'); const u = c.toDataURL('image/jpeg', 0.9); c.width = c.height = 0; return u; }; try { await newsSeasonSend(w, toURL); } catch (e) { toast('템플릿을 보내지 못했습니다: ' + e.message, true); } finally { setStatus(''); } return; }  /* 계절 템플릿 8종 문서 */
   const name = window.prompt('소식지 템플릿 이름', (doc.name || '공방 템플릿').replace(/^소식지 템플릿\s*/, '') || '공방 템플릿'); if (name == null) return;
   const panel = window.confirm('본문 바탕 위에 흰 판을 깔아 글씨가 잘 보이게 할까요?\n(확인 = 흰 판 깔기 · 취소 = 바탕 그림 위에 바로 글씨)');
   setStatus('소식지 템플릿 그림을 만드는 중…');
