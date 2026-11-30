@@ -580,7 +580,7 @@ const mmHasTok = e => !!e && ((e.type === 'text' && MM_TEST.test(e.text || '')) 
 /* 11/27 메일머지 사진 자리: 그림 요소에 mmPhoto — 사람마다 명단의 사진(w.p, 관리프로그램 사진을 칸 크기에 맞게 줄여 문서 그림으로)으로 바꿔 찍음. 사진이 없는 사람은 그 자리를 비움(다른 아이 사진이 찍히지 않게) */
 const mmPhotoSlot = e => !!e && e.type === 'image' && !!e.mmPhoto;
 const mmPhEl = (e, who, mode) => !who || !mmPhotoSlot(e) ? e : typeof who.p === 'string' && /^a:[\w-]{1,40}$/.test(who.p) ? Object.assign({}, e, { src: who.p, srcOrig: undefined, crop: undefined, _mmp: 1 }) : Object.assign({}, e, mode === 'edit' ? { src: '', _mmp: 1 } : { opacity: 0, _mmp: 1 });
-function mmUsed(pages) { return (pages || (doc && doc.pages) || []).some(p => (p.els || []).some(e => mmPhotoSlot(e) || (e.type === 'text' && MM_TEST.test(e.text || '')) || (e.type === 'tbl' && MM_TEST.test(JSON.stringify(e.rows || ''))))); }
+function mmUsed(pages) { if (doc && doc.book && doc.book.on && !doc.book.bookMode) { try { const B = book(); if (MM_TEST.test(String(B.header || '') + String(B.footer || ''))) return true; } catch (e) {} } return (pages || (doc && doc.pages) || []).some(p => (p.els || []).some(e => mmPhotoSlot(e) || (e.type === 'text' && MM_TEST.test(e.text || '')) || (e.type === 'tbl' && MM_TEST.test(JSON.stringify(e.rows || ''))))); }
 const mmWhoWord = () => (doc && doc.merge && doc.merge.cols ? '명단' : '재원생');  /* 엑셀 명단은 「명단 N명」 */
 const mmActive = () => mmUsed() && mmList().length > 0;
 function mmFill(html, who, mark) {
@@ -6559,6 +6559,7 @@ const mmDynOf = pg => (pg.els || []).filter(e => !elHidden(e) && (mmPhotoSlot(e)
 function mmBox(e) { const a = (Number(e.rot) || 0) * Math.PI / 180, cx = e.x + e.w / 2, cy = e.y + e.h / 2, hw = (Math.abs(Math.cos(a)) * e.w + Math.abs(Math.sin(a)) * e.h) / 2 + 2, hh = (Math.abs(Math.sin(a)) * e.w + Math.abs(Math.cos(a)) * e.h) / 2 + 2; return [cx - hw, cy - hh, cx + hw, cy + hh]; }
 function mmFastOK(pg) {
   const dyn = mmDynOf(pg); if (!dyn.length) return false; const els = pg.els || [];
+  try { const mh = masterHTML(pg); if (mh && mh.indexOf('{') >= 0 && MM_TEST.test(mh)) return false; } catch (e) {}  /* 11/30 머리글·바닥글(책자)에 쓴 {이름} — 바탕 층에 글자 그대로 찍히던 것 → 한 장씩 */
   if (dyn.some(e => (e.blend && e.blend !== 'normal') || e.group && els.some(x => x.group === e.group && !dyn.includes(x)))) return false;
   for (const d of dyn) { const i = els.indexOf(d), b = mmBox(d); for (let j = i + 1; j < els.length; j++) { const o = els[j]; if (dyn.includes(o) || elHidden(o)) continue; const c = mmBox(o); if (c[0] < b[2] && c[2] > b[0] && c[1] < b[3] && c[3] > b[1]) return false; } }
   return true;
