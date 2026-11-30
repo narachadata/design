@@ -22,7 +22,7 @@ const LIST = [
   { name: '겨울 · 홍매화 설경', ac: '#B8346A', desc: '눈 속에 핀 2월 매화', s: '겨울', g: ['#FFFBF8', '#F2E6EE'], deco: '02', ground: ['#F3EEF6', '#FFFFFF'], emo: ['2744', '2728'], dots: '#E79AB8' },
 ];
 function els(sp, H, o) {
-  o = o || {}; const K = o.k || 25.4 / 96, mm = v => Math.round(v * K * 100) / 100, W = 1080, cover = !!o.cover, si = o.si || 0, uid = o.uid, out = [];
+  o = o || {}; const K = o.k || 25.4 / 96, mm = v => Math.round(v * K * 100) / 100, SW = u => Math.round(u * 25.4 / 96 * 1000) / 1000 /* 경로 선 굵기: 그리는 쪽(dPathSVG)이 strokeW÷(25.4/96)를 그림 단위로 씀 → 단위 u를 그 값으로 (11/30 점검: A4에서 73%로 가늘던 것) */, W = 1080, cover = !!o.cover, si = o.si || 0, uid = o.uid, out = [];
   let seed = 7 + si * 31 + (cover ? 0 : 101); const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
   const P = (d, vw, vh, x, y, w, h, st) => out.push(Object.assign({ id: uid(), type: 'path', d, vw, vh, x: mm(x), y: mm(y), w: mm(w), h: mm(h), rot: 0, fill: '#ffffff', stroke: '', strokeW: 0, opacity: 1, name: '' }, st));
   const IMG = (src, x, y, w, h, st) => out.push(Object.assign({ id: uid(), type: 'image', src, x: mm(x), y: mm(y), w: mm(w), h: mm(h), rot: 0, fit: 'contain', pos: '50% 50%', flip: false, radius: 0, opacity: 1, name: '' }, st));
@@ -36,7 +36,7 @@ function els(sp, H, o) {
   if (sp.snow) for (let i = 0; i < 70; i++) DOT(rnd() * W, rnd() * (gy + 20), 1.5 + rnd() * 4.5, '#FFFFFF', 0.35 + rnd() * 0.5);
   if (sp.sparkle) [[40, 120], [W - 50, 220], [30, gy - 160], [W - 40, gy - 90]].forEach(([x, y], k) => IMG('assets/emoji/emoji_u2728.svg', x - 24, y - 24, 48 - k * 4, 48 - k * 4, { opacity: 0.85, name: '반짝' }));
   /* 액자 테두리 선 (판 바깥 옆·위에 보임, 아래는 언덕 뒤로) */
-  { const B = o.border || {}, m = B.m != null ? B.m : (cover ? 24 : 20), g = B.gap != null ? B.gap : 10, r = 34, x1 = W - m, y1 = H - m; P(`M${m + r} ${m}H${x1 - r}Q${x1} ${m} ${x1} ${m + r}V${y1 - r}Q${x1} ${y1} ${x1 - r} ${y1}H${m + r}Q${m} ${y1} ${m} ${y1 - r}V${m + r}Q${m} ${m} ${m + r} ${m}Z`, W, H, 0, 0, W, H, { fill: '', stroke: sp.ac, strokeW: B.w1 != null ? B.w1 : mm(3.2), dash: '', opacity: sp.dark ? 0.75 : 0.6, name: '테두리' }); P(`M${m + g + r} ${m + g}H${x1 - g - r}Q${x1 - g} ${m + g} ${x1 - g} ${m + g + r}V${y1 - g - r}Q${x1 - g} ${y1 - g} ${x1 - g - r} ${y1 - g}H${m + g + r}Q${m + g} ${y1 - g} ${m + g} ${y1 - g - r}V${m + g + r}Q${m + g} ${m + g} ${m + g + r} ${m + g}Z`, W, H, 0, 0, W, H, { fill: '', stroke: sp.ac, strokeW: B.w2 != null ? B.w2 : mm(1.4), dash: B.dash || '6 6', opacity: sp.dark ? 0.6 : 0.45, name: '테두리' }); }
+  { const B = o.border || {}, m = B.m != null ? B.m : (cover ? 24 : 20), g = B.gap != null ? B.gap : 10, r = 34, x1 = W - m, y1 = H - m; P(`M${m + r} ${m}H${x1 - r}Q${x1} ${m} ${x1} ${m + r}V${y1 - r}Q${x1} ${y1} ${x1 - r} ${y1}H${m + r}Q${m} ${y1} ${m} ${y1 - r}V${m + r}Q${m} ${m} ${m + r} ${m}Z`, W, H, 0, 0, W, H, { fill: '', stroke: sp.ac, strokeW: SW(B.w1 != null ? B.w1 / K : 3.2), dash: '', opacity: sp.dark ? 0.75 : 0.6, name: '테두리' }); P(`M${m + g + r} ${m + g}H${x1 - g - r}Q${x1 - g} ${m + g} ${x1 - g} ${m + g + r}V${y1 - g - r}Q${x1 - g} ${y1 - g} ${x1 - g - r} ${y1 - g}H${m + g + r}Q${m + g} ${y1 - g} ${m + g} ${y1 - g - r}V${m + g + r}Q${m + g} ${m + g} ${m + g + r} ${m + g}Z`, W, H, 0, 0, W, H, { fill: '', stroke: sp.ac, strokeW: SW(B.w2 != null ? B.w2 / K : 1.4), dash: B.dash || '6 6', opacity: sp.dark ? 0.6 : 0.45, name: '테두리' }); }
   /* 위 모서리 계절 장식 (오른쪽 · 왼쪽은 뒤집어서) */
   const dw = o.decoW || (cover ? 400 : 330), dh = dw * 0.8, src = sp.deco ? `assets/deco/season-${sp.deco}.svg` : '';
   if (src) { IMG(src, W - dw + 18, -14, dw, dh, { name: '계절 장식' }); IMG(src, -18, -14, dw, dh, { flip: true, name: '계절 장식' }); }
@@ -139,22 +139,23 @@ function els(sp, H, o) {
 
   /* ── 서식 A4 4종 (표) ── */
   const SHEET = [
-    ['봄 · 벚꽃 꽃길', '이달의 일정표', ['날짜', '요일', '일정', '비고'], [1, 1, 4, 2], 16],
-    ['여름 · 노을 해변', '칭찬 알림장', ['날짜', '칭찬한 일', '사범님 한마디', '부모님 확인'], [1.1, 3, 3, 1.4], 16],
-    ['가을 · 은행잎 산책', '수련 기록표', ['날짜', '수련 내용', '줄넘기(회)', '품새', '확인'], [1.1, 3.2, 1.4, 1.6, 1], 16],
-    ['겨울 · 홍매화 설경', '겨울방학 계획표', ['날짜', '할 일', '했어요 ✓', '부모님 확인'], [1.1, 4, 1.4, 1.5], 16],
+    ['봄 · 벚꽃 꽃길', '이달의 일정표', ['날짜', '요일', '일정', '비고'], [1, 1, 4, 2], 15],
+    ['여름 · 노을 해변', '칭찬 알림장', ['날짜', '칭찬한 일', '사범님 한마디', '부모님 확인'], [1.1, 3, 3, 1.4], 15],
+    ['가을 · 은행잎 산책', '수련 기록표', ['날짜', '수련 내용', '줄넘기(회)', '품새', '확인'], [1.1, 3.2, 1.4, 1.6, 1], 15],
+    ['겨울 · 홍매화 설경', '겨울방학 계획표', ['날짜', '할 일', '했어요 ✓', '부모님 확인'], [1.1, 4, 1.4, 1.5], 15],
   ];
   SHEET.forEach(([nm, title, head, colW, n], i) => {
     const sp = byName(nm); if (!sp) return;
     const t = { id: `sf-sheet-${i + 1}`, cat: 'sheet', name: `${title} · ${nm.replace(' · ', ' ')}`, w: A4.W, h: A4.H, build(uid) {
-      const { T, S } = H_(uid), ac = sp.ac, deep = mix(ac, '#000000', 0.28), els = frame(sp, A4.W, A4.H, uid, A4.o);
+      const { T, I, S } = H_(uid), ac = sp.ac, deep = mix(ac, '#000000', 0.28), els = frame(sp, A4.W, A4.H, uid, A4.o);
       els.push(S('rect', 18, 34, 174, 222, { fill: '#FFFDF8', opacity: 0.95, radius: 6, stroke: mix(ac, '#FFFFFF', 0.7), strokeW: 0.4, name: '글 판' }));
       els.push(T('나라차태권도 · 2026년 ○월', 30, 42, 150, 6, { font: 'Noto Sans KR', size: 10, weight: 700, color: deep, align: 'center', name: '머리말' }));
       els.push(T(title, 30, 49, 150, 12, { font: 'Jua', size: 24, color: NAVY, align: 'center', name: '제목' }));
       els.push(T('이름 :                              반 :                    ', 30, 64, 150, 7, { size: 11, align: 'center', name: '이름·반' }));
       const rows = [head].concat(Array.from({ length: n }, () => head.map(() => '')));
       els.push({ id: uid(), type: 'tbl', x: 30, y: 74, w: 150, h: rows.length * 9, rot: 0, opacity: 1, name: '표', rows, colW, head: 1, rowH: 9, size: 10.5, lh: 1.3, color: NAVY, line: '#C9CFDD', lineW: 0.3, pad: 1.5, font: 'Pretendard', headBg: mix(ac, '#FFFFFF', 0.88), headColor: NAVY, cellBg: '#FFFFFF' });
-      els.push(T(`${ADDR}  ·  ${PHONE}`, 30, 244, 150, 6, { size: 9, color: SUBC, align: 'center', name: '주소·전화' }));
+      els.push(I('asset:logo-wordmark', 87, 224, 36, 10, { name: '로고' }));  /* 11/30 점검: 액자의 점·모서리 장식 때문에 브랜드 맞춤이 빈 모서리를 못 찾아 로고·도장 이름이 다 빠지던 것 → 처음부터 넣어 둠 */
+      els.push(T(`${ADDR}  ·  ${PHONE}`, 30, 241, 150, 6, { size: 9, color: SUBC, align: 'center', name: '주소·전화' }));
       return [{ id: uid(), bg: sp.g[0], els, label: nm }];
     } };
     push(t, '서식·활동지', sp, '교육', '초등', '서식 표 기록 계획표 일정표 알림장');

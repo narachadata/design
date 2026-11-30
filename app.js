@@ -1820,8 +1820,11 @@ async function newsSeasonSend(w, toURL) {
   doc.pages.forEach(p => { if (!p.nlTpl || p.hide) return; const g = groups.get(p.nlTpl.name) || { name: p.nlTpl.name, desc: p.nlTpl.desc }; g[p.nlTpl.part] = p; groups.set(p.nlTpl.name, g); });
   const todo = [...groups.values()].filter(g => g.cover && g.bg), skip = todo.filter(g => have.has(g.name)), go = todo.filter(g => !have.has(g.name));
   if (!go.length) { toast(skip.length ? `계절 템플릿 ${skip.length}종은 이 기기 소식지에 이미 있습니다 (소식지 「템플릿 고르기」 → 공방)` : '보낼 템플릿 쪽(표지·본문 짝)이 없습니다', !skip.length); return; }
-  let n = 0; for (const g of go) { setStatus(`계절 템플릿 보내는 중 ${n + 1}/${go.length} — ${g.name}`); const cover = await toURL(g.cover), bg = await toURL(g.bg); await w.nlAddTemplate({ name: g.name, cover, bg, panel: true, coverText: true, desc: g.desc + ' · 공방 계절 템플릿' }); n++; }
-  toast(`계절 템플릿 ${n}종을 소식지에 넣었습니다${skip.length ? ` (이미 있던 ${skip.length}종은 건너뜀)` : ''} — 「템플릿 고르기」 → 공방에서 고르세요`);
+  const keep = w.S && w.S.tpl;  /* 11/30 점검: nlAddTemplate가 넣을 때마다 그 템플릿을 골라 지금 호의 템플릿이 마지막 것으로 바뀌던 것 → 끝나면 원래대로 */
+  let n = 0; try { for (const g of go) { setStatus(`계절 템플릿 보내는 중 ${n + 1}/${go.length} — ${g.name}`); const cover = await toURL(g.cover), bg = await toURL(g.bg); await w.nlAddTemplate({ name: g.name, cover, bg, panel: true, coverText: true, desc: g.desc + ' · 공방 계절 템플릿' }); n++; } }
+  catch (e) { toast(`계절 템플릿 ${n}종을 넣은 뒤 멈췄습니다: ${e.message || e} — 다시 누르면 넣은 것은 건너뛰고 이어서 넣습니다`, true); return; }
+  finally { try { if (keep && typeof w.nlUseTpl === 'function' && w.S.tpl !== keep) w.nlUseTpl(keep); } catch (e) {} }
+  toast(`계절 템플릿 ${n}종을 소식지에 넣었습니다${skip.length ? ` (이미 있던 ${skip.length}종은 건너뜀)` : ''} — 지금 호의 템플릿은 그대로입니다. 「템플릿 고르기」 → 공방에서 고르세요`);
   newsGo('tplGrid');
 }
 async function newsTplSend() {
@@ -3780,7 +3783,7 @@ function elExtent(e) { // 요소가 실제로 차지하는 범위 (글 상자는
   const x = e.align === 'center' ? e.x + (e.w - tw) / 2 : e.align === 'right' ? e.x + e.w - tw : e.x, y = e.valign === 'middle' ? e.y + (e.h - th) / 2 : e.valign === 'bottom' ? e.y + e.h - th : e.y;
   return { x, y, w: tw, h: th };
 }
-const bgLike = (e, W, H) => e.locked || (e.type === 'shape' && (e.w >= W * 0.85 || e.h >= H * 0.85 || e.w * e.h >= W * H * 0.3)) || (e.type === 'image' && !isLogoRef(e.src) && e.w * e.h >= W * H * 0.45);
+const bgLike = (e, W, H) => e.locked || (e.type === 'path' && e.w >= W * 0.98 && e.h >= H * 0.98) || (e.type === 'shape' && (e.w >= W * 0.85 || e.h >= H * 0.85 || e.w * e.h >= W * H * 0.3)) || (e.type === 'image' && !isLogoRef(e.src) && e.w * e.h >= W * H * 0.45);
 function collides(pg, b, skip, W, H, pad = 1.5) { return pg.els.some(e => { if (e.hidden || skip.includes(e)) return false;
   if (bgLike(e, W, H)) { if (e.type !== 'shape' || e.w >= W * 0.98 && e.h >= H * 0.98) return false; const inside = b.x >= e.x + pad && b.y >= e.y + pad && b.x + b.w <= e.x + e.w - pad && b.y + b.h <= e.y + e.h - pad, outside = b.x + b.w <= e.x || b.x >= e.x + e.w || b.y + b.h <= e.y || b.y >= e.y + e.h; return !(inside || outside); } /* 큰 바탕 상자: 가장자리에 걸치지 않게 */ const r = elExtent(e); return b.x - pad < r.x + r.w && b.x + b.w + pad > r.x && b.y - pad < r.y + r.h && b.y + b.h + pad > r.y; }); }
 function colorUnder(pg, b, skip) {
