@@ -723,6 +723,7 @@ NC.news = (function () {
       if (nToId.has(j)) return;
       const e = Object.assign({}, n, { id: uid() }); newIds.set(j, e.id);
       let at = 0; for (let k = j - 1; k >= 0; k--) { const id = nToId.get(k) || newIds.get(k); const q = id ? res.findIndex(x => x.id === id) : -1; if (q >= 0) { at = q + 1; break; } }
+      for (let k = j + 1; k < N.length; k++) { const id = nToId.get(k); const q = id ? res.findIndex(x => x.id === id) : -1; if (q >= 0) { if (q < at) at = q; break; } }   // 새 그림에서 뒤에 그려지는 요소(예: 옛 알약과 짝이 된 띠 글자)보다는 앞에 — 새 띠 도형이 글자를 덮지 않게
       res.splice(at, 0, e); st.added++;
     });
     // 다음 기준: 새 그림을 디자인 쪽 이름(id)에 맞춰 둠 (관장님이 지운 요소도 기준에는 남아 다시 살아나지 않음)
