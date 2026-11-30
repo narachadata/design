@@ -1623,10 +1623,10 @@ function newsHookSave(w) {
 const NWF_BASE = 'naracal-news-base';
 let nwfBound = null, nwfT = 0, nwfBusy = false;
 const nwfH = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + s.length.toString(36); };
-const nwfImgKey = new Map();
+const nwfImgKey = new Map(), nwfImgData = new Map();   /* nwfImgData: 이번에 바꾼 그림 키 → 그림 (파일에서 그림을 못 찾을 때 대신 씀) */
 function nwfToDoc(pack, assets) {
   const walk = v => {
-    if (typeof v === 'string') { if (v.length > 2000 && v.startsWith('data:')) { const ck = v.length + v.slice(0, 96) + v.slice(-96); let k = nwfImgKey.get(ck); if (!k) { k = 'nw' + nwfH(v); if (nwfImgKey.size > 400) nwfImgKey.clear(); nwfImgKey.set(ck, k); } assets[k] = v; return 'a:' + k; } return v; }
+    if (typeof v === 'string') { if (v.length > 2000 && v.startsWith('data:')) { const ck = v.length + v.slice(0, 96) + v.slice(-96); let k = nwfImgKey.get(ck); if (!k) { k = 'nw' + nwfH(v); if (nwfImgKey.size > 400) { nwfImgKey.clear(); nwfImgData.clear(); } nwfImgKey.set(ck, k); } nwfImgData.set(k, v); assets[k] = v; return 'a:' + k; } return v; }
     if (Array.isArray(v)) return v.map(walk);
     if (v && typeof v === 'object') { const o = {}; for (const k in v) o[k] = walk(v[k]); return o; }
     return v;
@@ -1651,7 +1651,13 @@ function nwfSummary(o, assets) {
 const nwfWhen = t => { if (!t) return ''; const d = new Date(t), p = n => String(n).padStart(2, '0'); return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 // 파일 내용을 엔진에 넣음 (엔진 applyIssue — 끝의 알림창은 막음)
 function nwfApply(w, ni) {
-  const pack = nwfFromDoc(ni, doc.assets); pack.s = Object.assign({}, pack.s); ['applied', 'device', 'key'].forEach(k => delete pack.s[k]);
+  let eng = {}; try { nwfToDoc(nwfEnginePack(w), eng); } catch (e) {}
+  const look = Object.assign({}, eng, Object.fromEntries(nwfImgData), doc.assets || {});
+  const pack = nwfFromDoc(ni, look), isRef = v => typeof v === 'string' && v.startsWith('a:nw');   /* 11/30: 그림을 못 찾은 칸은 엔진에 넣지 않음(깨진 그림 주소가 엔진에 들어가던 것) */
+  let lost = 0;
+  (pack.albums || []).forEach(a => { if (a && Array.isArray(a.photos)) a.photos = a.photos.filter(x => { const bad = isRef(x) || (x && typeof x === 'object' && isRef(x.d)); if (bad) lost++; return !bad; }); });
+  ['cover', 'bg', 'logo'].forEach(k => { if (isRef(pack[k])) { lost++; pack[k] = k === 'cover' ? (w.COVERIMG || '') : k === 'bg' ? (w.BGIMG || '') : (w.LOGO || ''); } });
+  if (lost) toast(`소식지 사진 ${lost}장을 아직 받지 못해 빼고 열었습니다 — 잠시 뒤 다시 열면 들어옵니다`, true); pack.s = Object.assign({}, pack.s); ['applied', 'device', 'key'].forEach(k => delete pack.s[k]);
   const had = !!(w.MADE && w.MADE.length), a0 = w.alert; w.alert = () => {}; try { w.applyIssue(pack); } finally { w.alert = a0; }
   if (had && newsMode) setTimeout(() => { if (newsWin === w) newsPreview(w).then(() => { if (newsMode) renderNewsInspector(); }).catch(() => {}); }, 300);  /* 미리보기가 있었으면 새 내용으로 다시 그림 (엔진이 넣으며 미리보기를 비움) */
 }
@@ -1687,7 +1693,8 @@ function newsFixState(w) {
     Object.keys(S.calEv).forEach(k => { const e = S.calEv[k]; if (!isO(e)) delete S.calEv[k]; else if (e.t != null && typeof e.t !== 'string') e.t = String(e.t); });
     Object.keys(S.calDays).forEach(k => { if (S.calDays[k] != null && typeof S.calDays[k] !== 'string') S.calDays[k] = String(S.calDays[k]); });
     if (!Array.isArray(w.ALBUMS)) w.ALBUMS = [];
-    w.ALBUMS = w.ALBUMS.filter(a => a && typeof a === 'object'); w.ALBUMS.forEach(a => { if (!Array.isArray(a.photos)) a.photos = []; a.photos = a.photos.filter(x => x && (typeof x === 'string' || (typeof x === 'object' && typeof x.d === 'string'))); if (a.info != null && typeof a.info !== 'string') a.info = String(a.info); if (a.title != null && typeof a.title !== 'string') a.title = String(a.title); });
+    const res = v => typeof v === 'string' && v.startsWith('a:') ? ((doc && doc.assets && doc.assets[v.slice(2)]) || nwfImgData.get(v.slice(2)) || '') : v;
+    w.ALBUMS = w.ALBUMS.filter(a => a && typeof a === 'object'); w.ALBUMS.forEach(a => { if (!Array.isArray(a.photos)) a.photos = []; a.photos = a.photos.map(x => typeof x === 'string' ? res(x) : (x && typeof x === 'object' && typeof x.d === 'string' ? Object.assign(x, { d: res(x.d) }) : x)).filter(x => x && (typeof x === 'string' ? x.length > 0 : (typeof x === 'object' && typeof x.d === 'string' && x.d.length > 0))); if (a.info != null && typeof a.info !== 'string') a.info = String(a.info); if (a.title != null && typeof a.title !== 'string') a.title = String(a.title); });
     if (Array.isArray(w.NL_CUSTOM)) w.NL_CUSTOM = w.NL_CUSTOM.filter(t => t && typeof t === 'object');
   } catch (e) { console.warn('소식지 상태 바로잡기', e); }
 }
