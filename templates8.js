@@ -28,7 +28,8 @@ function els(sp, H, o) {
   const IMG = (src, x, y, w, h, st) => out.push(Object.assign({ id: uid(), type: 'image', src, x: mm(x), y: mm(y), w: mm(w), h: mm(h), rot: 0, fit: 'contain', pos: '50% 50%', flip: false, radius: 0, opacity: 1, name: '' }, st));
   const DOT = (x, y, r, c, op) => out.push({ id: uid(), type: 'shape', kind: 'ellipse', x: mm(x - r), y: mm(y - r), w: mm(2 * r), h: mm(2 * r), rot: 0, fill: c, stroke: '', strokeW: 0, radius: 0, opacity: op, name: '점' });
   /* 바탕 그라데이션 */
-  P(`M0 0H${W}V${H}H0Z`, W, H, 0, 0, W, H, { fillType: 'gradient', g1: sp.g[0], g2: sp.g[1], gAngle: 90, name: '바탕' });
+  const E = Math.round(6 / K);  /* 11/30 출력 조: 인쇄소용 PDF 도련(3mm)까지 바탕·띠가 닿게 종이 밖으로 6mm 더 그림(밖은 잘려 보이지 않음) */
+  P(`M${-E} ${-E}H${W + E}V${H + E}H${-E}Z`, W, H, 0, 0, W, H, { fillType: 'gradient', g1: sp.g[0], g2: sp.g[1], gAngle: 90, name: '바탕' });
   /* 은은한 점 (판 바깥 테두리에 주로) */
   const band = Math.round(Math.max(130, Math.min(280, H * 0.125))), gy = H - band;
   if (sp.dots) for (let i = 0; i < 26; i++) { const side = i % 4, x = side === 0 ? rnd() * 52 : side === 1 ? W - rnd() * 52 : 80 + rnd() * (W - 160), y = side < 2 ? 80 + rnd() * (gy - 120) : (side === 2 ? rnd() * 50 : gy - 30 - rnd() * 40); DOT(x, y, 3 + rnd() * 6, sp.dots, 0.55 + rnd() * 0.3); }
@@ -44,13 +45,13 @@ function els(sp, H, o) {
   if (sp.stars) for (let i = 0; i < 34; i++) { const side = i % 3, x = side === 0 ? 8 + rnd() * 40 : side === 1 ? W - 8 - rnd() * 40 : 60 + rnd() * (W - 300), y = side < 2 ? 70 + rnd() * (gy - 120) : 8 + rnd() * 48; DOT(x, y, 1.6 + rnd() * 3.2, sp.stars, 0.55 + rnd() * 0.4); }
   /* 아래 띠: 언덕 두 겹 또는 물결 세 겹 */
   if (sp.wave) {
-    sp.wave.forEach((c, k) => { const y0 = gy + 18 + k * 34, amp = 16 - k * 3, per = 180 - k * 20, off = k * 50; let d = `M0 ${y0}`; for (let x = -off; x < W + per; x += per) d += ` Q${x + per / 4} ${y0 - amp} ${x + per / 2} ${y0} T${x + per} ${y0}`; d += ` V${H} H0 Z`; P(d, W, H, 0, 0, W, H, { fill: c, name: '물결' }); });
-    if (sp.sand) P(`M0 ${H - 46} C${W * 0.3} ${H - 62} ${W * 0.65} ${H - 34} ${W} ${H - 52} V${H} H0 Z`, W, H, 0, 0, W, H, { fill: sp.sand, name: '모래' });
+    sp.wave.forEach((c, k) => { const y0 = gy + 18 + k * 34, amp = 16 - k * 3, per = 180 - k * 20, off = k * 50; let d = `M${-E} ${y0}`; for (let x = -off; x < W + per; x += per) d += ` Q${x + per / 4} ${y0 - amp} ${x + per / 2} ${y0} T${x + per} ${y0}`; d += ` V${H + E} H${-E} Z`; P(d, W, H, 0, 0, W, H, { fill: c, name: '물결' }); });
+    if (sp.sand) P(`M${-E} ${H - 46} L0 ${H - 46} C${W * 0.3} ${H - 62} ${W * 0.65} ${H - 34} ${W} ${H - 52} H${W + E} V${H + E} H${-E} Z`, W, H, 0, 0, W, H, { fill: sp.sand, name: '모래' });
   } else if (sp.ground) {
     const [c1, c2] = sp.ground;
-    P(`M0 ${gy + 34} C${W * 0.22} ${gy - 26} ${W * 0.46} ${gy + 44} ${W * 0.7} ${gy + 6} S${W * 0.94} ${gy - 8} ${W} ${gy + 18} V${H} H0 Z`, W, H, 0, 0, W, H, { fill: c1, name: '언덕' });
-    P(`M0 ${gy + 78} C${W * 0.3} ${gy + 34} ${W * 0.55} ${gy + 96} ${W * 0.8} ${gy + 54} S${W} ${gy + 60} ${W} ${gy + 70} V${H} H0 Z`, W, H, 0, 0, W, H, { fill: c2, name: '언덕' });
-    if (sp.ground[2]) P(`M0 ${gy + 118} C${W * 0.25} ${gy + 92} ${W * 0.5} ${gy + 132} ${W * 0.75} ${gy + 104} S${W} ${gy + 108} ${W} ${gy + 114} V${H} H0 Z`, W, H, 0, 0, W, H, { fill: sp.ground[2], name: '언덕' });
+    P(`M${-E} ${gy + 34} L0 ${gy + 34} C${W * 0.22} ${gy - 26} ${W * 0.46} ${gy + 44} ${W * 0.7} ${gy + 6} S${W * 0.94} ${gy - 8} ${W} ${gy + 18} H${W + E} V${H + E} H${-E} Z`, W, H, 0, 0, W, H, { fill: c1, name: '언덕' });
+    P(`M${-E} ${gy + 78} L0 ${gy + 78} C${W * 0.3} ${gy + 34} ${W * 0.55} ${gy + 96} ${W * 0.8} ${gy + 54} S${W} ${gy + 60} ${W} ${gy + 70} H${W + E} V${H + E} H${-E} Z`, W, H, 0, 0, W, H, { fill: c2, name: '언덕' });
+    if (sp.ground[2]) P(`M${-E} ${gy + 118} L0 ${gy + 118} C${W * 0.25} ${gy + 92} ${W * 0.5} ${gy + 132} ${W * 0.75} ${gy + 104} S${W} ${gy + 108} ${W} ${gy + 114} H${W + E} V${H + E} H${-E} Z`, W, H, 0, 0, W, H, { fill: sp.ground[2], name: '언덕' });
   }
   /* 아래 띠 그림 (가운데 도장 이름 자리는 비움) */
   const es = sp.emo || [], n = es.length, sz = cover ? 96 : 84, yE = gy + (sp.wave ? -sz * 0.55 : 6);

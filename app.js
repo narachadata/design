@@ -190,7 +190,8 @@ async function mergeTheirs(theirs, file) {
   if (editing || drag || $('#cellEd')) { clearTimeout(fileTimer); fileTimer = setTimeout(saveFileNow, 2000); return true; }  /* 글 고치는 중·끄는 중이면 끝난 뒤에 */
   flushNudge();
   const myLin = st.lineage.slice(), merged = base ? NC.live.merge(base, doc, theirs) : NC.live.union(doc, theirs);
-  { const I0 = NC.live.lastMerge || {}, dk = doc.docId || theirs.docId || ''; if ((I0.conf && I0.conf.length) || I0.union) { const lab = Date.now() - (mergeSnapAt[dk] || 0) > 600000; if (lab) mergeSnapAt[dk] = Date.now(); const by = theirs.savedBy && theirs.savedBy !== store.pcName() ? theirs.savedBy : '다른 PC';  /* 11/27 같은 곳을 둘 다 고쳤으면(이 PC 것이 이김) 진 쪽 — 상대 판 — 을 이름표 붙여 버전 기록에 (이름표 붙은 기록은 40개 넘어도 지우지 않음) */
+  mergeTheirs.snapped = false;
+  { const I0 = NC.live.lastMerge || {}, dk = doc.docId || theirs.docId || ''; if (dk && ((I0.conf && I0.conf.length) || I0.union || (I0.what && I0.what.length))) { mergeTheirs.snapped = true; const lab = Date.now() - (mergeSnapAt[dk] || 0) > 600000; if (lab) mergeSnapAt[dk] = Date.now(); const by = theirs.savedBy && theirs.savedBy !== store.pcName() ? theirs.savedBy : '다른 PC';  /* 11/27 같은 곳을 둘 다 고쳤으면(이 PC 것이 이김) 진 쪽 — 상대 판 — 을 이름표 붙여 버전 기록에 (이름표 붙은 기록은 40개 넘어도 지우지 않음) */
     store.snapshot(doc.docId || theirs.docId, JSON.stringify(Object.assign({}, theirs, { savedBy: by })), lab ? `합치기 전 ${by} 판${I0.union ? ' (모아 합침)' : ` (같은 곳 ${I0.conf.length}곳)`}` : '').catch(() => {}); } }  /* 10분 안 두 번째부터는 이름표 없이(보통 기록 — 40개 정리 대상)라도 꼭 남김 */
   NC.live.patchTo(doc, merged); sanitizeDoc(doc);
   st.lastMod = file && file.lastModified || st.lastMod; store.adopt(theirs); st.lineage = [...new Set(st.lineage.concat(myLin))].slice(0, 60);
@@ -198,7 +199,7 @@ async function mergeTheirs(theirs, file) {
   refreshAfterFile(); markDirty();
   const who = theirs.savedBy && theirs.savedBy !== store.pcName() ? theirs.savedBy : '다른 PC';
   const I = NC.live.lastMerge || {}; if (I.union) toast(`${who} 판과 두 판을 모아 합쳤습니다 — 함께 가진 판을 몰라 대강 합쳤으니 지운 것이 되살아났거나 고친 것이 빠졌는지 한 번 봐 주세요 (버전 기록에 두 판 모두 있음)`);
-  else if (I.what && I.what.length) toast(`${who}에서 고친 것과 합쳤습니다 — 살펴볼 곳: ${I.what.join(', ')} (같은 곳을 둘 다 고쳤으면 이 PC 것 · ${who} 판은 버전 기록에)`);
+  else if (I.what && I.what.length) toast(`${who}에서 고친 것과 합쳤습니다 — 살펴볼 곳: ${I.what.join(', ')} (같은 곳을 둘 다 고쳤으면 이 PC 것${mergeTheirs.snapped ? ` · ${who} 판은 버전 기록에` : ''})`);
   else if (Date.now() - mergeToastAt > 60000) { mergeToastAt = Date.now(); toast(`${who}에서 고친 것과 합쳤습니다 — 같이 작업 중 (충돌 사본 없음)`); }
   setStatus(`${who}와 합침 ${tnow()}`);
   return true;
@@ -868,7 +869,7 @@ function renderThumbs() {
 /* 너비만 바뀌었을 때: 다시 그리지 않고 미리보기 배율만 맞춤 (끌어서 너비 조절·창 크기 바꾸기) */
 function rescaleThumbs() { const box = $('#thumbs'); if (!box || !doc) return; const tb0 = box.querySelector('.thumb .tbox'), wpx = (tb0 && tb0.clientWidth) || (box.clientWidth - 14) || 200, k = wpx / (doc.w * MM), hh = doc.h * MM * k + 'px'; box.querySelectorAll('.thumb .tbox').forEach(b => { b.style.height = hh; const sh = b.querySelector('.sheet'); if (sh) sh.style.transform = `scale(${k})`; }); }
 function renderAll() { updDocSize(); updDocBadge(); renderCanvas(); renderSide(); renderInspector(); if (tlOn()) { if (!tl.playing) tlHidePrev(); renderTimeline(); } }
-function syncImgPrev() { const pi = $('#imgPrevImg'), e1 = selEls()[0]; if (pi && e1 && e1.type === 'image') { pi.style.filter = FX.imageFilter(e1).replace(/^filter:|;$/g, '') || 'none'; pi.style.transform = e1.flip ? 'scaleX(-1)' : 'none'; } }
+function syncImgPrev() { const pi = $('#imgPrevImg'), e1 = selEls()[0]; if (pi && e1 && e1.type === 'image') { pi.style.filter = FX.imageFilter(e1).replace(/^filter:|;$/g, '') || 'none'; pi.style.transform = (e1.flip || e1.flipV) ? `scale(${e1.flip ? -1 : 1},${e1.flipV ? -1 : 1})` : 'none'; } }
 function rerender(opts) { opts = opts || {}; renderCanvas(); syncImgPrev(); if (!opts.noPanel) renderInspector(); clearTimeout(thumbTimer); thumbTimer = setTimeout(() => { if (sideTab === 'pages') renderThumbs(); else if (sideTab === 'layers') renderSide(); if (tlOn()) { if (!tl.playing) tlHidePrev(); renderTimeline(); } }, 150); }
 function goto(i) { endEdit(); cur = clamp(i, 0, doc.pages.length - 1); sel = []; selDay = null; cellSel = null; renderAll(); }
 function select(ids) { endEdit(); sel = ids.filter(id => find(id)); if (tblSel && !sel.includes(tblSel.id)) { const id9 = tblSel.id; tblSel = null; try { tblPaintSel(id9); } catch (e) {} }  /* 표를 고르기에서 빼면 칸 고르기도 풂 */ if (sel.length) { tl.selIt = null; tl.selAu = false; tl.selScene = false; } selDay = null; if (cellSel && !sel.includes(cellSel.id)) cellSel = null; renderOverlay(); renderInspector(); if (sideTab === 'layers' || (sideTab === 'video' && ['text', 'motion', 'trans'].includes(vTab))) renderSide(); updateToolbarState(); }
@@ -1753,7 +1754,7 @@ async function newsImport(tv, asked) {
   let r; try { r = await newsCapture(tv); } catch (e) { toast(e.message, true); return; }
   const { w, cap } = r, S = w.S;
   if (!asked && doc.pages.some(p => p.els.length) && !window.confirm(`${S.year}년 ${S.month}월호 소식지${tv ? ' TV 화면' : ''} ${cap.length}쪽을 새 문서로 엽니다. 지금 문서를 닫을까요? (${keepNote()})`)) return;
-  await keepCurrentDoc();
+  if (!(await keepCurrentDoc())) return;  /* 11/30 소식지 조: 보관 실패 → 「그대로 머물기」를 골라도 문서가 바뀌던 것 */
   const { pages, assets } = newsPages(cap);
   await store.disconnect();
   const nd = newDoc(); const W0 = cap[0].w, H0 = cap[0].h;
@@ -1776,7 +1777,7 @@ async function newsTplFrame() {
   let w; try { w = await newsEngine(); } catch (e) { return; }
   const ratio = (w.S && w.S.ratio) || '45', G = newsGeom(ratio), mm = v => Math.round(v * 25.4 / 96 * 100) / 100;
   if (doc.pages.some(p => p.els.length) && !window.confirm(`소식지 템플릿 틀(${{ '45': '4:5', '11': '1:1', '916': '9:16' }[ratio] || ratio} · 1080×${G.H})을 새 문서로 엽니다. 지금 문서를 닫을까요? (${keepNote()})`)) return;
-  await keepCurrentDoc(); await store.disconnect();
+  if (!(await keepCurrentDoc())) return; await store.disconnect();
   const guide = (r, label) => {
     const box = { id: uid(), type: 'shape', kind: 'rect', x: mm(r[0]), y: mm(r[1]), w: mm(r[2]), h: mm(r[3]), rot: 0, fill: '#DCE6FF', stroke: '#2F5BEA', strokeW: 0.8, radius: 6, opacity: 0.55, locked: true, role: 'nlguide', name: '내용 자리 안내 (보낼 때 빠짐)' };
     const t = Object.assign({}, TEXT_DEF, { id: uid(), text: label, x: mm(r[0] + 40), y: mm(r[1] + r[3] / 2 - 50), w: mm(r[2] - 80), h: mm(100), size: 22, weight: 700, color: '#2F5BEA', align: 'center', locked: true, role: 'nlguide', name: '안내 글 (보낼 때 빠짐)' });
@@ -1805,7 +1806,7 @@ async function newsSeasonPack() {
   let w; try { w = await newsEngine(); } catch (e) { return; }
   const ratio = (w.S && w.S.ratio) || '45', G = newsGeom(ratio), mm = v => Math.round(v * 25.4 / 96 * 100) / 100;
   if (doc.pages.some(p => p.els.length) && !window.confirm(`소식지 계절 템플릿 16종(계절마다 4개 · ${{ '45': '4:5', '11': '1:1', '916': '9:16' }[ratio] || ratio})을 새 문서로 엽니다. 지금 문서를 닫을까요? (${keepNote()})`)) return;
-  await keepCurrentDoc(); await store.disconnect();
+  if (!(await keepCurrentDoc())) return; await store.disconnect();
   const nd = newDoc(['custom', '소식지 템플릿', mm(1080), mm(G.H)]);
   nd.name = '소식지 계절 템플릿 16종'; nd.fmt = ratio === '11' ? 'nl-sq' : ratio === '916' ? 'nl-916' : 'nl-45';
   nd.pages = []; NEWS_SEASON.forEach((sp, si) => ['cover', 'bg'].forEach(part => { const p = newPage(sp.g[0]); p.label = `${sp.name} — ${part === 'cover' ? '표지 바탕' : '본문 바탕'}`; p.nlTpl = { name: sp.name, part, desc: sp.desc }; p.els = newsSeasonEls(sp, G.H, part, si); nd.pages.push(p); }));
@@ -1820,10 +1821,10 @@ async function newsSeasonSend(w, toURL) {
   doc.pages.forEach(p => { if (!p.nlTpl || p.hide) return; const g = groups.get(p.nlTpl.name) || { name: p.nlTpl.name, desc: p.nlTpl.desc }; g[p.nlTpl.part] = p; groups.set(p.nlTpl.name, g); });
   const todo = [...groups.values()].filter(g => g.cover && g.bg), skip = todo.filter(g => have.has(g.name)), go = todo.filter(g => !have.has(g.name));
   if (!go.length) { toast(skip.length ? `계절 템플릿 ${skip.length}종은 이 기기 소식지에 이미 있습니다 (소식지 「템플릿 고르기」 → 공방)` : '보낼 템플릿 쪽(표지·본문 짝)이 없습니다', !skip.length); return; }
-  const keep = w.S && w.S.tpl;  /* 11/30 점검: nlAddTemplate가 넣을 때마다 그 템플릿을 골라 지금 호의 템플릿이 마지막 것으로 바뀌던 것 → 끝나면 원래대로 */
+  const keep = (w.S && w.S.tpl) || 'season', keepPanel = w.S ? w.S.bgPanel : undefined;  /* 템플릿을 한 번도 안 고른 호는 S.tpl이 비어 있음(=계절 기본) · 흰 판 설정도 되돌림 */  /* 11/30 점검: nlAddTemplate가 넣을 때마다 그 템플릿을 골라 지금 호의 템플릿이 마지막 것으로 바뀌던 것 → 끝나면 원래대로 */
   let n = 0; try { for (const g of go) { setStatus(`계절 템플릿 보내는 중 ${n + 1}/${go.length} — ${g.name}`); const cover = await toURL(g.cover), bg = await toURL(g.bg); await w.nlAddTemplate({ name: g.name, cover, bg, panel: true, coverText: true, desc: g.desc + ' · 공방 계절 템플릿' }); n++; } }
   catch (e) { toast(`계절 템플릿 ${n}종을 넣은 뒤 멈췄습니다: ${e.message || e} — 다시 누르면 넣은 것은 건너뛰고 이어서 넣습니다`, true); return; }
-  finally { try { if (keep && typeof w.nlUseTpl === 'function' && w.S.tpl !== keep) w.nlUseTpl(keep); } catch (e) {} }
+  finally { try { if (typeof w.nlUseTpl === 'function' && (w.S.tpl || 'season') !== keep) w.nlUseTpl(keep); if (keepPanel !== undefined && w.S.bgPanel !== keepPanel) { w.S.bgPanel = keepPanel; if (typeof w.saveS === 'function') w.saveS(); } } catch (e) {} }
   toast(`계절 템플릿 ${n}종을 소식지에 넣었습니다${skip.length ? ` (이미 있던 ${skip.length}종은 건너뜀)` : ''} — 지금 호의 템플릿은 그대로입니다. 「템플릿 고르기」 → 공방에서 고르세요`);
   newsGo('tplGrid');
 }
@@ -1898,6 +1899,7 @@ async function newsFromProgram(ym) {
 async function newsReimport() {
   let r; try { r = await newsCapture(doc.news && doc.news.tv); } catch (e) { toast(e.message, true); return; }
   const { cap } = r; const have = new Map(doc.pages.map((p, i) => [p.news, i]));
+  { const S = r.w && r.w.S; if (S && doc.news && doc.news.ym) { const R = { '45': '4:5', '11': '1:1', '916': '9:16' }, ym = `${S.year}-${String(S.month).padStart(2, '0')}`, tv = !!doc.news.tv; if ((doc.news.ym !== ym || (!tv && doc.news.ratio && doc.news.ratio !== S.ratio)) && !window.confirm(`소식지 엔진에 열린 호(${S.year}년 ${S.month}월호 · ${R[S.ratio] || S.ratio})가 이 문서(${doc.news.ym.replace('-', '년 ')}월호 · ${tv ? 'TV' : R[doc.news.ratio] || doc.news.ratio || ''})와 달라요. 그래도 다시 가져올까요?\n(다른 호의 쪽이 들어갑니다)`)) return; } }  /* 11/30 소식지 조: 반영하기와 달리 호·비율 확인이 없던 것 */
   let d = $('#dlgNewsRe'); if (d) d.remove();
   d = document.createElement('dialog'); d.id = 'dlgNewsRe'; d.className = 'nw-dlg';
   d.innerHTML = `<div class="dhead"><h2>바뀐 쪽 다시 가져오기</h2><button class="btn sm" data-close>닫기</button></div><div class="dbody"><p class="hint">체크한 쪽만 새 내용으로 바꿉니다. <b>이미 있는 쪽을 바꾸면 그 쪽에서 다듬은 것은 사라집니다</b>(되돌리기 가능). 새로 생긴 쪽은 처음부터 체크되어 있습니다.</p><div class="nw-re">${cap.map((c, i) => { const ex = have.has(c.name); return `<label class="nw-rei"><img alt="" src="${thumbOf(c.canvas)}"><span><input type="checkbox" data-i="${i}" ${ex ? '' : 'checked'}> ${i + 1}. ${esc(c.label)}</span><em class="${ex ? '' : 'new'}">${ex ? '디자인에 있음' : '새 쪽'}</em></label>`; }).join('')}</div><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-close>취소</button><button class="btn primary" id="nwReGo">고른 쪽 바꾸기</button></div></div>`;
@@ -4545,7 +4547,7 @@ function renderInspector() {
     ${el.role ? `<p class="hint">역할: ${el.role}${el.month ? ' · ' + el.month + '월' : ''} (AI 문구·테마 적용 대상)</p>` : ''}` + geo;
   } else if (el.type === 'image') {
     const f = el.fx || {};
-    h += (doc.cert || doc.att || newsMode ? '' : mmPhotoHTML(el)) + `<h3>그림</h3><div class="imgprev">${src(el.src) ? `<img id="imgPrevImg" src="${src(el.src)}" alt="" style="${FX.imageFilter(el)}transform:${el.flip ? 'scaleX(-1)' : 'none'}">` : '<span class="hint">그림 없음</span>'}</div>
+    h += (doc.cert || doc.att || newsMode ? '' : mmPhotoHTML(el)) + `<h3>그림</h3><div class="imgprev">${src(el.src) ? `<img id="imgPrevImg" src="${src(el.src)}" alt="" style="${FX.imageFilter(el)}transform:${(el.flip || el.flipV) ? `scale(${el.flip ? -1 : 1},${el.flipV ? -1 : 1})` : 'none'}">` : '<span class="hint">그림 없음</span>'}</div>
     <div class="row"><label class="btn sm">바꾸기(파일)<input type="file" accept="image/*" id="imgReplace" hidden></label><button class="btn sm" id="imgLib">사진 보관함</button><button class="btn sm ai" id="imgAI" title="흰 배경 지우기·비슷하게 새로 그리기·말로 바꾸기">✨ 사진 AI</button></div>
     <div class="row" style="margin-top:6px"><button class="btn sm primary" id="imgEdit" ${src(el.src) ? '' : 'disabled'}>편집기 (배경 지우기·브러시·자르기)</button>${el.srcOrig ? '<button class="btn sm" id="imgOrig">원본으로</button>' : ''}</div>
     <h3>글 배치 <small>글 상자와 겹칠 때</small></h3>${vpick('wrap', el.wrap || 'none', WRAP_OPTS.map(([k, t, tip]) => [k, wrapPic(k), t, tip]), 'sm wraps')}${WRAPS.includes(el.wrap) ? F('글과 간격', 'wrapGap', el.wrapGap == null ? 2 : el.wrapGap, { type: 'slider', min: 0, max: 10, step: 0.5, unit: 'mm', def: 2 }) : ''}
@@ -5207,8 +5209,13 @@ function renderNewDesign() {
 /* 파일 없는 문서를 드라이브 맨 위(종류 폴더를 쓰면 그 폴더)에 새 파일로 — 같은 문서 번호의 본 파일이 이미 있으면 넣지 않음(사본 안 만듦) */
 async function putDocToDrive(d) {
   if (!d || !d.pages || !d.docId) return false;
-  try { if (await store.findDocById(d.docId, { main: true })) return true; } catch (e) {}
+  let h0 = null; try { h0 = await store.findDocById(d.docId, { main: true }); } catch (e) {}
   const j = JSON.parse(JSON.stringify(d)); ['_keptAt', '_tab', '_why'].forEach(k => delete j[k]);
+  if (h0) {  /* 11/30 저장 조: 같은 번호 파일이 있기만 하면 「올렸다」고 보고 더 새 브라우저 작업을 목록에서 지우던 것 → 내용이 같을 때만, 다르면 「(브라우저 작업 …)」 사본으로 따로 올려 둘 다 남김 */
+    let same = false; try { const f = JSON.parse(await (await h0.getFile()).text()); same = JSON.stringify(f.pages) === JSON.stringify(j.pages) && JSON.stringify(f.calendar || null) === JSON.stringify(j.calendar || null) && JSON.stringify(f.merge || null) === JSON.stringify(j.merge || null); } catch (e) {}
+    if (same) return true;
+    const t = new Date(), p2 = n => String(n).padStart(2, '0'); j.name = `${j.name || '문서'} (브라우저 작업 ${p2(t.getMonth() + 1)}-${p2(t.getDate())} ${p2(t.getHours())}${p2(t.getMinutes())})`; j.docId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); j.saveId = ''; j.lineage = [];
+  }
   const path = prefOn('naracal-kind-folders') && typeof kindPath === 'function' ? (() => { try { return kindPath(j) || []; } catch (e) { return []; } })() : [];
   const nm = await store.writeBlobAt(path, String(j.name || '문서').replace(/[\\/:*?"<>|]/g, '_').slice(0, 80) + '.design.json', new Blob([JSON.stringify(j)], { type: 'application/json' }));
   return !!nm;
@@ -5216,16 +5223,16 @@ async function putDocToDrive(d) {
 /* 11/27: 드라이브에 연결되면 「이 브라우저에만」 남아 있던 문서(저장 안 한 채 넘어간 문서)를 드라이브로 올림 — 다른 탭 문서·안전용 한 부(_why)는 빼고, 같은 문서가 드라이브에 있으면 올리지 않음 */
 async function uploadLocalDocs() {
   try { if (!(store.isDrive && store.isDrive()) || !(await store.folderReady())) return; let L = []; try { L = (await store.idbGet('doc-prevs')) || []; } catch (e) {} if (!L.length) return;
-    let n = 0; const keep = [];
-    for (const x of L) { if (!x || !x.pages || x._why || !x.pages.some(p => (p.els || []).length) || (doc && x.docId === doc.docId)) { keep.push(x); continue; } try { if (await putDocToDrive(x)) n++; else keep.push(x); } catch (e) { keep.push(x); } }
-    await store.idbSet('doc-prevs', keep);
+    let n = 0; const done = new Set(), key = x => `${x.docId || ''}|${x._keptAt || 0}|${x.name || ''}`;
+    for (const x of L) { if (!x || !x.pages || x._why || !x.pages.some(p => (p.els || []).length) || (doc && x.docId === doc.docId)) continue; try { if (await putDocToDrive(x)) { n++; done.add(key(x)); } } catch (e) {} }
+    { let L2 = []; try { L2 = (await store.idbGet('doc-prevs')) || []; } catch (e) {} await store.idbSet('doc-prevs', L2.filter(x => x && !done.has(key(x)))); }  /* 11/30 저장 조: 처음 읽은 목록을 통째로 다시 써서 그사이 보관된 문서가 사라지던 것 → 지금 목록에서 올린 것만 뺌 */
     if (n) toast(`이 브라우저에만 있던 문서 ${n}개를 구글 드라이브에 올렸습니다 (내 드라이브에서 열 수 있어요)`);
   } catch (e) { console.warn('브라우저 문서 올리기', e); } }
 async function stashPrev(d) { /* 다른 문서(지금 화면이 아닌 것)를 「직전 문서」 목록(6개)에 넣음 — 시작 중 덮임 ② */
   if (!d || !Array.isArray(d.pages) || !d.pages.some(p => p.els && p.els.length)) return '';
   if (doc && d.docId && d.docId === doc.docId) return '';
   const cp = JSON.parse(JSON.stringify(d)); cp._keptAt = Date.now(); let L = []; try { L = (await store.idbGet('doc-prevs')) || []; } catch (e) {}
-  L = [cp].concat(L.filter(x => x && !(x.docId && x.docId === cp.docId))).slice(0, 6); await store.idbSet('doc-prevs', L); await store.idbSet('doc-prev', cp); return cp.name || '디자인';
+  L = store.prevTrim([cp].concat(L.filter(x => x && !(x.docId && x.docId === cp.docId && !x._why)))); await store.idbSet('doc-prevs', L); await store.idbSet('doc-prev', cp); return cp.name || '디자인';
 }
 async function keepCurrentDoc() {
   try { flushNudge(); } catch (e) {}
@@ -5235,7 +5242,7 @@ async function keepCurrentDoc() {
   }  // 파일 저장에 실패했거나 권한 대기·파일 없음이면 아래에서 '직전 문서'로 보관 (최근 6개까지)
   if (!store.state.handle && !freshDraft && doc.pages.some(p => p.els.length) && store.isDrive && store.isDrive() && await store.folderReady()) { try { if (await putDocToDrive(doc)) return true; } catch (e) { console.warn('드라이브에 보관 실패 — 직전 문서로', e); } }  /* 11/27 팀장님 「모든 문서는 구글에 올라가는 게 기본」: 파일 없는 문서도 브라우저가 아니라 드라이브에 (인터넷이 끊겨도 이 PC에 먼저 담고 연결되면 올림) */
   if (doc.pages.some(p => p.els.length)) {
-    try { if (!doc.docId) doc.docId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); const cp = JSON.parse(JSON.stringify(doc)); cp._keptAt = Date.now(); let L = []; try { L = (await store.idbGet('doc-prevs')) || []; } catch (e) {} if (!L.length) { try { const old = await store.idbGet('doc-prev'); if (old && old.pages && old.docId !== cp.docId) L = [old]; } catch (e) {} } /* 예전 한 칸짜리 직전 문서도 목록으로 옮김 */ L = [cp].concat(L.filter(x => x && !(x.docId && x.docId === cp.docId))).slice(0, 6); keepCurrentDoc.kept = cp.name || '디자인'; await store.idbSet('doc-prevs', L); await store.idbSet('doc-prev', cp); }
+    try { if (!doc.docId) doc.docId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); const cp = JSON.parse(JSON.stringify(doc)); cp._keptAt = Date.now(); let L = []; try { L = (await store.idbGet('doc-prevs')) || []; } catch (e) {} if (!L.length) { try { const old = await store.idbGet('doc-prev'); if (old && old.pages && old.docId !== cp.docId) L = [old]; } catch (e) {} } /* 예전 한 칸짜리 직전 문서도 목록으로 옮김 */ L = store.prevTrim([cp].concat(L.filter(x => x && !(x.docId && x.docId === cp.docId && !x._why)))); keepCurrentDoc.kept = cp.name || '디자인'; await store.idbSet('doc-prevs', L); await store.idbSet('doc-prev', cp); }
     catch (e) { console.warn('직전 문서 보관 실패', e); if (!window.confirm(`지금 문서 "${doc.name || '디자인'}"를 브라우저에 보관하지 못했습니다(${e.message || e.name}).\n\n확인: 지금 문서를 내려받은 뒤 계속\n취소: 그대로 머물기`)) return false; try { store.download(doc); } catch (e2) {} }
   }
   return true;
@@ -6539,7 +6546,7 @@ function printIssues(pages) { printOverN = 0;
     if (el.type === 'text' && el.size && el.size < 6) add(`· 글자 ${el.size}pt — 6pt보다 작으면 인쇄 때 읽기 어렵습니다`);
     if (el.type === 'text' && el.size && el.size <= 10 && nearBlack(el.color)) { if (!nb.has(pi)) nb.set(pi, []); nb.get(pi).push(el); }
     if (el.type === 'cal' && el.s) { const small = ['evSize', 'daySize'].filter(k => el.s[k] && el.s[k] < 5); if (small.length) add(`· 달력 글자 ${Math.min(...small.map(k => el.s[k]))}pt — 5pt보다 작으면 인쇄 때 읽기 어렵습니다`); }
-    if ((el.type === 'shape' && el.strokeW && el.strokeW < 0.1) || (el.type === 'path' && el.strokeW && (el.d ? el.strokeW : el.strokeW * 0.2646) < 0.1)) add('· 선이 0.1mm보다 가늘어 인쇄 때 끊기거나 안 보일 수 있습니다');
+    if ((el.type === 'shape' && el.strokeW && el.strokeW < 0.1) || (el.type === 'path' && el.strokeW && (el.d ? el.strokeW / (25.4 / 96) * (el.w / (el.vw || el.w || 1)) : el.strokeW * 0.2646) < 0.1)  /* 11/30: d 경로 실제 굵기 = strokeW ÷ 0.2646 × (폭 ÷ vw) */) add('· 선이 0.1mm보다 가늘어 인쇄 때 끊기거나 안 보일 수 있습니다');
     if ((el.type === 'shape' || el.type === 'image') && el.kind !== 'line') { const g = Math.min(...[x0, y0, doc.w - x1, doc.h - y1].filter(v => v > 0.3)); if (g < 2 && (el.w >= doc.w * 0.3 || el.h >= doc.h * 0.3)) add(`· 가장자리에서 ${Math.round(g * 10) / 10}mm 떨어져 재단 후 얇은 흰 줄이 남을 수 있습니다 — 가장자리에 붙이거나 3mm 이상 띄우세요`); }
     if (b > 0 && (el.type === 'image' || el.type === 'shape')) {
       const auto = (el.type === 'image' && el.fit !== 'contain' && !el.rot && (!el.clip || el.clip === 'none') && !el.radius && !el.borderW) || (el.type === 'shape' && el.kind === 'rect' && !el.radius && !el.strokeW && !el.rot);
@@ -9142,7 +9149,7 @@ function scaleProps(el, f) { /* 글자 크기·선 굵기·그림자 등 mm 값�
   if (f === 1) return; if (el.fitText && el.fitMax) el.fitMax = Math.round(el.fitMax * f * 10) / 10;
   if (el.size) el.size = Math.round(el.size * f * 10) / 10;
   if (el.html) el.html = el.html.replace(/font-size:\s*([\d.]+)pt/g, (_, v) => 'font-size:' + Math.round(v * f * 2) / 2 + 'pt');
-  MM_KEYS.forEach(k => { if (typeof el[k] === 'number' && el[k]) el[k] = Math.round(el[k] * f * 100) / 100; });
+  MM_KEYS.forEach(k => { if (k === 'strokeW' && el.type === 'path' && el.d) return; if (typeof el[k] === 'number' && el[k]) el[k] = Math.round(el[k] * f * 100) / 100; });  /* 11/30 출력 조: 벡터 경로(d)는 선 굵기를 그림 단위로 그려 크기와 함께 이미 커짐 — 또 곱하면 두 번(A3 1.6mm·A5 0.25mm) */
   if (el.s && (el.type === 'cal' || el.type === 'mini')) Object.keys(el.s).forEach(k => { if (/Size$|H$/.test(k) && typeof el.s[k] === 'number') el.s[k] = Math.round(el.s[k] * f * 10) / 10; });
 }
 /* contain: 디자인 전체를 비율 그대로 줄이거나 키워 새 쪽 안에 모두 (잘림 없음) / cover: 비율 그대로 새 쪽을 빈틈없이 (넘치는 곳 잘림) / keep: 크기 그대로
@@ -9709,7 +9716,7 @@ function sameDoc(a, b) { return a && b && (a.docId && b.docId ? a.docId === b.do
   /* 11/27 시작 중 덮임 ②: 10초 가림이 걷힌 뒤에도 되살리기가 안 끝난 PC — 그사이 다른 문서를 열었거나 새로 쓰기 시작했으면 지금 문서를 그대로 두고, 되살릴 문서는 「직전 문서」로 보관 (브라우저에만 있던 작업은 가장 먼저 읽어 둠 — 새로 쓴 글이 그 칸을 덮기 전에) */
   const doc0 = doc; let drEarly = null; try { drEarly = await store.idbGet('doc'); } catch (e) {} bootBusy = true;
   const late = () => doc !== doc0 || hist.length > 0;
-  const bootYield = async (h0, ...cands) => { let kept = ''; for (const c of cands) { try { const k = await stashPrev(c); if (k && !kept) kept = k; } catch (e) { console.warn('직전 문서 보관 실패', e); } } if (h0 && store.state.handle === h0) { try { await store.disconnect(); } catch (e) {} updateSaveBadge(); } loaded = true; toast(kept ? `지난 문서 「${kept}」를 여는 데 오래 걸려 지금 문서를 그대로 두었습니다 — 지난 문서는 저장 ▾ → 직전 문서 되살리기에 있습니다` : '지난 문서를 여는 데 오래 걸려 지금 문서를 그대로 두었습니다 — 지난 문서는 내 드라이브에서 여세요'); };
+  const bootYield = async (h0, ...cands) => { let kept = ''; for (const c of cands) { try { const k = await stashPrev(c); if (k && !kept) kept = k; } catch (e) { console.warn('직전 문서 보관 실패', e); } } if (h0 && store.state.handle === h0) { try { await store.disconnect(); } catch (e) {} updateSaveBadge(); } else if (store.state.handle && store.state.handle !== h0) { try { await store.readFile(); } catch (e) {} }  /* 11/30 저장 조: 늦게 끝난 지난 파일 읽기가 그사이 연 문서의 계보(기준판)를 덮던 것 → 지금 파일로 다시 맞춤 */ loaded = true; toast(kept ? `지난 문서 「${kept}」를 여는 데 오래 걸려 지금 문서를 그대로 두었습니다 — 지난 문서는 저장 ▾ → 직전 문서 되살리기에 있습니다` : '지난 문서를 여는 데 오래 걸려 지금 문서를 그대로 두었습니다 — 지난 문서는 내 드라이브에서 여세요'); };
   let h0 = null;
   try {
     const p = await store.reconnect(); h0 = store.state.handle;
