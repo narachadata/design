@@ -347,7 +347,7 @@ async function syncSettings(first) {
     else if (first) await store.pushSettings(true);
   } catch (e) { console.warn('설정 동기화', e); }
 }
-async function syncTick() { await checkExternalChange(); if (store.state.dir) { await syncSettings(); syncBlocks(); } }
+async function syncTick() { nwfQuick(); await checkExternalChange(); nwfExternal(); if (store.state.dir) { await syncSettings(); syncBlocks(); } }
 // 자료실을 다 읽으면 열려 있는 패널을 다시 그림
 NC.lib.onReady(() => { if (['photo', 'elems', 'tpl', 'project'].includes(sideTab)) renderSide(); });
 // 자료실 그림(lib:)을 문서 이미지로 복사해 넣기
@@ -357,6 +357,9 @@ window.addEventListener('focus', syncTick);
 window.addEventListener('gdrive-settings-conflict', async () => { try { await syncSettings(); const r = await store.pushSettings(true); if (r === 'merged') applySyncedSettings(); } catch (e) { console.warn('설정 합치기', e); } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) syncTick(); });
 setInterval(() => { if (!document.hidden) syncTick(); }, 20000);
+/* 11/30 소식지 작업 파일: 내용 채우기 중에는 8초마다 열어 둔 파일만 드라이브에 물어 다른 PC에서 고친 것을 바로 받음 · 창을 숨기면 고친 것을 바로 파일에 */
+setInterval(() => { if (!document.hidden && newsMode && doc && doc.newsIssue) nwfPull(true); }, 8000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) return; try { if (nwfT) nwfFlush(); if (doc && doc.newsIssue && store.state.handle && store.state.dirty && !store.state.needPerm) { clearTimeout(fileTimer); saveFileNow(); } } catch (e) {} });
 setInterval(() => { if (store.state.dir) store.pushSettings().then(r => { if (r === 'merged') applySyncedSettings(); }).catch(() => {}); }, 4000);
 // 폴더가 연결된 뒤: 설정 맞추고, 문서가 폴더 밖이면 폴더의 최근 문서를 열거나 지금 문서를 폴더에 저장
 /* 11/27 팀장님 「예전 방식으로 구글 드라이브 연결된 PC가 있다면 강제로 새로운 방법으로 연결하도록 유도」: 드라이브 앱 폴더(예전 방식)로 연결된 PC는 공방을 열 때마다 바꾸기 창
@@ -1603,6 +1606,7 @@ function newsHookSave(w) {
   } catch (e) {}
   try { const md = w.markDirty; if (typeof md === 'function' && !md.__nc) { const g = function () { const r = md.apply(this, arguments); if (newsWin === w) nwfSoon(); return r; }; g.__nc = 1; w.markDirty = g; } } catch (e) {}  /* 엔진에서 고칠 때마다 → 소식지 작업 파일 */
   try { w.document.addEventListener('change', e => { if (e.target && /^in(Year|Month)$/.test(e.target.id || '') && newsWin === w) nwfFlush(); }, true); } catch (e) {}  /* 달을 바꾸기 직전 — 고친 것을 지난 달 파일에 마저 */
+  try { w.addEventListener('focus', () => { if (newsWin === w && doc && doc.newsIssue) nwfPull(true); }); } catch (e) {}  /* 소식지 화면 안을 누른 채 창으로 돌아와도 바로 확인 */
   /* 11/30 팀장님 「기본 설정에서 넣을 때도 자동 저장」: 엔진은 표지 문구·배경 흰 판·덕목 사자성어·일정 흐름·지난 심사일 칸을 고쳐도 다른 단추를 누를 때까지 저장하지 않음
      → 그 칸들을 고치면 0.6초 뒤 엔진의 readInputs(칸 → 저장)를 불러 바로 저장 (엔진 파일은 그대로) */
   try { const IDS = /^(inCoverLine|inBgPanel|inVirtueIdiom|inSchedFlow|inPrevExam|inVirtueName|inVirtueDef|inVirtueItems|inSchedMain|inSchedClosed|inCalNote|inKkwSub|inRecSub)$/; let rt = 0;
@@ -1655,7 +1659,17 @@ function nwfMerge3(B, M, T) {
   ['albums', 'cover', 'bg', 'logo', 'monthly'].forEach(k => { if (J(T[k]) !== J(B[k])) out[k] = T[k]; });
   return out;
 }
-function nwfSoon() { if (!nwfBound) return; clearTimeout(nwfT); nwfT = setTimeout(nwfFlush, 1200); }
+let nwfEdT = 0, nwfPulling = false;   /* nwfEdT: 이 PC 엔진에서 마지막으로 고친 때 — 치는 중에는 다른 PC 내용을 넣지 않고 잠깐 뒤에 */
+function nwfQuick() { try { if (doc && doc.newsIssue && NC.gdrive && NC.gdrive.quick) NC.gdrive.quick(); } catch (e) {} }
+// 열어 둔 파일이 다른 PC 저장으로 바뀌었으면(드라이브에서 받아 합쳐짐) 소식지 화면(엔진)에도 바로 넣음
+function nwfExternal() {
+  const b = nwfBound; if (!b || newsWin !== b.w || !doc || !doc.newsIssue || doc.docId !== b.docId || nwfBusy) return;
+  if (nwfKey(doc.newsIssue) === b.last) return;
+  if (Date.now() - nwfEdT < 2500) { setTimeout(nwfExternal, 2600); return; }
+  nwfFlush();
+}
+async function nwfPull(force) { if (nwfPulling || !doc || !doc.newsIssue) return; nwfPulling = true; try { if (force) nwfQuick(); await checkExternalChange(); nwfExternal(); } catch (e) {} finally { nwfPulling = false; } }
+function nwfSoon() { nwfEdT = Date.now(); if (!nwfBound) return; clearTimeout(nwfT); nwfT = setTimeout(nwfFlush, 1200); }
 // 엔진 내용 → 파일 칸 (바뀐 때만) — 성공해 파일 칸을 고쳤으면 true
 function nwfFlush() {
   clearTimeout(nwfT); nwfT = 0; const b = nwfBound; if (!b) return false; const w = b.w;
@@ -1666,7 +1680,7 @@ function nwfFlush() {
   let ek = nwfKey(E); const fk = nwfKey(doc.newsIssue);
   if (fk !== b.last && fk !== ek) {   /* 파일이 밖에서 바뀜(다른 PC 저장을 합쳐 받음) → 칸 단위로 합쳐 엔진에도 넣음 */
     try { const L = JSON.parse(b.last), M = nwfMerge3({ s: L[0], albums: L[1], cover: L[2], bg: L[3], logo: L[4], monthly: L[5] }, E, doc.newsIssue);
-      Object.assign(doc.assets, assets); assets = {}; if (nwfKey(M) !== ek) { nwfApply(w, M); clearTimeout(nwfT); nwfT = 0; } E = M; ek = nwfKey(M); toast('다른 PC에서 저장한 소식지 내용을 합쳤습니다'); } catch (e) { console.warn('소식지 합치기', e); }
+      Object.assign(doc.assets, assets); assets = {}; if (nwfKey(M) !== ek) { nwfApply(w, M); clearTimeout(nwfT); nwfT = 0; } E = M; ek = nwfKey(M); toast(`다른 PC${doc.newsIssue.by ? `(${doc.newsIssue.by})` : ''}에서 고친 소식지 내용을 받아 왔습니다`); } catch (e) { console.warn('소식지 합치기', e); }
   }
   if (ek === fk) { b.last = ek; nwfBaseSet(b.docId + '|' + ym, doc.newsIssue.savedAt, ek); return false; }
   Object.assign(doc.assets, assets);
@@ -1811,7 +1825,7 @@ function newsSkin(w) {
 function setNewsMode(on) {
   const was = newsMode;
   newsMode = !!on; if (!newsMode) newsMakeView(false); $('#stage').classList.toggle('newsmode', newsMode);
-  if (newsMode) { endEdit(); sel = []; renderOverlay(); newsEngine().then(w => { if (newsMode && newsWin === w) nwfBind(w); }).catch(() => {}); }
+  if (newsMode) { endEdit(); sel = []; renderOverlay(); newsEngine().then(async w => { if (doc && doc.newsIssue) { try { await nwfPull(true); } catch (e) {} } if (newsMode && newsWin === w) nwfBind(w); }).catch(() => {});  /* 들어올 때 다른 PC에서 고친 것을 먼저 받음 */ }
   renderInspector(); if (sideTab === 'news') renderSide();
   if (was && !newsMode && doc.news && newsDirty && newsWin) newsSync(true);
 }

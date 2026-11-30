@@ -350,8 +350,11 @@ NC.gdrive = (function () {
     if (typeof data === 'string' && /\.design\.json$/i.test(n.name)) { data = await unpackDoc(data); keepB(n.k, data); }
     cSet(n.k, { lm: n.lm, data }).catch(() => {}); return data;
   }
+  let forceChk = false;
   async function checkOne(n) {  /* 지금 연 문서 — 20초 넘게 지났으면 그 파일만 드라이브에 물어봄 (다른 PC에서 고쳤는지) */
-    if (!n.id || !tokOK() || now() - S.listedAt < FRESH || now() - (n.chk || 0) < FRESH || pendingK().has(n.k)) return;
+    if (!n.id || !tokOK() || pendingK().has(n.k)) return;
+    if (forceChk && now() - (n.chk || 0) > 2500) forceChk = false; /* 11/30 소식지: 들어올 때·창으로 돌아올 때·작업 중 8초마다는 20초를 기다리지 않고 바로 물어봄 */
+    else if (now() - S.listedAt < FRESH || now() - (n.chk || 0) < FRESH) return;
     n.chk = now(); try { const f = await call(`${API}/files/${n.id}?fields=${FIELDS}`); if (f.trashed) return; const lm = lmOf(f); n.rlm = lm; if (lm !== n.lm) Object.assign(n, { lm, size: Number(f.size) || 0, name: f.name }); } catch (e) {}
   }
   /* getFile 결과: 문서·글(.json·.txt)은 크기·때만 먼저 주고 내용은 text()를 부를 때 (목록을 볼 때 모든 문서를 받지 않게) */
@@ -470,5 +473,5 @@ NC.gdrive = (function () {
 
   /* 로그인 창은 누른 순간에 열어야 크롬이 막지 않음 → 저장 설정·안내 창을 열 때 미리 불러 둠 */
   function preload() { if (S.fake) return; loadGIS().catch(() => {}); }
-  return { connect, login, preload, diag, forget, pushAll, revive, reviveAsync, disconnect, status, onChange, flush, fresh: () => fresh(true), run: () => run(), load, ROOT_NAME, tokOK, _fake: fake, _S: S };
+  return { connect, login, preload, diag, forget, pushAll, revive, reviveAsync, disconnect, status, onChange, flush, fresh: () => fresh(true), quick: () => { forceChk = true; }, run: () => run(), load, ROOT_NAME, tokOK, _fake: fake, _S: S };
 })();
