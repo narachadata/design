@@ -1578,7 +1578,11 @@ let animTab = 'in';
 const NEWS_NAV = [['pgCover', '표지'], ['pgToc', '목차'], ['pgVirtue', '인성덕목'], ['pgSchedule', '주요 일정'], ['pgCal', '수련계획표'], ['pgTrain', '수련 안내'], ['pgExamInfo', '승급심사 안내'], ['pgRec', '승급심사 추천자'], ['pgKkw', '국기원 응시예정자'], ['pgBday', '생일자'], ['pgAlbum', '사진첩 · 행사 보고'], ['pgCheck', '실천 체크리스트']];
 /* [11/2] 한쪽 방향 연동: 가져오기·반영 때마다 소식지 엔진을 새로 열어, 소식지 프로그램에서 방금 저장한 내용(같은 브라우저 저장소)을 그대로 읽는다 */
 /* [11/3] 공방 안 '내용 채우기'에서 고친 것이 있으면 엔진을 닫기 전에 소식지 저장소에 먼저 저장(소식지 프로그램의 [디자인 공방으로 보내기]와 같은 저장) — 다시 열린 엔진이 같은 내용을 읽음. 소식지 프로그램에서 넘어올 때(fromProg)는 저장하지 않음(그쪽이 방금 저장한 내용이 정본) */
-function newsEngineReset(fromProg) { const w0 = newsWin; if (w0 && newsEdited && !fromProg) { try { if (w0.readInputs) w0.readInputs(); if (w0.saveS) w0.saveS(); if (w0.albumsSave) w0.albumsSave(); } catch (e) {} } newsEdited = false; const f = $('#newsFrame'); if (f) f.remove(); newsReady = null; newsWin = null; newsMode = false; $('#stage').classList.remove('newsmode'); }
+/* 11/30 소식지 조: 소식지 프로그램을 다른 탭에서 따로 열어 고친 뒤 공방에서 가져오기·반영하면 공방 안 엔진의 옛 내용(S·사진)으로 다시 저장해 그 탭에서 고친 것을 덮던 것
+   → 엔진 저장 칸(localStorage "naracha-newsletter")이 다른 곳에서 바뀐 것을 알아채면(storage 알림 — 공방 안 엔진이 쓴 것은 내용이 같아 무시) 옛 내용으로 저장하지 않고 새로 엶 */
+let newsStale = false;
+window.addEventListener('storage', e => { try { if (!newsWin || e.key !== (newsWin.LSK || 'naracha-newsletter')) return; if (e.newValue === JSON.stringify(newsWin.S)) return; newsStale = true; } catch (er) {} });
+function newsEngineReset(fromProg) { if (newsStale) { fromProg = true; newsStale = false; if (newsWin && newsEdited) toast('다른 탭(소식지 프로그램)에서 고친 소식지 내용이 있어 그 내용으로 새로 엽니다 — 이 화면에서 방금 고친 것은 반영되지 않았을 수 있어요. 소식지는 한 곳에서만 고쳐 주세요', true); } const w0 = newsWin; if (w0 && newsEdited && !fromProg) { try { if (w0.readInputs) w0.readInputs(); if (w0.saveS) w0.saveS(); if (w0.albumsSave) w0.albumsSave(); } catch (e) {} } newsEdited = false; const f = $('#newsFrame'); if (f) f.remove(); newsReady = null; newsWin = null; newsMode = false; $('#stage').classList.remove('newsmode'); }
 function newsEngine() {
   if (newsReady) return newsReady;
   newsReady = new Promise((res, rej) => {
