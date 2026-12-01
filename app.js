@@ -1954,6 +1954,19 @@ function newsSkin(w) {
   watch.forEach(n => newsObs.observe(n, { childList: true, characterData: true, subtree: true, attributes: true }));
   ['input', 'change', 'click'].forEach(t => d.addEventListener(t, e => { if (t !== 'click' || (e.target.closest && e.target.closest('button,label,.chip,.cell'))) { newsDirty = true; newsEdited = true; } }, true));  /* 소식지 내용이 바뀌었을 수 있음 → 디자인 다듬기로 돌아올 때 반영 */
   d.addEventListener('change', e => { if (e.target && /^pg[A-Z]/.test(e.target.id || '') && sideTab === 'news') renderSide(); if (e.target && /^in(Year|Month|Ratio)$/.test(e.target.id || '')) setTimeout(newsHeroUpdate, 50); });
+  /* 12/1 팀장님 「설명이 너무 많으면 오히려 안 좋아 보임」: 엔진 화면의 긴 고정 설명은 짧게 바꾸거나 숨김(엔진 파일은 그대로 — 상태를 보여 주는 칸·id 있는 칸은 건드리지 않음) */
+  try { const SHORT = [
+      [/^칸에 그날의 수련 내용을 적으세요/, '칸에 그날 수련 내용을 적으세요 · 칸 위 색 점으로 글자색 · 「휴관」은 저절로 빨강'],
+      [/^명단은 나라차 프로그램의 심사 추천/, ''],
+      [/^사진첩마다 사진 9장까지/, '한 쪽에 사진 9장까지 · 사진을 누르면 자르기'],
+      [/^디자인 공방으로 보내기:/, ''],
+      [/^TV·빔프로젝터 송출용/, 'TV용 1920×1080 가로 영상으로 다시 배치합니다'],
+      [/^완성된 그림 파일을 그대로 쌓아 두면/, '호마다 이 기기·클라우드에 보관합니다 — 다른 PC에서 이어서 쓸 수 있어요'],
+      [/^기사·인성덕목·체크리스트 글에 적용됩니다/, '글자를 키우면 넘치는 쪽은 저절로 나뉩니다'],
+      [/^아래 글이 기사 카드\(글 페이지\)로 먼저 실리고/, '첫 줄 제목 · 둘째 줄 날짜 소개 — 글 쪽 다음에 사진 쪽'],
+    ];
+    const tidy = root => root.querySelectorAll('.hint').forEach(h => { if (h.id || h.querySelector('[id]')) return; const t = (h.textContent || '').trim(); const m = SHORT.find(([re]) => re.test(t)); if (!m) return; if (m[1]) h.textContent = m[1]; else h.style.display = 'none'; });
+    tidy(d); new w.MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(n => { if (n.nodeType === 1) tidy(n.parentNode || n); }); }).observe(d.body, { childList: true, subtree: true });   /* 사진첩 편집기처럼 나중에 다시 그려지는 칸에도 */ } catch (e) {}
   /* 12/1 팀장님: TV 영상 저장(장 고르기·만들기) 화면에서 소식지 편집 화면으로 돌아가는 길 — 맨 위에 늘 보이는 단추 */
   try { const bar = d.createElement('div'); bar.id = 'ncBack'; bar.innerHTML = '<button type="button" data-nb="back">← 소식지 편집 화면으로 돌아가기</button><button type="button" data-nb="save" class="ncsave">이대로 TV 영상 저장 (MP4)</button><span>넣을 장을 고른 뒤 저장하세요</span>'; bar.querySelector('[data-nb=save]').onclick = () => newsDirect('tv'); bar.querySelector('[data-nb=back]').onclick = () => { newsMakeView(false); if (newsMode) renderNewsInspector(); try { w.scrollTo(0, 0); } catch (e) {} }; d.body.insertBefore(bar, d.body.firstChild); } catch (e) {}
 }
