@@ -20,6 +20,9 @@ const LIST = [
   { name: '겨울 · 크리스마스', ac: '#C94848', desc: '따뜻한 미색 · 호랑가시와 트리', s: '겨울', g: ['#FFF7EF', '#F8E7DD'], deco: '12', ground: ['#EEF2F5', '#FFFFFF'], emo: ['1f384', '1f381', '1f384'], dots: '#E6A3A3', sparkle: true },
   { name: '겨울 · 설날 색동', ac: '#D0506E', desc: '1월 새해 설빔 · 색동 언덕', s: '겨울', g: ['#F4FAF7', '#DCEFE6'], deco: '01', ground: ['#F4B6C2', '#FFE19A', '#A9D9F0'], emo: ['1f31f', '2728'], dots: '#F4B6C2' },
   { name: '겨울 · 홍매화 설경', ac: '#B8346A', desc: '눈 속에 핀 2월 매화', s: '겨울', g: ['#FFFBF8', '#F2E6EE'], deco: '02', ground: ['#F3EEF6', '#FFFFFF'], emo: ['2744', '2728'], dots: '#E79AB8' },
+  /* 12/1 팀장님 「겨울용은 성탄절 템플릿도 · 우리 요소 중 라차 이미지를 표지에」 — 표지 왼쪽 아래에 라차(공식 원본, 도복), 성탄 소품은 오른쪽 */
+  { name: '겨울 · 성탄절 라차', ac: '#C62E3A', desc: '따뜻한 성탄 · 표지에 라차 높이 차기', s: '겨울', g: ['#FFF6F2', '#FBE1DD'], deco: '12', ground: ['#EAF2F7', '#FFFFFF'], emo: ['1f384', '1f381', '2b50', '1f514'], dots: '#EDA6A6', sparkle: true, racha: 'highkick' },
+  { name: '겨울 · 성탄 눈 오는 밤 라차', ac: '#F2C14E', desc: '초록 밤하늘 · 눈과 금빛 별 · 표지에 라차', s: '겨울', g: ['#163E31', '#245A45'], deco: '12', ground: ['#E9F1F6', '#FFFFFF'], emo: ['1f384', '1f381', '26c4'], snow: true, stars: '#FFD86B', dark: true, racha: 'guard' },
 ];
 function els(sp, H, o) {
   o = o || {}; const K = o.k || 25.4 / 96, mm = v => Math.round(v * K * 100) / 100, SW = u => Math.round(u * 25.4 / 96 * 1000) / 1000 /* 경로 선 굵기: 그리는 쪽(dPathSVG)이 strokeW÷(25.4/96)를 그림 단위로 씀 → 단위 u를 그 값으로 (11/30 점검: A4에서 73%로 가늘던 것) */, W = 1080, cover = !!o.cover, si = o.si || 0, uid = o.uid, out = [];
@@ -55,8 +58,10 @@ function els(sp, H, o) {
   }
   /* 아래 띠 그림 (가운데 도장 이름 자리는 비움) */
   const es = sp.emo || [], n = es.length, sz = cover ? 96 : 84, yE = gy + (sp.wave ? -sz * 0.55 : 6);
-  es.forEach((e, k) => { const left = k % 2 === 0, j = Math.floor(k / 2), x = left ? 44 + j * (sz * 1.05) : W - 44 - sz - j * (sz * 1.05), s = sz * (1 - j * 0.12); IMG(`assets/emoji/emoji_u${e}.svg`, x, yE + (sz - s), s, s, { name: '계절 그림' }); });
-  if (cover && src) { IMG(src, W - dw * 0.8 + 10, H - dh * 0.8 + 10, dw * 0.8, dh * 0.8, { flipV: true, opacity: sp.dark ? 0.9 : 0.75, name: '계절 장식' }); }
+  const rc = cover && sp.racha;   /* 표지에 라차가 있으면 아래 띠 그림은 오른쪽에만 */
+  es.forEach((e, k) => { const left = rc ? false : k % 2 === 0, j = rc ? k : Math.floor(k / 2), x = left ? 44 + j * (sz * 1.05) : W - 44 - sz - j * (sz * 1.05), s = sz * (1 - j * 0.12); IMG(`assets/emoji/emoji_u${e}.svg`, x, yE + (sz - s), s, s, { name: '계절 그림' }); });
+  if (cover && src && !rc) { IMG(src, W - dw * 0.8 + 10, H - dh * 0.8 + 10, dw * 0.8, dh * 0.8, { flipV: true, opacity: sp.dark ? 0.9 : 0.75, name: '계절 장식' }); }
+  if (rc) { const RS = { highkick: [1216, 1400], guard: [1022, 1400], sidekick: [1400, 1225], logo: [1225, 1400] }[sp.racha] || [1, 1], hh = Math.round(Math.min(330, H * 0.24)), ww = Math.round(hh * RS[0] / RS[1]); IMG(`assets/racha/racha-${sp.racha}.webp`, 30, H - hh - 20, ww, hh, { name: '라차' }); }   /* 엔진 표지 글(가운데)과 바닥글(가운데 아래)을 피해 왼쪽 아래 */
   return out;
 }
   return { list: LIST, els };
