@@ -1897,7 +1897,7 @@ async function nwfBind(w, o) {
     }
     if (sideTab === 'news') newsHeroUpdate();
   } catch (e) { console.warn('소식지 작업 파일', e); toast('소식지 작업 파일을 맞추지 못했습니다: ' + e.message, true); }
-  finally { nwfBusy = false; nwfPrefer = false; }
+  finally { nwfBusy = false; nwfPrefer = false; try { if (w && w.__ncAppliedUpd) w.__ncAppliedUpd(); } catch (e) {} }
 }
 function newsEngineReset(fromProg) { if (newsIsStale()) { fromProg = true; if (newsEdited && !newsStaleT) toast('다른 탭(소식지 프로그램)에서 고친 소식지 내용이 있어 그 내용으로 새로 엽니다 — 이 화면에서 방금 고친 것은 반영되지 않았을 수 있어요. 소식지는 한 곳에서만 고쳐 주세요', true); } const w0 = newsWin; if (w0 && newsEdited && !fromProg) { try { if (w0.readInputs) w0.readInputs(); if (w0.saveS) w0.saveS(); if (w0.albumsSave) w0.albumsSave(); } catch (e) {} } newsEdited = false; if (!fromProg) { try { nwfFlush(); } catch (e) {} } /* 소식지 작업 파일에 마저 담음 */ nwfBound = null; clearTimeout(nwfT); nwfT = 0; const f = $('#newsFrame'); if (f) { let flush = null; try { if (w0) { ['saveTimer', 'pushTimer', 'nlAutoTimer'].forEach(k => { if (w0[k]) { w0.clearTimeout(w0[k]); w0[k] = null; } }); if (w0.stopHeartbeat) w0.stopHeartbeat(); } /* 숨긴 옛 화면이 예약대로 옛 내용을 다시 저장·게시하지 않게 */ if (w0 && !fromProg && w0.DIRTY && !(w0.LOCK && w0.LOCK.readonly)) flush = (w0.cloudOn && w0.cloudOn() && w0.LOCK && w0.LOCK.mine && w0.autoPushCloud) ? w0.autoPushCloud() : (w0.autoSaveLocal ? w0.autoSaveLocal() : null); } catch (e) { flush = null; } if (flush && flush.then) { /* 엔진의 자동 저장 예약(8초·15초 뒤)이 화면을 지우면 사라지므로, 숨긴 채 마저 저장·올리고 지움 */ f.id = ''; f.style.display = 'none'; Promise.race([flush, new Promise(r => setTimeout(r, 25000))]).catch(() => {}).finally(() => f.remove()); } else f.remove(); } newsReady = null; newsWin = null; newsMode = false; $('#stage').classList.remove('newsmode'); }
 function newsEngine() {
@@ -1954,6 +1954,20 @@ body.nc-make #previewArea{display:none!important}#ncBack{display:none}body.nc-ma
 #ncTplBar .tg{flex:0 0 auto;margin-left:auto;font-size:12.5px;font-weight:600;color:var(--acc);background:var(--acc-soft);border-radius:999px;padding:5px 12px;white-space:nowrap}
 .ncTplShut #tplCats,.ncTplShut #tplGrid,.ncTplShut #tplHint{display:none!important}
 #tplGrid{max-height:min(62vh,560px);overflow-y:auto;padding:3px;border-radius:10px}
+/* 12/1 명단 접기 (newsListFold) — 접힌 줄은 눈에 띄게 */
+.pgToggle .ncFoldBtn{margin-left:auto;flex:0 0 auto;border:1.5px solid var(--acc);background:#fff;color:var(--acc);border-radius:999px;padding:5px 13px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+.pgToggle .ncFoldBtn:hover{background:var(--acc-soft)}
+.pgToggle.ncFolded{background:var(--acc-soft);border:1.5px solid #b9c8f5;border-left:5px solid var(--acc);border-radius:10px;padding:11px 12px;margin:10px 0 8px}
+.pgToggle.ncFolded .ncFoldBtn{background:var(--acc);color:#fff;border-color:var(--acc);box-shadow:0 2px 6px rgba(47,91,234,.25)}
+.pgToggle.ncFolded .ncFoldBtn:hover{background:var(--acc-h)}
+.sub.ncFoldShut{display:none!important}
+#ncApplied{display:inline-flex;align-items:center;margin-left:8px;padding:5px 11px;border-radius:999px;background:#e3f5ec;color:#17603F;border:1px solid #9fd8bb;font-size:12.5px;font-weight:700;white-space:nowrap;vertical-align:middle}
+#ncApplied[hidden]{display:none}
+#btnReapply.ncDone{background:#fff!important;color:var(--acc)!important;border:1.5px solid var(--acc)!important}
+#secContent h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#ncFoldAll{margin-left:auto;display:flex;gap:6px}
+#ncFoldAll button{border:1px solid var(--line);background:#fff;color:var(--ink2);border-radius:999px;padding:4px 11px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+#ncFoldAll button:hover{border-color:var(--acc);color:var(--acc)}
 `;
 function newsSkin(w) {
   const d = w.document, st = d.createElement('style'); st.id = 'ncSkin'; st.textContent = NEWS_SKIN; d.head.appendChild(st);
@@ -1964,7 +1978,7 @@ function newsSkin(w) {
   const watch = ['heroYm', 'heroSeason', 'hdrStatus', 'editBadge'].map(id => d.getElementById(id)).filter(Boolean);
   newsObs = new MutationObserver(() => { if (sideTab === 'news') newsHeroUpdate(); });
   watch.forEach(n => newsObs.observe(n, { childList: true, characterData: true, subtree: true, attributes: true }));
-  ['input', 'change', 'click'].forEach(t => d.addEventListener(t, e => { if (t !== 'click' || (e.target.closest && e.target.closest('button,label,.chip,.cell'))) { newsDirty = true; newsEdited = true; } }, true));  /* 소식지 내용이 바뀌었을 수 있음 → 디자인 다듬기로 돌아올 때 반영 */
+  ['input', 'change', 'click'].forEach(t => d.addEventListener(t, e => { if (t !== 'click' || (e.target.closest && e.target.closest('button,label,.chip,.cell') && !e.target.closest('.ncFoldBtn,#ncFoldAll,#ncTplBar'))) { newsDirty = true; newsEdited = true; } }, true));  /* 소식지 내용이 바뀌었을 수 있음 → 디자인 다듬기로 돌아올 때 반영 */
   d.addEventListener('change', e => { if (e.target && /^pg[A-Z]/.test(e.target.id || '') && sideTab === 'news') renderSide(); if (e.target && /^in(Year|Month|Ratio)$/.test(e.target.id || '')) setTimeout(newsHeroUpdate, 50); });
   /* 12/1 팀장님 「설명이 너무 많으면 오히려 안 좋아 보임」: 엔진 화면의 긴 고정 설명은 짧게 바꾸거나 숨김(엔진 파일은 그대로 — 상태를 보여 주는 칸·id 있는 칸은 건드리지 않음) */
   try { const SHORT = [
@@ -1980,6 +1994,8 @@ function newsSkin(w) {
     const tidy = root => root.querySelectorAll('.hint').forEach(h => { if (h.id || h.querySelector('[id]')) return; const t = (h.textContent || '').trim(); const m = SHORT.find(([re]) => re.test(t)); if (!m) return; if (m[1]) h.textContent = m[1]; else h.style.display = 'none'; });
     tidy(d); new w.MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(n => { if (n.nodeType === 1) tidy(n.parentNode || n); }); }).observe(d.body, { childList: true, subtree: true });   /* 사진첩 편집기처럼 나중에 다시 그려지는 칸에도 */ } catch (e) {}
   try { newsTplFold(w); } catch (e) { console.warn('템플릿 접기', e); }
+  try { newsListFold(w); } catch (e) { console.warn('명단 접기', e); }
+  try { newsReapplyGuard(w); } catch (e) { console.warn('지난달 반영 확인', e); }
   /* 12/1 팀장님: TV 영상 저장(장 고르기·만들기) 화면에서 소식지 편집 화면으로 돌아가는 길 — 맨 위에 늘 보이는 단추 */
   try { const bar = d.createElement('div'); bar.id = 'ncBack'; bar.innerHTML = '<button type="button" data-nb="back">← 소식지 편집 화면으로 돌아가기</button><button type="button" data-nb="save" class="ncsave">이대로 TV 영상 저장 (MP4)</button><span>넣을 장을 고른 뒤 저장하세요</span>'; bar.querySelector('[data-nb=save]').onclick = () => newsDirect('tv'); bar.querySelector('[data-nb=back]').onclick = () => { newsMakeView(false); if (newsMode) renderNewsInspector(); try { w.scrollTo(0, 0); } catch (e) {} }; d.body.insertBefore(bar, d.body.firstChild); } catch (e) {}
 }
@@ -2017,6 +2033,71 @@ function newsTplFold(w) {
   new w.MutationObserver(later).observe(grid, { childList: true, subtree: true });
   set(false, false);
 }
+/* 12/1 팀장님 「승급심사 추천자·국기원 응시예정자·이달의 생일자 명단도 접게 — 접힌 메뉴는 눈에 잘 띄게」:
+   엔진 파일은 그대로, 쪽 켜고 끄기 줄(.pgToggle) 오른쪽에 펼치기/접기 단추를 붙이고 아래 .sub 칸을 숨김.
+   접힌 줄은 파란 띠·「▸ 명단 펼치기 · N명 실림」 단추로 표시. 줄 글자를 눌러도 펼침/접힘. 접힘 상태는 이 PC에 기억(처음엔 접힘). */
+/* 같은 요청 이어서 「접고 펴기가 더 있으면 좋은 곳」: 내용 칸의 쪽마다(인성덕목·주요 일정·수련계획표·수련 안내·사진첩까지) 같은 단추.
+   칸마다 1,500~3,700px로 길어 처음엔 모두 접어 한눈에 보이게(펼친 칸은 이 PC에 기억, 왼쪽 내용 목록으로 가면 그 칸이 펼쳐짐). 내용 칸 맨 위에 「모두 접기 / 모두 펼치기」. */
+function newsListFold(w) {
+  const d = w.document; let mem = {}; try { mem = JSON.parse(localStorage.getItem('naracal-news-fold') || '{}') || {}; } catch (e) {}
+  const save = () => { try { localStorage.setItem('naracal-news-fold', JSON.stringify(mem)); } catch (e) {} };
+  const sets = {}, subOf = {};
+  d.querySelectorAll('#secContent .pgToggle').forEach(row => {
+    const cb = row.querySelector('input[type=checkbox]'), box = row.nextElementSibling;
+    if (!cb || !cb.id || !box || !box.classList.contains('sub') || row.querySelector('.ncFoldBtn')) return;
+    const pg = cb.id; subOf[box.id] = pg;
+    const btn = d.createElement('button'); btn.type = 'button'; btn.className = 'ncFoldBtn'; row.appendChild(btn);
+    let T = 0;
+    const count = () => {
+      if (!cb.checked) return '이 쪽은 빠짐';
+      const L = box.querySelector('.chipList');
+      if (L) { const all = Array.from(L.querySelectorAll('.chip input[type=checkbox]')), on = all.filter(x => x.checked).length; return all.length ? `${on}명 실림${on !== all.length ? ` / ${all.length}명 중` : ''}` : '명단 아직 없음'; }
+      const A = box.querySelector('#albumsBox'); if (A) return A.children.length ? `사진첩 ${A.children.length}개` : '사진첩 없음';
+      return '';
+    };
+    const upd = () => { T = 0; const shut = row.classList.contains('ncFolded'), c = count(); btn.textContent = shut ? `▸ ${box.querySelector('.chipList') ? '명단 ' : ''}펼치기${c ? ' · ' + c : ''}` : '▴ 접기'; btn.title = shut ? '눌러서 펼칩니다' : '눌러서 접습니다'; };
+    const set = (open, keep) => { row.classList.toggle('ncFolded', !open); box.classList.toggle('ncFoldShut', !open); if (!keep) { mem[pg] = open ? 1 : 0; save(); } upd(); };
+    sets[pg] = set;
+    btn.onclick = e => { e.preventDefault(); e.stopPropagation(); const open = row.classList.contains('ncFolded'); set(open); if (open) row.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
+    const sp = row.querySelector('span'); if (sp) { sp.style.cursor = 'pointer'; sp.addEventListener('click', () => btn.click()); }
+    cb.addEventListener('change', upd);
+    new w.MutationObserver(() => { if (!T) T = setTimeout(upd, 150); }).observe(box, { childList: true, subtree: true });
+    box.addEventListener('change', () => { if (!T) T = setTimeout(upd, 50); });
+    set(mem[pg] === 1, true);
+  });
+  const sec = d.getElementById('secContent'), h2 = sec && sec.querySelector('h2');
+  if (h2 && Object.keys(sets).length && !d.getElementById('ncFoldAll')) {
+    const bar = d.createElement('div'); bar.id = 'ncFoldAll';
+    bar.innerHTML = '<button type="button" data-f="0">모두 접기</button><button type="button" data-f="1">모두 펼치기</button>';
+    bar.onclick = e => { const b = e.target.closest('button'); if (!b) return; Object.values(sets).forEach(f => f(b.dataset.f === '1')); };
+    h2.appendChild(bar);
+  }
+  w.__ncFoldOpen = id => { const f = sets[id] || sets[subOf[id]] || (() => { const el = d.getElementById(id), sub = el && el.closest('.sub'); return sub && sets[subOf[sub.id]]; })(); if (f) f(true); };
+}
+/* 12/1 팀장님 「지난달 데이터 반영은 한 번이면 됨 — 이미 반영했으면 알리고 그래도 불러올지 묻기 · 반영되면 '반영됨' 배지」:
+   엔진 단추(#btnReapply) 앞에서 가로채 이 호(S.applied[호])에 이미 반영했으면 확인을 받고, 다시 반영하기 전 지금 내용을 「이전 내용 되살리기」에 보관. */
+function newsReapplyGuard(w) {
+  const d = w.document, btn = d.getElementById('btnReapply'); if (!btn || d.getElementById('ncApplied')) return;
+  /* 반영 시각은 이 PC(엔진 S.applied)와 소식지 파일(doc.newsApplied — 다른 PC에서 반영한 것도 보이게) 중 늦은 것 */
+  const ymOf = () => { try { return w.curIssueYm(); } catch (e) { return ''; } };
+  const when = () => { const ym = ymOf(); let a = 0; try { a = (w.S.applied || {})[ym] || 0; } catch (e) {} const f = doc && doc.newsIssue && doc.newsIssue.ym === ym && doc.newsApplied ? doc.newsApplied[ym] || 0 : 0; return Math.max(a, f); };
+  const keep = () => { const ym = ymOf(); let a = 0; try { a = (w.S.applied || {})[ym] || 0; } catch (e) {} if (!a || !doc || !doc.newsIssue || doc.newsIssue.ym !== ym || newsWin !== w) return; const m = doc.newsApplied || {}; if ((m[ym] || 0) >= a) return; doc.newsApplied = Object.assign({}, m, { [ym]: a }); markDirty(); };
+  const fmt = t => { const x = new Date(t); return `${x.getMonth() + 1}/${x.getDate()} ${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`; };
+  const badge = d.createElement('span'); badge.id = 'ncApplied'; btn.insertAdjacentElement('afterend', badge);
+  const upd = () => { keep(); const t = when(); badge.hidden = !t; btn.classList.toggle('ncDone', !!t); if (t) { badge.textContent = '✓ 반영됨'; badge.title = `${fmt(t)}에 반영했습니다`; } };
+  let ok = false;
+  btn.addEventListener('click', async e => {
+    if (ok) { ok = false; return; }
+    const t = when(); if (!t) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    let pm = ''; try { pm = '(' + w.prevYM().m + '월)'; } catch (x) {}
+    if (!window.confirm(`이번 호는 이미 ${fmt(t)}에 지난달${pm} 데이터를 반영했습니다.\n\n다시 반영하면 지난달 행사·대회·승급심사와 추천자·응시예정자·생일자 명단을 프로그램 자료로 다시 맞춥니다 — 그 뒤에 직접 고친 내용이 바뀔 수 있어요.\n(지금 내용은 「이전 내용 되살리기」에 먼저 보관해 둡니다)\n\n그래도 다시 반영할까요?`)) return;
+    try { await nwfBak(nwfEnginePack(w), '지난달 데이터 다시 반영 전 소식지'); } catch (x) { console.warn(x); if (!window.confirm('지금 내용을 보관하지 못했습니다. 그래도 다시 반영할까요?')) return; }
+    ok = true; btn.click();
+  }, true);
+  const st = d.getElementById('applyState'); if (st) new w.MutationObserver(upd).observe(st, { childList: true, subtree: true, characterData: true });
+  w.__ncAppliedUpd = upd; upd();
+}
 function setNewsMode(on) {
   const was = newsMode;
   if (was && !on && newsWin && newsWin.TV && newsWin.TV.busy) { toast('TV 영상을 녹화하는 중입니다 — 끝난 뒤에 바꿔 주세요(화면을 숨기면 영상이 멈춥니다)', true); return; }
@@ -2039,7 +2120,7 @@ function newsHeroUpdate() {
 }
 function newsGo(id) {
   newsMakeView(false); setNewsMode(true);
-  newsEngine().then(w => { const d = w.document; if (id === 'settingsCard' && w.showSettings) w.showSettings(true); if (id === 'tplGrid' && w.__ncTplOpen) { w.__ncTplOpen(true); id = 'ncTplBar'; } const el = d.getElementById(id); if (!el) return; const tg = el.closest('.pgToggle') || el; tg.scrollIntoView({ behavior: 'smooth', block: 'start' }); tg.animate([{ background: '#e9eefc' }, { background: getComputedStyle(tg).backgroundColor }], { duration: 1200 }); });
+  newsEngine().then(w => { const d = w.document; if (id === 'settingsCard' && w.showSettings) w.showSettings(true); if (id === 'tplGrid' && w.__ncTplOpen) { w.__ncTplOpen(true); id = 'ncTplBar'; } if (w.__ncFoldOpen) w.__ncFoldOpen(id); const el = d.getElementById(id); if (!el) return; const tg = el.closest('.pgToggle') || el; tg.scrollIntoView({ behavior: 'smooth', block: 'start' }); tg.animate([{ background: '#e9eefc' }, { background: getComputedStyle(tg).backgroundColor }], { duration: 1200 }); });
 }
 function renderNewsSide(body) {
   const w = newsWin, d = w && w.document, on = id => { const c = d && d.getElementById(id); return c ? c.checked : true; };
