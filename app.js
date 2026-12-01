@@ -1877,6 +1877,7 @@ button.sec{border:1px solid #cfd4dd;color:var(--ink)}button.sec:hover{background
 .calGrid .cell{border-color:var(--line);border-radius:8px}
 details.help{background:#f8f9fb;border-color:var(--line)}details.help summary{color:var(--acc)}
 #editBadge{display:none}
+#ncBack{display:none}body.nc-make #ncBack{display:flex;position:sticky;top:0;z-index:50;align-items:center;gap:10px;max-width:780px;margin:0 auto;padding:12px 26px;background:var(--bg)}#ncBack button{background:#fff;border:1px solid #cfd4dd;color:var(--ink);padding:9px 16px;font-size:14px;font-weight:700;border-radius:8px;cursor:pointer}#ncBack button:hover{border-color:var(--acc);background:var(--acc-soft)}#ncBack span{color:var(--muted);font-size:12.5px}
 ::-webkit-scrollbar{width:10px}::-webkit-scrollbar-thumb{background:#cfd4dd;border-radius:10px;border:2px solid var(--bg)}
 `;
 function newsSkin(w) {
@@ -1890,6 +1891,8 @@ function newsSkin(w) {
   watch.forEach(n => newsObs.observe(n, { childList: true, characterData: true, subtree: true, attributes: true }));
   ['input', 'change', 'click'].forEach(t => d.addEventListener(t, e => { if (t !== 'click' || (e.target.closest && e.target.closest('button,label,.chip,.cell'))) { newsDirty = true; newsEdited = true; } }, true));  /* 소식지 내용이 바뀌었을 수 있음 → 디자인 다듬기로 돌아올 때 반영 */
   d.addEventListener('change', e => { if (e.target && /^pg[A-Z]/.test(e.target.id || '') && sideTab === 'news') renderSide(); if (e.target && /^in(Year|Month|Ratio)$/.test(e.target.id || '')) setTimeout(newsHeroUpdate, 50); });
+  /* 12/1 팀장님: TV 영상 저장(장 고르기·만들기) 화면에서 소식지 편집 화면으로 돌아가는 길 — 맨 위에 늘 보이는 단추 */
+  try { const bar = d.createElement('div'); bar.id = 'ncBack'; bar.innerHTML = '<button type="button">← 소식지 편집 화면으로 돌아가기</button><span>TV 영상 장 고르기·만들기 화면입니다</span>'; bar.querySelector('button').onclick = () => { newsMakeView(false); if (newsMode) renderNewsInspector(); try { w.scrollTo(0, 0); } catch (e) {} }; d.body.insertBefore(bar, d.body.firstChild); } catch (e) {}
 }
 function setNewsMode(on) {
   const was = newsMode;
