@@ -1943,15 +1943,15 @@ details.help{background:#f8f9fb;border-color:var(--line)}details.help summary{co
 body.nc-make #previewArea{display:none!important}#ncBack{display:none}body.nc-make #ncBack{display:flex;position:sticky;top:0;z-index:50;align-items:center;gap:10px;max-width:780px;margin:0 auto;padding:12px 26px;background:var(--bg)}#ncBack button{background:#fff;border:1px solid #cfd4dd;color:var(--ink);padding:9px 16px;font-size:14px;font-weight:700;border-radius:8px;cursor:pointer}#ncBack button:hover{border-color:var(--acc);background:var(--acc-soft)}#ncBack button.ncsave{background:var(--acc);border-color:var(--acc);color:#fff}#ncBack button.ncsave:hover{background:var(--acc-h)}#ncBack span{color:var(--muted);font-size:12.5px}
 ::-webkit-scrollbar{width:10px}::-webkit-scrollbar-thumb{background:#cfd4dd;border-radius:10px;border:2px solid var(--bg)}
 /* 12/1 템플릿 접기·펼치기 (newsTplFold) */
-#ncTplBar{display:flex;align-items:center;gap:12px;width:100%;margin:4px 0 8px;padding:8px 10px;border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;text-align:left;font:inherit;color:var(--ink)}
+#ncTplBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;width:100%;margin:4px 0 8px;padding:8px 10px;border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;text-align:left;font:inherit;color:var(--ink)}
 #ncTplBar:hover{border-color:#9fb0d8;background:#fafbff}
 #ncTplBar .th{display:flex;gap:3px;height:52px;flex:0 0 auto;border-radius:7px;overflow:hidden;background:#f3f4f7}
 #ncTplBar .th:empty{width:82px}
 #ncTplBar .th img{height:100%;width:auto;display:block}
-#ncTplBar .tx{flex:1 1 auto;min-width:0}
+#ncTplBar .tx{flex:1 1 130px;min-width:0}
 #ncTplBar .tx b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#ncTplBar .tx small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
-#ncTplBar .tg{flex:0 0 auto;font-size:12.5px;font-weight:600;color:var(--acc);background:var(--acc-soft);border-radius:999px;padding:5px 12px;white-space:nowrap}
+#ncTplBar .tx small{display:block;font-size:12px;color:var(--muted);margin-top:2px;line-height:1.35}
+#ncTplBar .tg{flex:0 0 auto;margin-left:auto;font-size:12.5px;font-weight:600;color:var(--acc);background:var(--acc-soft);border-radius:999px;padding:5px 12px;white-space:nowrap}
 .ncTplShut #tplCats,.ncTplShut #tplGrid,.ncTplShut #tplHint{display:none!important}
 #tplGrid{max-height:min(62vh,560px);overflow-y:auto;padding:3px;border-radius:10px}
 `;
