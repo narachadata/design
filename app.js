@@ -2174,9 +2174,10 @@ async function newsSeasonAuto(w) {
     if (!todo.length || newsWin !== w) return;
     const ratio = (w.S && w.S.ratio) || '45', G = newsGeom(ratio), dd = Object.assign({}, doc, { w: 1080 * 25.4 / 96, h: G.H * 25.4 / 96, bleed: 0, cropMarks: false, assets: {} });
     const url = async (sp, si, part) => { const pg = Object.assign(newPage(sp.g[0]), { els: newsSeasonEls(sp, G.H, part, si) }); const c = await renderPageCanvas0(pg, 96, 'thumb', '#ffffff', dd); const o = document.createElement('canvas'); o.width = 1080; o.height = G.H; o.getContext('2d').drawImage(c, 0, 0, 1080, G.H); c.width = c.height = 0; return o.toDataURL('image/jpeg', 0.9); };
-    const keep = (w.S && w.S.tpl) || 'season', keepPanel = w.S ? w.S.bgPanel : undefined; let n = 0;
-    try { for (const { sp, si } of todo) { if (newsWin !== w) break; const cover = await url(sp, si, 'cover'), bg = await url(sp, si, 'bg'), tvCover = await seasonTvURL(sp, si); await w.nlAddTemplate({ name: sp.name, cover, bg, tvCover, panel: false, coverText: true, desc: sp.desc + ' · 공방 계절 템플릿' }); done.push(sp.name); v2.push(sp.name); n++; } }
-    finally { try { if (typeof w.nlUseTpl === 'function' && (w.S.tpl || 'season') !== keep) w.nlUseTpl(keep); if (keepPanel !== undefined && w.S.bgPanel !== keepPanel) { w.S.bgPanel = keepPanel; w.saveS(); } } catch (e) {} try { localStorage.setItem(NWF_AUTO_TPL, JSON.stringify(done)); localStorage.setItem(V2, JSON.stringify(v2)); } catch (e) {} }
+    let n = 0;   /* 12/1: 고르지 않고 목록에만 넣음(nlAddTemplate는 넣으며 그 템플릿을 골라, 넣는 1분 사이 팀장님이 고른 템플릿이 끝에 되돌아갈 수 있었음) */
+    const addQuiet = async o => { const tp = { id: 'img:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: String(o.name).slice(0, 30), cat: '공방', desc: o.desc, img: true, cover: o.cover, bg: o.bg, tvCover: o.tvCover || '', panel: o.panel !== false, coverText: true, at: Date.now() }; w.NL_CUSTOM.push(tp); w.idbSet('tpls', JSON.stringify(w.NL_CUSTOM.map(w.tplPlain))); await w.tplImgs(tp); };
+    try { for (const { sp, si } of todo) { if (newsWin !== w) break; const cover = await url(sp, si, 'cover'), bg = await url(sp, si, 'bg'), tvCover = await seasonTvURL(sp, si); await addQuiet({ name: sp.name, cover, bg, tvCover, panel: false, desc: sp.desc + ' · 공방 계절 템플릿' }); done.push(sp.name); v2.push(sp.name); n++; } }
+    finally { try { if (typeof w.renderTplGrid === 'function') w.renderTplGrid(); } catch (e) {} try { localStorage.setItem(NWF_AUTO_TPL, JSON.stringify(done)); localStorage.setItem(V2, JSON.stringify(v2)); } catch (e) {} }
     if (n) toast(`새 계절 템플릿 ${n}종(표지에 계절 인성 라차 · TV 영상 표지에도)을 소식지에 넣었습니다${up ? ` · 있던 ${up}종도 라차 표지로 바꿈` : ''} — 기본 설정의 「템플릿 고르기」 → 「공방에서 만든 템플릿」에서 고르세요`);
   } catch (e) { console.warn('새 계절 템플릿 넣기', e); }
 }
