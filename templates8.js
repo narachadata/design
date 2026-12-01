@@ -247,4 +247,27 @@ function els(sp, H, o) {
     } };
     push(t, '포스터', sp, occ, '전체', `행사 포스터 전단 라차 ${title}`);
   });
+
+  /* ── 12/1 「이달의 인성」 카드 24종 (4:5 세로 1080×1350, 밴드·인스타) — 인성 2년 계획(defaults.js NARACAL_VPLAN 극기·홍익)의 덕목·사자성어·뜻·실천 + 그달 라차 그림(NARACAL_VIRTUE_ART) ── */
+  const VP = window.NARACAL_VPLAN || {}, VA = window.NARACAL_VIRTUE_ART || {}, V45 = 1350 * CK;
+  const MONTH_FRAME = ['겨울 · 새해 해돋이', '겨울 · 홍매화 설경', '봄 · 새 학기 다짐', '봄 · 벚꽃 꽃길', '봄 · 오월 소풍', '여름 · 수국 비 갠 날', '여름 · 시원한 바다', '여름 · 해바라기 수박', '가을 · 코스모스 하늘', '가을 · 단풍 동산', '가을 · 은행잎 산책', '겨울 · 따뜻한 난롯가'];
+  ['극기', '홍익'].forEach(tr => (VP[tr] || []).forEach((v, mi) => {
+    const sp = byName(MONTH_FRAME[mi]), art = String((VA[tr] || [])[mi] || '').replace(/^assets\/virtue\//, '').replace(/\.webp$/, ''); if (!sp || !v || !art) return;
+    const t = { id: `sf-virtue-${tr === '극기' ? 'kg' : 'hi'}-${mi + 1}`, cat: 'sns', name: `이달의 인성 · ${mi + 1}월 ${v.virtue} (${tr} 라차)`, w: 285.75, h: V45, build(uid) {
+      const { T, S } = H_(uid), ac = sp.ac, deep = mix(ac, '#000000', 0.32);
+      const els = frame(sp, 285.75, V45, uid, { border: { m: 30, gap: 18, w1: px(6), w2: px(4), dash: '10 10' }, decoW: 300, light: sp.dark ? [70, 70, 940, 1120] : null });
+      els.push(T(`${mi + 1}월의 인성 · ${tr}`, px(140), px(78), px(800), px(44), { font: 'Do Hyeon', size: PT(30), color: deep, align: 'center', ls: 0.04, name: '머리말' }));
+      els.push(T(v.virtue, px(90), px(122), px(900), px(118), { font: 'Jua', size: PT(String(v.virtue).length > 4 ? 80 : 96), color: NAVY, align: 'center', name: '덕목' }));
+      if (v.en) els.push(T(v.en, px(140), px(240), px(800), px(36), { font: 'Noto Sans KR', size: PT(22), weight: 700, color: deep, align: 'center', ls: 0.12, name: '영문' }));
+      F.racha(art, px(540), px(712), px(410), uid, { center: true, rot: 0 }).forEach(e => els.push(e));
+      els.push(T(`${v.idiom || ''}${v.hanja ? `  ${v.hanja}` : ''}`, px(110), px(738), px(860), px(58), { font: 'Jua', size: PT(40), color: NAVY, align: 'center', name: '사자성어' }));
+      els.push(T(String(v.meaning || ''), px(120), px(800), px(840), px(100), { size: PT(30), lh: 1.42, align: 'center', color: '#3A4256', name: '뜻' }));
+      els.push(S('rect', px(100), px(910), px(880), px(180), { fill: mix(ac, '#FFFFFF', 0.86), radius: px(28), name: '실천 상자' }));
+      els.push(T('이렇게 실천해요', px(150), px(930), px(780), px(38), { font: 'Do Hyeon', size: PT(26), color: deep, align: 'center', name: '실천 머리' }));
+      els.push(T((v.practice || []).slice(0, 2).map(x => '✓ ' + x).join('\n'), px(136), px(970), px(808), px(110), { size: PT(27), lh: 1.5, color: NAVY, name: '실천' }));
+      els.push(T('나라차태권도', px(140), px(1102), px(800), px(42), { font: 'Do Hyeon', size: PT(28), color: NAVY, align: 'center', name: '도장 이름' }));
+      return [{ id: uid(), bg: sp.g[0], els, label: `${mi + 1}월 ${v.virtue}` }];
+    } };
+    push(t, '카드뉴스', sp, '인성', '전체', `이달의 인성 인성덕목 덕목 라차 ${tr} ${v.virtue} ${v.idiom || ''} 카드 SNS 밴드 인스타`);
+  }));
 })();
