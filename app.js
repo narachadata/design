@@ -1940,7 +1940,7 @@ button.sec{border:1px solid #cfd4dd;color:var(--ink)}button.sec:hover{background
 .calGrid .cell{border-color:var(--line);border-radius:8px}
 details.help{background:#f8f9fb;border-color:var(--line)}details.help summary{color:var(--acc)}
 #editBadge{display:none}
-body.nc-make #previewArea{display:none!important}#ncBack{display:none}body.nc-make #ncBack{display:flex;position:sticky;top:0;z-index:50;align-items:center;gap:10px;max-width:780px;margin:0 auto;padding:12px 26px;background:var(--bg)}#ncBack button{background:#fff;border:1px solid #cfd4dd;color:var(--ink);padding:9px 16px;font-size:14px;font-weight:700;border-radius:8px;cursor:pointer}#ncBack button:hover{border-color:var(--acc);background:var(--acc-soft)}#ncBack span{color:var(--muted);font-size:12.5px}
+body.nc-make #previewArea{display:none!important}#ncBack{display:none}body.nc-make #ncBack{display:flex;position:sticky;top:0;z-index:50;align-items:center;gap:10px;max-width:780px;margin:0 auto;padding:12px 26px;background:var(--bg)}#ncBack button{background:#fff;border:1px solid #cfd4dd;color:var(--ink);padding:9px 16px;font-size:14px;font-weight:700;border-radius:8px;cursor:pointer}#ncBack button:hover{border-color:var(--acc);background:var(--acc-soft)}#ncBack button.ncsave{background:var(--acc);border-color:var(--acc);color:#fff}#ncBack button.ncsave:hover{background:var(--acc-h)}#ncBack span{color:var(--muted);font-size:12.5px}
 ::-webkit-scrollbar{width:10px}::-webkit-scrollbar-thumb{background:#cfd4dd;border-radius:10px;border:2px solid var(--bg)}
 `;
 function newsSkin(w) {
@@ -1955,7 +1955,7 @@ function newsSkin(w) {
   ['input', 'change', 'click'].forEach(t => d.addEventListener(t, e => { if (t !== 'click' || (e.target.closest && e.target.closest('button,label,.chip,.cell'))) { newsDirty = true; newsEdited = true; } }, true));  /* 소식지 내용이 바뀌었을 수 있음 → 디자인 다듬기로 돌아올 때 반영 */
   d.addEventListener('change', e => { if (e.target && /^pg[A-Z]/.test(e.target.id || '') && sideTab === 'news') renderSide(); if (e.target && /^in(Year|Month|Ratio)$/.test(e.target.id || '')) setTimeout(newsHeroUpdate, 50); });
   /* 12/1 팀장님: TV 영상 저장(장 고르기·만들기) 화면에서 소식지 편집 화면으로 돌아가는 길 — 맨 위에 늘 보이는 단추 */
-  try { const bar = d.createElement('div'); bar.id = 'ncBack'; bar.innerHTML = '<button type="button">← 소식지 편집 화면으로 돌아가기</button><span>TV 영상 장 고르기·만들기 화면입니다</span>'; bar.querySelector('button').onclick = () => { newsMakeView(false); if (newsMode) renderNewsInspector(); try { w.scrollTo(0, 0); } catch (e) {} }; d.body.insertBefore(bar, d.body.firstChild); } catch (e) {}
+  try { const bar = d.createElement('div'); bar.id = 'ncBack'; bar.innerHTML = '<button type="button" data-nb="back">← 소식지 편집 화면으로 돌아가기</button><button type="button" data-nb="save" class="ncsave">이대로 TV 영상 저장 (MP4)</button><span>넣을 장을 고른 뒤 저장하세요</span>'; bar.querySelector('[data-nb=save]').onclick = () => newsDirect('tv'); bar.querySelector('[data-nb=back]').onclick = () => { newsMakeView(false); if (newsMode) renderNewsInspector(); try { w.scrollTo(0, 0); } catch (e) {} }; d.body.insertBefore(bar, d.body.firstChild); } catch (e) {}
 }
 function setNewsMode(on) {
   const was = newsMode;
@@ -2034,8 +2034,9 @@ function renderNewsInspector() {
   <div class="nw-direct"><h3>바로 저장 <small>공방으로 가져오지 않고</small></h3>
   <div class="tile nw-out"><button id="nwDPng"><svg class="ic"><use href="#i-img"/></svg>PNG 전체</button><button id="nwDPdf"><svg class="ic"><use href="#i-pdf"/></svg>PDF 한 개</button></div>
   <div class="grid3 nw-tvset"><label class="f"><span>한 장 시간</span>${sel('inTvSec')}</label><label class="f"><span>넘김</span>${sel('inTvTurn')}</label><label class="f"><span>전환</span>${sel('inTvStyle')}</label></div>
-  <div class="row" style="gap:6px"><button class="btn sm" id="nwDTvPick" style="flex:1">${make ? 'TV 장 고르기 닫기' : 'TV 화면 미리보기 · 장 고르기'}</button></div>
+  <div class="row" style="gap:6px"><button class="btn${make ? ' on' : ''}" id="nwDTvPick" style="flex:1"><svg class="ic"><use href="#i-tv"/></svg>${make ? 'TV 영상 편집 닫기' : 'TV 영상 편집 (장 고르기)'}</button></div>
   <button class="btn primary full" id="nwDTv" style="margin-top:6px"><svg class="ic"><use href="#i-tv"/></svg>TV 영상 저장 (16:9 MP4)</button>
+  <p class="hint" style="margin:6px 0 0"><b>편집</b>: 가운데에 TV 화면을 띄워 넣을 장을 고릅니다(고른 것은 기억). <b>저장</b>: 고른 장으로 바로 영상을 만듭니다 — 편집 화면 위의 <b>이대로 TV 영상 저장</b>을 눌러도 됩니다.</p>
   <p class="hint">PNG는 밴드용 한 장씩, PDF는 보관·인쇄용입니다. TV 영상은 1920×1080 가로 화면으로 다시 배치해 실제 시간만큼 녹화합니다(그동안 이 창을 가리지 마세요). 글꼴·색을 다듬어서 만들려면 왼쪽 <b>공방 디자인으로 가져오기</b>를 쓰세요.</p></div>
   <div class="nw-pv" id="nwPv">${made.map((p, i) => `<button class="nw-pvi" data-i="${i}"><img alt="" src="${p.__thumb || (p.__thumb = thumbOf(p.canvas))}"><span>${i + 1}. ${esc(NC.news.labelOf(p.name))}</span></button>`).join('') || '<p class="hint" style="text-align:center;padding:24px 0">아직 미리보기가 없습니다</p>'}</div>`;
   ins.onclick = e => {
@@ -2064,11 +2065,15 @@ async function newsDirect(kind) {
   if (kind === 'pdf') { w.savePdf(); toast(`PDF ${nSave}쪽을 만들어 저장합니다`); return; }
   if (!newsMode) setNewsMode(true);
   try { await w.preloadAll(w.selectedBday(), w.selectedKkw(), w.selectedRec()); } catch (e) {}   /* 12/1 점검: 미리보기 뒤 바꾼 사진까지 TV에 */
+  if (kind === 'tv') {   /* 12/1 팀장님: 「저장」은 편집 화면을 거치지 않고 고른 장으로 바로 — 편집(장 고르기)과 저장 단추를 나눔 */
+    let ok = true; try { w.TVALL = w.buildTvPages(); ok = !!(w.TVALL && w.TVALL.length); } catch (e) { ok = false; toast('TV 화면을 만들지 못했습니다: ' + e.message, true); }
+    if (ok) await newsWithoutBad(w, async () => { w.makeTvVideo(); });
+    renderNewsInspector(); return;
+  }
   newsMakeView(true);
-  let tvOk = false; await newsWithoutBad(w, async () => { w.tvPreview(); tvOk = !!(w.TVALL && w.TVALL.length); });
+  await newsWithoutBad(w, async () => { w.tvPreview(); });
   const ar = w.document.getElementById('tvPreviewArea'); if (ar) ar.scrollIntoView({ block: 'start' });
   renderNewsInspector();
-  if (kind === 'tv' && tvOk) await newsWithoutBad(w, async () => { w.makeTvVideo(); });   /* TV 화면이 실패했으면 영상은 만들지 않음(알림 두 번 방지) */
 }
 function thumbOf(c) { const k = 240 / c.width, t = document.createElement('canvas'); t.width = 240; t.height = Math.round(c.height * k); t.getContext('2d').drawImage(c, 0, 0, t.width, t.height); return t.toDataURL('image/jpeg', 0.82); }
 function newsFmt(wpx, hpx) { if (wpx === 1080 && hpx === 1350) return 'ig45'; if (wpx === 1080 && hpx === 1080) return 'ig'; if (wpx === 1080 && hpx === 1920) return 'story'; return ''; }
