@@ -2159,18 +2159,25 @@ async function newsSeasonAuto(w) {
     if (!w || typeof w.nlAddTemplate !== 'function') return; try { await w.idbGet('tpls'); } catch (e) {} await new Promise(r => setTimeout(r, 400));
     for (let i = 0; (nwfBusy || newsDrawing || (w.TV && w.TV.busy)) && i < 600; i++) await new Promise(r => setTimeout(r, 100));
     let done = []; try { done = JSON.parse(localStorage.getItem(NWF_AUTO_TPL) || '[]'); } catch (e) {}
-    /* 이미 소식지에 있는 계절 템플릿 중 TV 표지가 없는 것은 TV 표지만 채움(표지·본문·흰 판은 그대로) */
-    let up = 0; for (const tp of (w.NL_CUSTOM || [])) { if (newsWin !== w) return; const si = NEWS_SEASON.findIndex(x => x.name === tp.name); if (si < 0 || tp.tvCover) continue; try { tp.tvCover = await seasonTvURL(NEWS_SEASON[si], si); tp._tvImg = null; await w.tplImgs(tp); up++; } catch (e) { console.warn('TV 표지', e); } }
-    if (up) { try { w.idbSet('tpls', JSON.stringify(w.NL_CUSTOM.map(w.tplPlain))); } catch (e) {} }
+    /* 12/1 「계절·절기에 맞는 인성 라차를 템플릿에·영상에도」: 이미 소식지에 있는 계절 템플릿은 표지(라차)·TV 표지를 한 번 새로 그려 바꿈(본문 바탕은 그대로).
+       라차가 표지 흰 판에 가려지지 않게 흰 판은 끔. 바꾼 이름은 localStorage naracal-news-autotpl-v2 (한 번만) */
+    const V2 = 'naracal-news-autotpl-v2'; let v2 = []; try { v2 = JSON.parse(localStorage.getItem(V2) || '[]'); } catch (e) {}
+    const ratio0 = (w.S && w.S.ratio) || '45', G0 = newsGeom(ratio0), dd0 = Object.assign({}, doc, { w: 1080 * 25.4 / 96, h: G0.H * 25.4 / 96, bleed: 0, cropMarks: false, assets: {} });
+    const coverURL = async (sp, si) => { const pg = Object.assign(newPage(sp.g[0]), { els: newsSeasonEls(sp, G0.H, 'cover', si) }); const c = await renderPageCanvas0(pg, 96, 'thumb', '#ffffff', dd0); const o = document.createElement('canvas'); o.width = 1080; o.height = G0.H; o.getContext('2d').drawImage(c, 0, 0, 1080, G0.H); c.width = c.height = 0; return o.toDataURL('image/jpeg', 0.9); };
+    let up = 0; const selId = w.S && w.S.tpl;
+    for (const tp of (w.NL_CUSTOM || [])) { if (newsWin !== w) return; const si = NEWS_SEASON.findIndex(x => x.name === tp.name); if (si < 0) continue; const sp = NEWS_SEASON[si];
+      try { if (sp.racha && !v2.includes(sp.name)) { tp.cover = await coverURL(sp, si); tp.tvCover = await seasonTvURL(sp, si); tp.panel = false; tp._cvImg = tp._tvImg = null; await w.tplImgs(tp); v2.push(sp.name); up++; }
+        else if (!tp.tvCover) { tp.tvCover = await seasonTvURL(sp, si); tp._tvImg = null; await w.tplImgs(tp); up++; } } catch (e) { console.warn('계절 템플릿 새로 그리기', e); } }
+    if (up) { try { w.idbSet('tpls', JSON.stringify(w.NL_CUSTOM.map(w.tplPlain))); localStorage.setItem(V2, JSON.stringify(v2)); const cur = (w.NL_CUSTOM || []).find(t => t.id === selId); if (cur && typeof w.nlUseTpl === 'function') w.nlUseTpl(cur.id); } catch (e) {} }   /* 지금 호가 고른 템플릿이면 바뀐 그림으로 다시 고름 */
     const have = new Set((w.NL_CUSTOM || []).map(t => t.name)), todo = NEWS_SEASON.map((sp, si) => ({ sp, si })).filter(x => x.sp.racha && !have.has(x.sp.name) && !done.includes(x.sp.name));
-    if (up && !todo.length) toast(`계절 템플릿 ${up}종에 TV 영상용 가로 표지를 넣었습니다 — TV 영상 표지에도 라차·장식이 그대로 나옵니다`);
+    if (up && !todo.length) toast(`소식지의 계절 템플릿 ${up}종 표지에 계절에 맞는 인성 라차를 넣었습니다(TV 영상 표지에도) — 라차가 가려지지 않게 표지 흰 판은 껐어요`);
     if (!todo.length || newsWin !== w) return;
     const ratio = (w.S && w.S.ratio) || '45', G = newsGeom(ratio), dd = Object.assign({}, doc, { w: 1080 * 25.4 / 96, h: G.H * 25.4 / 96, bleed: 0, cropMarks: false, assets: {} });
     const url = async (sp, si, part) => { const pg = Object.assign(newPage(sp.g[0]), { els: newsSeasonEls(sp, G.H, part, si) }); const c = await renderPageCanvas0(pg, 96, 'thumb', '#ffffff', dd); const o = document.createElement('canvas'); o.width = 1080; o.height = G.H; o.getContext('2d').drawImage(c, 0, 0, 1080, G.H); c.width = c.height = 0; return o.toDataURL('image/jpeg', 0.9); };
     const keep = (w.S && w.S.tpl) || 'season', keepPanel = w.S ? w.S.bgPanel : undefined; let n = 0;
-    try { for (const { sp, si } of todo) { if (newsWin !== w) break; const cover = await url(sp, si, 'cover'), bg = await url(sp, si, 'bg'), tvCover = await seasonTvURL(sp, si); await w.nlAddTemplate({ name: sp.name, cover, bg, tvCover, panel: false, coverText: true, desc: sp.desc + ' · 공방 계절 템플릿' }); done.push(sp.name); n++; } }
-    finally { try { if (typeof w.nlUseTpl === 'function' && (w.S.tpl || 'season') !== keep) w.nlUseTpl(keep); if (keepPanel !== undefined && w.S.bgPanel !== keepPanel) { w.S.bgPanel = keepPanel; w.saveS(); } } catch (e) {} try { localStorage.setItem(NWF_AUTO_TPL, JSON.stringify(done)); } catch (e) {} }
-    if (n) toast(`새 성탄절 템플릿 ${n}종(표지에 인성덕목 라차)을 소식지에 넣었습니다 — 기본 설정의 「템플릿 고르기」 → 「공방에서 만든 템플릿」에서 고르세요`);
+    try { for (const { sp, si } of todo) { if (newsWin !== w) break; const cover = await url(sp, si, 'cover'), bg = await url(sp, si, 'bg'), tvCover = await seasonTvURL(sp, si); await w.nlAddTemplate({ name: sp.name, cover, bg, tvCover, panel: false, coverText: true, desc: sp.desc + ' · 공방 계절 템플릿' }); done.push(sp.name); v2.push(sp.name); n++; } }
+    finally { try { if (typeof w.nlUseTpl === 'function' && (w.S.tpl || 'season') !== keep) w.nlUseTpl(keep); if (keepPanel !== undefined && w.S.bgPanel !== keepPanel) { w.S.bgPanel = keepPanel; w.saveS(); } } catch (e) {} try { localStorage.setItem(NWF_AUTO_TPL, JSON.stringify(done)); localStorage.setItem(V2, JSON.stringify(v2)); } catch (e) {} }
+    if (n) toast(`새 계절 템플릿 ${n}종(표지에 계절 인성 라차 · TV 영상 표지에도)을 소식지에 넣었습니다${up ? ` · 있던 ${up}종도 라차 표지로 바꿈` : ''} — 기본 설정의 「템플릿 고르기」 → 「공방에서 만든 템플릿」에서 고르세요`);
   } catch (e) { console.warn('새 계절 템플릿 넣기', e); }
 }
 async function newsSeasonPack() {

@@ -4,22 +4,22 @@ window.NC = window.NC || {};
 NC.seasonFrame = (function () {
 /* 색: 11/30 디자인 전문가 검토 — 연한 강조색은 인쇄에서 점선이 사라져 한 단계 진하게, 바탕 아래색과 언덕이 같으면 언덕이 묻혀 갈라 놓음, 노랑·황토는 채도를 올려 탁함 막기, 어두운 바탕은 판 자리를 밝게 */
 const LIST = [
-  { name: '봄 · 튤립 정원', ac: '#EC8AA3', desc: '분홍 바탕 · 튤립 꽃밭', s: '봄', g: ['#FFF8F3', '#FCE1E6'], deco: '04', ground: ['#D9EEC4', '#B3DB94'], emo: ['1f337', '1f337', '1f331', '1f337'], dots: '#F7B8C6' },
-  { name: '봄 · 연두 새싹', ac: '#8CC665', desc: '연두 바탕 · 새싹과 네잎클로버', s: '봄', g: ['#F6FCEE', '#E6F5D6'], deco: '05', ground: ['#BFE3A0', '#86C25A'], emo: ['1f331', '1f340', '1f33f', '1f331'], dots: '#B9DE94' },
-  { name: '봄 · 벚꽃 꽃길', ac: '#E27A9A', desc: '하얀 꽃잎 날리는 3월 · 분홍 꽃길', s: '봄', g: ['#FFFBFC', '#F8E6EE'], deco: '03', ground: ['#F6D2DE', '#EDB2C6'], emo: ['1f338', '2728', '1f338'], dots: '#F4B7CB' },
-  { name: '봄 · 오월 소풍', ac: '#4FAA6E', desc: '어린이날 하늘과 클로버 들판', s: '봄', g: ['#EEF7FF', '#E3F4D9'], deco: '05', ground: ['#C5E6B5', '#8FCF8A', '#5DB872'], emo: ['1f388', '1f308', '1f340'], dots: '#A8D8F0' },
-  { name: '여름 · 시원한 바다', ac: '#5DB6E0', desc: '하늘색 바탕 · 조개와 파도', s: '여름', g: ['#ECF9FF', '#C4E9F8'], deco: '07', wave: ['#A6DDF2', '#6CC0E5', '#3A9CCF'], emo: ['26f1'], dots: '#9FD8F0' },
-  { name: '여름 · 해바라기 수박', ac: '#EE9F2A', desc: '노란 바탕 · 해바라기와 수박', s: '여름', g: ['#FFFCEC', '#FFF2C4'], deco: '08', ground: ['#C3E5A4', '#8DCB69'], emo: ['1f349', '1f349'], dots: '#FFD34D' },
-  { name: '여름 · 수국 비 갠 날', ac: '#7586D6', desc: '장마 사이 맑게 갠 6월 · 수국', s: '여름', g: ['#F4F5FF', '#DCE2F8'], deco: '06', wave: ['#C8D0F3', '#A5B1EA', '#8391DC'], emo: ['1f308', '2728'], dots: '#B9C3F2' },
-  { name: '여름 · 노을 해변', ac: '#E8735A', desc: '조개 줍는 저녁 바닷가', s: '여름', g: ['#FFF5EC', '#FFD9C6'], deco: '07', wave: ['#8CD8D1', '#4FBAB5'], sand: '#F5DDBA', emo: ['26f1', '1f30a'], dots: '#F6B49A' },
-  { name: '가을 · 은행잎 산책', ac: '#DE9B22', desc: '금빛 바탕 · 은행잎과 도토리', s: '가을', g: ['#FFF9E8', '#FBE6AE'], deco: '11', ground: ['#F5D46A', '#E2B23A'], emo: ['1f342', '1f330', '1f342'], dots: '#F2C94C' },
-  { name: '가을 · 코스모스 하늘', ac: '#B57FD6', desc: '연보라 바탕 · 코스모스와 잠자리', s: '가을', g: ['#F5F3FF', '#FCE5EE'], deco: '09', ground: ['#D2E8BC', '#A6D18A'], emo: ['1f342'], dots: '#F3A9C7' },
-  { name: '가을 · 단풍 동산', ac: '#D4572E', desc: '빨갛게 물든 10월 동산', s: '가을', g: ['#FFF8EC', '#F8D7B4'], deco: '10', ground: ['#F5B27E', '#E8854E'], emo: ['1f341', '1f342', '1f341'], dots: '#F2A36B' },
-  { name: '가을 · 한가위 달밤', ac: '#F3C969', desc: '달 뜬 추석 밤 · 금빛 별', s: '가을', g: ['#2C2752', '#54467A'], ground: ['#7C66A0', '#5E4B85'], emo: ['1f319', '1f330', '1f34e'], stars: '#F3C969', dark: true },
-  { name: '겨울 · 눈 내리는 밤', ac: '#9DB7F0', desc: '남색 밤하늘 · 눈송이와 눈사람', s: '겨울', g: ['#1F2B5C', '#3D5194'], deco: '01', ground: ['#E9F1FF', '#FFFFFF'], emo: ['26c4', '1f384'], snow: true, dark: true },
-  { name: '겨울 · 크리스마스', ac: '#C94848', desc: '따뜻한 미색 · 호랑가시와 트리', s: '겨울', g: ['#FFF7EF', '#F8E7DD'], deco: '12', ground: ['#EEF2F5', '#FFFFFF'], emo: ['1f384', '1f381', '1f384'], dots: '#E6A3A3', sparkle: true },
-  { name: '겨울 · 설날 색동', ac: '#D0506E', desc: '1월 새해 설빔 · 색동 언덕', s: '겨울', g: ['#F4FAF7', '#DCEFE6'], deco: '01', ground: ['#F4B6C2', '#FFE19A', '#A9D9F0'], emo: ['1f31f', '2728'], dots: '#F4B6C2' },
-  { name: '겨울 · 홍매화 설경', ac: '#B8346A', desc: '눈 속에 핀 2월 매화', s: '겨울', g: ['#FFFBF8', '#F2E6EE'], deco: '02', ground: ['#F3EEF6', '#FFFFFF'], emo: ['2744', '2728'], dots: '#E79AB8' },
+  { name: '봄 · 튤립 정원', ac: '#EC8AA3', desc: '분홍 바탕 · 튤립 꽃밭', s: '봄', g: ['#FFF8F3', '#FCE1E6'], deco: '04', ground: ['#D9EEC4', '#B3DB94'], emo: ['1f337', '1f337', '1f331', '1f337'], dots: '#F7B8C6', racha: 'kg-03-courage' },
+  { name: '봄 · 연두 새싹', ac: '#8CC665', desc: '연두 바탕 · 새싹과 네잎클로버', s: '봄', g: ['#F6FCEE', '#E6F5D6'], deco: '05', ground: ['#BFE3A0', '#86C25A'], emo: ['1f331', '1f340', '1f33f', '1f331'], dots: '#B9DE94', racha: 'kg-04-passion' },
+  { name: '봄 · 벚꽃 꽃길', ac: '#E27A9A', desc: '하얀 꽃잎 날리는 3월 · 분홍 꽃길', s: '봄', g: ['#FFFBFC', '#F8E6EE'], deco: '03', ground: ['#F6D2DE', '#EDB2C6'], emo: ['1f338', '2728', '1f338'], dots: '#F4B7CB', racha: 'kg-06-gratitude' },
+  { name: '봄 · 오월 소풍', ac: '#4FAA6E', desc: '어린이날 하늘과 클로버 들판', s: '봄', g: ['#EEF7FF', '#E3F4D9'], deco: '05', ground: ['#C5E6B5', '#8FCF8A', '#5DB872'], emo: ['1f388', '1f308', '1f340'], dots: '#A8D8F0', racha: 'ra-hol-childrens' },
+  { name: '여름 · 시원한 바다', ac: '#5DB6E0', desc: '하늘색 바탕 · 조개와 파도', s: '여름', g: ['#ECF9FF', '#C4E9F8'], deco: '07', wave: ['#A6DDF2', '#6CC0E5', '#3A9CCF'], emo: ['26f1'], dots: '#9FD8F0', racha: 'ra-hol-dayoff' },
+  { name: '여름 · 해바라기 수박', ac: '#EE9F2A', desc: '노란 바탕 · 해바라기와 수박', s: '여름', g: ['#FFFCEC', '#FFF2C4'], deco: '08', ground: ['#C3E5A4', '#8DCB69'], emo: ['1f349', '1f349'], dots: '#FFD34D', racha: 'kg-07-patience' },
+  { name: '여름 · 수국 비 갠 날', ac: '#7586D6', desc: '장마 사이 맑게 갠 6월 · 수국', s: '여름', g: ['#F4F5FF', '#DCE2F8'], deco: '06', wave: ['#C8D0F3', '#A5B1EA', '#8391DC'], emo: ['1f308', '2728'], dots: '#B9C3F2', racha: 'kg-05-courtesy' },
+  { name: '여름 · 노을 해변', ac: '#E8735A', desc: '조개 줍는 저녁 바닷가', s: '여름', g: ['#FFF5EC', '#FFD9C6'], deco: '07', wave: ['#8CD8D1', '#4FBAB5'], sand: '#F5DDBA', emo: ['26f1', '1f30a'], dots: '#F6B49A', racha: 'ra-ev-camp' },
+  { name: '가을 · 은행잎 산책', ac: '#DE9B22', desc: '금빛 바탕 · 은행잎과 도토리', s: '가을', g: ['#FFF9E8', '#FBE6AE'], deco: '11', ground: ['#F5D46A', '#E2B23A'], emo: ['1f342', '1f330', '1f342'], dots: '#F2C94C', racha: 'kg-10-honesty' },
+  { name: '가을 · 코스모스 하늘', ac: '#B57FD6', desc: '연보라 바탕 · 코스모스와 잠자리', s: '가을', g: ['#F5F3FF', '#FCE5EE'], deco: '09', ground: ['#D2E8BC', '#A6D18A'], emo: ['1f342'], dots: '#F3A9C7', racha: 'kg-11-service' },
+  { name: '가을 · 단풍 동산', ac: '#D4572E', desc: '빨갛게 물든 10월 동산', s: '가을', g: ['#FFF8EC', '#F8D7B4'], deco: '10', ground: ['#F5B27E', '#E8854E'], emo: ['1f341', '1f342', '1f341'], dots: '#F2A36B', racha: 'ra-hol-foundation' },
+  { name: '가을 · 한가위 달밤', ac: '#F3C969', desc: '달 뜬 추석 밤 · 금빛 별', s: '가을', g: ['#2C2752', '#54467A'], ground: ['#7C66A0', '#5E4B85'], emo: ['1f319', '1f330', '1f34e'], stars: '#F3C969', dark: true, racha: 'ra-hol-chuseok' },
+  { name: '겨울 · 눈 내리는 밤', ac: '#9DB7F0', desc: '남색 밤하늘 · 눈송이와 눈사람', s: '겨울', g: ['#1F2B5C', '#3D5194'], deco: '01', ground: ['#E9F1FF', '#FFFFFF'], emo: ['26c4', '1f384'], snow: true, dark: true, racha: 'kg-12-love' },
+  { name: '겨울 · 크리스마스', ac: '#C94848', desc: '따뜻한 미색 · 호랑가시와 트리', s: '겨울', g: ['#FFF7EF', '#F8E7DD'], deco: '12', ground: ['#EEF2F5', '#FFFFFF'], emo: ['1f384', '1f381', '1f384'], dots: '#E6A3A3', sparkle: true, racha: 'ra-hol-christmas' },
+  { name: '겨울 · 설날 색동', ac: '#D0506E', desc: '1월 새해 설빔 · 색동 언덕', s: '겨울', g: ['#F4FAF7', '#DCEFE6'], deco: '01', ground: ['#F4B6C2', '#FFE19A', '#A9D9F0'], emo: ['1f31f', '2728'], dots: '#F4B6C2', racha: 'ra-hol-seollal' },
+  { name: '겨울 · 홍매화 설경', ac: '#B8346A', desc: '눈 속에 핀 2월 매화', s: '겨울', g: ['#FFFBF8', '#F2E6EE'], deco: '02', ground: ['#F3EEF6', '#FFFFFF'], emo: ['2744', '2728'], dots: '#E79AB8', racha: 'ra-hol-samiljeol' },
   /* 12/1 팀장님 「겨울용은 성탄절 템플릿도 · 우리 요소 중 라차 이미지를 표지에」 — 표지 왼쪽 아래에 라차(공식 원본, 도복), 성탄 소품은 오른쪽 */
   { name: '겨울 · 성탄절 라차', ac: '#C62E3A', desc: '따뜻한 성탄 · 표지에 인성덕목 라차(발차기)', s: '겨울', g: ['#FFF6F2', '#FBE1DD'], deco: '12', ground: ['#EAF2F7', '#FFFFFF'], emo: ['1f384', '1f381', '2b50', '1f514'], dots: '#EDA6A6', sparkle: true, racha: 'kick' },
   { name: '겨울 · 성탄 눈 오는 밤 라차', ac: '#F2C14E', desc: '초록 밤하늘 · 눈과 금빛 별 · 표지에 인성덕목 라차(인사)', s: '겨울', g: ['#163E31', '#245A45'], deco: '12', ground: ['#E9F1F6', '#FFFFFF'], emo: ['1f384', '1f381', '26c4'], snow: true, stars: '#FFD86B', dark: true, racha: 'hello' },
@@ -61,7 +61,13 @@ function els(sp, H, o) {
   const rc = cover && sp.racha;   /* 표지에 라차가 있으면 아래 띠 그림은 오른쪽에만 */
   es.forEach((e, k) => { const left = rc ? false : k % 2 === 0, j = rc ? k : Math.floor(k / 2), x = left ? 44 + j * (sz * 1.05) : W - 44 - sz - j * (sz * 1.05), s = sz * (1 - j * 0.12); IMG(`assets/emoji/emoji_u${e}.svg`, x, yE + (sz - s), s, s, { name: '계절 그림' }); });
   if (cover && src && !rc) { IMG(src, W - dw * 0.8 + 10, H - dh * 0.8 + 10, dw * 0.8, dh * 0.8, { flipV: true, opacity: sp.dark ? 0.9 : 0.75, name: '계절 장식' }); }
-  if (rc) { const RS = { kick: ['assets/virtue/racha-kick.webp', 650, 785], hello: ['assets/virtue/hi-racha-hello.webp', 677, 790] }[sp.racha] || ['assets/virtue/racha-kick.webp', 650, 785], hh = Math.round(Math.min(330, H * 0.24)), ww = Math.round(hh * RS[1] / RS[2]); IMG(RS[0], 30, H - hh - 20, ww, hh, { name: '라차' }); }   /* 12/1 팀장님: 인성덕목(인성 캘린더)에 들어 있는 라차 그림으로 */   /* 엔진 표지 글(가운데)과 바닥글(가운데 아래)을 피해 왼쪽 아래 */
+  if (rc) {   /* 12/1 팀장님 「계절·절기에 맞는 인성 라차를 템플릿에」 — 배경 없는 캐릭터 그림은 그대로, 배경 있는 장면 그림(ra-·hi-)은 흰 테두리 카드로 살짝 기울여 */
+    const CUT = { kick: ['assets/virtue/racha-kick.webp', 650, 785], hello: ['assets/virtue/hi-racha-hello.webp', 677, 790], 'kg-03-courage': [0, 1024, 939], 'kg-04-passion': [0, 938, 833], 'kg-05-courtesy': [0, 1024, 902], 'kg-06-gratitude': [0, 1024, 901], 'kg-07-patience': [0, 970, 913], 'kg-10-honesty': [0, 957, 884], 'kg-11-service': [0, 957, 955], 'kg-12-love': [0, 1024, 1024] }[sp.racha];
+    if (CUT) { const src = CUT[0] || `assets/virtue/${sp.racha}.webp`, hh = Math.round(Math.min(330, H * 0.24)), ww = Math.round(hh * CUT[1] / CUT[2]); IMG(src, 30, H - hh - 20, ww, hh, { name: '라차' }); }
+    else { const side = Math.round(Math.min(300, H * 0.22)), x0 = 40, y0 = H - side - 34, pad = Math.round(side * 0.045);
+      out.push({ id: uid(), type: 'shape', kind: 'rect', x: mm(x0 - pad), y: mm(y0 - pad), w: mm(side + pad * 2), h: mm(side + pad * 2), rot: -4, fill: '#FFFFFF', stroke: sp.ac || '', strokeW: SW(2), radius: mm(side * 0.09), opacity: 1, shadow: true, shC: '#000000', shA: 0.18, shB: 1.6, shX: 0.4, shY: 0.9, name: '라차 카드' });
+      IMG(`assets/virtue/${sp.racha}.webp`, x0, y0, side, side, { rot: -4, name: '라차' }); }
+  }   /* 12/1 팀장님: 인성덕목(인성 캘린더)에 들어 있는 라차 그림으로 */   /* 엔진 표지 글(가운데)과 바닥글(가운데 아래)을 피해 왼쪽 아래 */
   return out;
 }
   return { list: LIST, els };
