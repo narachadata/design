@@ -57,7 +57,7 @@ function els(sp, H, o) {
     if (sp.ground[2]) P(`M${-E} ${gy + 118} L0 ${gy + 118} C${W * 0.25} ${gy + 92} ${W * 0.5} ${gy + 132} ${W * 0.75} ${gy + 104} S${W} ${gy + 108} ${W} ${gy + 114} H${W + E} V${H + E} H${-E} Z`, W, H, 0, 0, W, H, { fill: sp.ground[2], name: '언덕' });
   }
   /* 아래 띠 그림 (가운데 도장 이름 자리는 비움) */
-  const es = sp.emo || [], n = es.length, sz = cover ? 96 : 84, yE = gy + (sp.wave ? -sz * 0.55 : 6);
+  const es = (cover && sp.racha) ? (sp.emo || []).slice(0, 2) : (sp.emo || []), n = es.length,   /* 라차 표지는 오른쪽 그림 2개까지(가운데 도장 이름 자리 비움) */ sz = cover ? 96 : 84, yE = gy + (sp.wave ? -sz * 0.55 : 6);
   const rc = cover && sp.racha;   /* 표지에 라차가 있으면 아래 띠 그림은 오른쪽에만 */
   es.forEach((e, k) => { const left = rc ? false : k % 2 === 0, j = rc ? k : Math.floor(k / 2), x = left ? 44 + j * (sz * 1.05) : W - 44 - sz - j * (sz * 1.05), s = sz * (1 - j * 0.12); IMG(`assets/emoji/emoji_u${e}.svg`, x, yE + (sz - s), s, s, { name: '계절 그림' }); });
   if (cover && src && !rc) { IMG(src, W - dw * 0.8 + 10, H - dh * 0.8 + 10, dw * 0.8, dh * 0.8, { flipV: true, opacity: sp.dark ? 0.9 : 0.75, name: '계절 장식' }); }

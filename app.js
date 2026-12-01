@@ -1643,9 +1643,12 @@ function nwfFromDoc(ni, assets) {
 function nwfEnginePack(w) { const p = w.issuePack(); p.s = Object.assign({}, p.s); ['applied', 'device', 'key'].forEach(k => delete p.s[k]); return p; }
 const nwfStable = v => Array.isArray(v) ? '[' + v.map(x => x === undefined || typeof x === 'function' ? 'null' : nwfStable(x)).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().filter(k => v[k] !== undefined && typeof v[k] !== 'function').map(k => JSON.stringify(k) + ':' + nwfStable(v[k])).join(',') + '}' : (v === undefined ? 'null' : JSON.stringify(v));
 const nwfKey = o => nwfStable([(o && o.s) || {}, (o && o.albums) || [], (o && o.cover) || '', (o && o.bg) || '', (o && o.logo) || '', (o && o.monthly) || '']);  /* 칸 순서와 무관하게 (드라이브 합치기가 순서만 바꿔도 「다른 PC에서 바뀜」으로 보고 미리보기를 지우던 것) */
+/* 12/1 회귀 점검: 사진을 못 받아 빼고 넣었을 때 기준값의 엔진 쪽만 지금 값으로 — 다음에 열면 「파일만 바뀜」이 되어 사진 든 파일 내용이 저절로 다시 들어감(사진 빠진 판이 파일을 덮지 않게) */
+function nwfLostBase(w, id) { try { const b = nwfBaseGet(id) || {}; const m = JSON.parse(localStorage.getItem(NWF_BASE) || '{}') || {}; m[id] = { f: b.f || 0, e: nwfH(nwfKey(nwfToDoc(nwfEnginePack(w), {}))), fh: b.fh || '', t: Date.now() }; localStorage.setItem(NWF_BASE, JSON.stringify(m)); } catch (e) {} }
 function nwfBaseGet(id) { try { return (JSON.parse(localStorage.getItem(NWF_BASE) || '{}') || {})[id] || null; } catch (e) { return null; } }
 function nwfBaseSet(id, f, ek, fk) { try { const m = JSON.parse(localStorage.getItem(NWF_BASE) || '{}') || {}; delete m[id]; m[id] = { f, e: nwfH(ek), fh: nwfH(fk || ek), t: Date.now() }; const ks = Object.keys(m); ks.slice(0, Math.max(0, ks.length - 30)).forEach(k => delete m[k]); localStorage.setItem(NWF_BASE, JSON.stringify(m)); } catch (e) {} }
-async function nwfBak(pack, why) { try { let L = (await store.idbGet('news-bak')) || []; const h = nwfH(nwfKey(pack)); if (L.some(x => x && x.h === h)) return; /* 같은 내용은 다시 보관하지 않음 */ L = [{ t: Date.now(), ym: pack && pack.ym, why, pack, h }].concat(L); const per = {}; L = L.filter(x => x && ((per[x.ym] = (per[x.ym] || 0) + 1) <= 5)).slice(0, 20); await store.idbSet('news-bak', L); } catch (e) { console.warn('소식지 보관 실패', e); } }
+async function nwfBak(pack, why) { try { const h = nwfH(nwfKey(pack)); let H = (await store.idbGet('news-bak-h')) || []; if (H.includes(h)) return;   /* 12/1 회귀 점검: 중복 확인은 가벼운 표 목록으로(사진 든 보관본 전체를 매번 읽지 않게) */
+    let L = (await store.idbGet('news-bak')) || []; /* 같은 내용은 다시 보관하지 않음 */ L = [{ t: Date.now(), ym: pack && pack.ym, why, pack, h }].concat(L); const per = {}; L = L.filter(x => x && ((per[x.ym] = (per[x.ym] || 0) + 1) <= 5)).slice(0, 20); await store.idbSet('news-bak', L); await store.idbSet('news-bak-h', L.map(x => x.h).filter(Boolean)); } catch (e) { console.warn('소식지 보관 실패', e); } }
 function nwfSummary(o, assets) {
   const s = (o && o.s) || {}; let ch = 0; const cnt = v => { if (typeof v === 'string') { if (!v.startsWith('data:') && !v.startsWith('a:nw')) ch += v.length; } else if (v && typeof v === 'object') Object.values(v).forEach(cnt); }; cnt(s);
   let ph = 0; ((o && o.albums) || []).forEach(a => { ph += ((a && a.photos) || []).length; });
@@ -1753,7 +1756,7 @@ async function newsPreview0(w) {
         if (fail) toast(`미리보기를 그리지 못했습니다: ${fail.replace(/^만들기 실패:\s*/, '')} — 잠시 뒤 다시 눌러 주세요`, true); else ok = true;
       } else {   /* 어느 쪽에서 나는지 찾기 — 켜진 쪽을 하나씩 빼 봄(사진은 한 번만 불러옴) */
         const on = NW_PG.filter(([k]) => w.S.pages[k] !== false);
-        for (const pg of on) { w.S.pages[pg[0]] = false; let good = false; try { newsTryBuild(w, true); good = true; } catch (e) {} w.S.pages[pg[0]] = true; if (good) { bad = pg; break; } }
+        for (const pg of on) { w.S.pages[pg[0]] = false; let good = false; try { await newsTryBuild(w, true); good = true; } catch (e) {} w.S.pages[pg[0]] = true; if (good) { bad = pg; break; } }
         try { localStorage.setItem('naracal-news-err', JSON.stringify({ t: Date.now(), why, at, page: bad && bad[2], ym: w.curIssueYm() })); } catch (e) {}
         console.error('소식지 미리보기 오류', why, at, bad && bad[2]);
         if (bad) {   /* 그 쪽만 빼고 다시 그림 (체크 칸은 그리기 동안만 끔) */
@@ -1773,7 +1776,7 @@ async function newsPreview0(w) {
   return ok && !!(w.MADE && w.MADE.length);
 }
 /* 오류가 나 뺀 쪽은 TV·가져오기에서도 그 동안만 빼고 그림 */
-async function newsWithoutBad(w, fn) { const bad = newsBadPage, cb = bad && w.document.getElementById(bad[1]); if (cb && cb.checked) { cb.checked = false; w.S.pages[bad[0]] = false; } try { return await fn(); } finally { if (cb) { cb.checked = true; w.S.pages[bad[0]] = true; } } }
+async function newsWithoutBad(w, fn) { const bad = newsBadPage, cb = bad && w.document.getElementById(bad[1]), off = !!(cb && cb.checked); if (off) { cb.checked = false; w.S.pages[bad[0]] = false; toast(`「${bad[2]}」 쪽은 오류가 있어 빼고 만듭니다`, true); } try { return await fn(); } finally { if (off) { cb.checked = true; w.S.pages[bad[0]] = true; try { w.readInputs(); } catch (e) {} } } }   /* 12/1 회귀 점검: 끈 때만 되돌리고 저장(사용자가 꺼 둔 쪽을 켜거나, 저장소에 「꺼짐」이 남던 것) */
 function nwfThumb(w) {
   try { const b = nwfBound; if (!b || b.w !== w || !doc || !doc.newsIssue || doc.docId !== b.docId || w.curIssueYm() !== doc.newsIssue.ym) return;
     const p = (w.MADE || [])[0]; if (!p || !p.canvas) return; const t = p.__thumb || (p.__thumb = thumbOf(p.canvas)); if (doc.newsThumb === t) return;
@@ -1801,7 +1804,7 @@ function nwfFlush() {
   let ek = nwfKey(E); const fk = nwfKey(doc.newsIssue);
   if (fk !== b.last && fk !== ek) {   /* 파일이 밖에서 바뀜(다른 PC 저장을 합쳐 받음) → 칸 단위로 합쳐 엔진에도 넣음 */
     try { const L = JSON.parse(b.last), M = nwfMerge3({ s: L[0], albums: L[1], cover: L[2], bg: L[3], logo: L[4], monthly: L[5] }, E, doc.newsIssue);
-      Object.assign(doc.assets, assets); assets = {}; if (nwfKey(M) !== ek) { nwfBak(nwfFromDoc(E, doc.assets), '다른 PC 내용과 합치기 전 이 PC 소식지'); const lost = nwfApply(w, M); clearTimeout(nwfT); nwfT = 0; if (lost) { nwfBound = null; return false; } } E = M; ek = nwfKey(M); toast(`다른 PC${doc.newsIssue.by ? `(${doc.newsIssue.by})` : ''}에서 고친 소식지 내용을 받아 왔습니다`); } catch (e) { console.warn('소식지 합치기', e); }
+      Object.assign(doc.assets, assets); assets = {}; if (nwfKey(M) !== ek) { nwfBak(nwfFromDoc(E, doc.assets), '다른 PC 내용과 합치기 전 이 PC 소식지'); const lost = nwfApply(w, M); clearTimeout(nwfT); nwfT = 0; if (lost) { nwfLostBase(w, b.docId + '|' + ym); nwfBound = null; return false; } } E = M; ek = nwfKey(M); toast(`다른 PC${doc.newsIssue.by ? `(${doc.newsIssue.by})` : ''}에서 고친 소식지 내용을 받아 왔습니다`); } catch (e) { console.warn('소식지 합치기', e); }
   }
   if (ek === fk) { b.last = ek; nwfBaseSet(b.docId + '|' + ym, doc.newsIssue.savedAt, ek, fk); return false; }
   Object.assign(doc.assets, assets);
@@ -1830,7 +1833,7 @@ async function nwfOpenFile(w, ym) {
   setStatus(`「${name}」 파일을 찾는 중…`);
   let hit = null; try { hit = await nwfFind(ym); } finally { setStatus(''); }
   if (newsWin !== w) return false;
-  if (hit && hit.unknown) { toast(`구글 드라이브를 확인하지 못해 「${name}」 파일을 열거나 만들지 않았습니다 — 로그인·인터넷을 확인한 뒤 내용 채우기를 다시 눌러 주세요 (지금 고치는 것은 이 PC에 저장됩니다)`, true); return false; }
+  if (hit && hit.unknown) { toast(`구글 드라이브를 확인하지 못해 「${name}」 파일을 열거나 만들지 않았습니다 — 위쪽 저장(구름) 단추에서 구글 로그인을 다시 하거나 인터넷을 확인한 뒤 내용 채우기를 다시 눌러 주세요 (지금 고치는 것은 이 PC에 저장됩니다)`, true); return false; }
   if (hit && doc.docId && hit.j.docId === doc.docId) { /* 지금 연 문서가 바로 그 파일 */ }
   else if (hit) {
     if (!empty && !window.confirm(`소식지 ${name.replace(' 소식지', '')} 내용은 「${name}」 파일에 저장됩니다.\n그 파일을 엽니다. (${keepNote()})\n\n확인: 파일을 열고 이어서 작업\n취소: 지금 문서 그대로 — 이번에 고치는 소식지 내용은 이 PC에만 저장됩니다`)) { toast('소식지 내용이 이 PC에만 저장됩니다 — 다른 PC에서 이어서 하려면 내용 채우기를 다시 눌러 파일을 여세요', true); return false; }
@@ -1865,7 +1868,7 @@ async function nwfBind(w, o) {
     if (!o.month && doc.newsIssue && doc.newsIssue.ym && doc.newsIssue.ym !== ym) {   /* 12/1 점검: 다른 달 소식지 파일을 열면 엔진을 그 파일의 달·내용으로 (엔진이 보던 달 파일을 열자고 하던 것) */
       await nwfBak(nwfEnginePack(w), '다른 달 소식지 파일을 열기 전 이 PC 소식지');
       const lost = nwfApply(w, doc.newsIssue); ym = w.curIssueYm(); clearTimeout(nwfT); nwfT = 0;
-      if (lost || ym !== doc.newsIssue.ym) { nwfBound = null; return; }
+      if (lost || ym !== doc.newsIssue.ym) { nwfLostBase(w, doc.docId + '|' + doc.newsIssue.ym); nwfBound = null; return; }
       const k0 = nwfKey(doc.newsIssue); nwfBound = { w, docId: doc.docId, ym, last: k0, at: doc.newsIssue.savedAt }; nwfBaseSet(doc.docId + '|' + ym, doc.newsIssue.savedAt, nwfKey(nwfToDoc(nwfEnginePack(w), {})), k0);
       toast(`「${doc.name}」 파일의 소식지 내용을 불러왔습니다`); if (sideTab === 'news') newsHeroUpdate(); return;
     }
@@ -1883,7 +1886,7 @@ async function nwfBind(w, o) {
     if (use === 'file') {
       await nwfBak(nwfEnginePack(w), '파일 내용으로 열기 전 이 PC 소식지');
       const lost = nwfApply(w, F); nwfBound.last = fk; clearTimeout(nwfT); nwfT = 0;
-      if (lost) { nwfBound = null; return; }   /* 사진을 다 받지 못함 → 이 판을 파일에 쓰지 않음 */
+      if (lost) { nwfLostBase(w, id); nwfBound = null; return; }   /* 사진을 다 받지 못함 → 이 판을 파일에 쓰지 않음 */
       nwfFlush();  /* 엔진이 넣으며 바로잡은 것(빈 칸 채움 등)만 있으면 파일에 */
       { const k1 = nwfKey(doc.newsIssue); nwfBaseSet(id, doc.newsIssue.savedAt, nwfKey(nwfToDoc(nwfEnginePack(w), {})), k1); }
       toast(`「${doc.name}」 파일의 소식지 내용을 불러왔습니다${F.by && F.by !== store.pcName() ? ` (${F.by}에서 ${nwfWhen(F.savedAt)} 저장)` : ''}`);
@@ -2155,7 +2158,7 @@ async function newsSeasonSend(w, toURL) {
   const todo = [...groups.values()].filter(g => g.cover && g.bg), skip = todo.filter(g => have.has(g.name)), go = todo.filter(g => !have.has(g.name));
   if (!go.length) { toast(skip.length ? `계절 템플릿 ${skip.length}종은 이 기기 소식지에 이미 있습니다 (소식지 「템플릿 고르기」 → 공방)` : '보낼 템플릿 쪽(표지·본문 짝)이 없습니다', !skip.length); return; }
   const keep = (w.S && w.S.tpl) || 'season', keepPanel = w.S ? w.S.bgPanel : undefined;  /* 템플릿을 한 번도 안 고른 호는 S.tpl이 비어 있음(=계절 기본) · 흰 판 설정도 되돌림 */  /* 11/30 점검: nlAddTemplate가 넣을 때마다 그 템플릿을 골라 지금 호의 템플릿이 마지막 것으로 바뀌던 것 → 끝나면 원래대로 */
-  let n = 0; try { for (const g of go) { setStatus(`계절 템플릿 보내는 중 ${n + 1}/${go.length} — ${g.name}`); const cover = await toURL(g.cover), bg = await toURL(g.bg); await w.nlAddTemplate({ name: g.name, cover, bg, panel: true, coverText: true, desc: g.desc + ' · 공방 계절 템플릿' }); n++; } }
+  let n = 0; try { for (const g of go) { setStatus(`계절 템플릿 보내는 중 ${n + 1}/${go.length} — ${g.name}`); const cover = await toURL(g.cover), bg = await toURL(g.bg); const sp0 = NEWS_SEASON.find(x => x.name === g.name); await w.nlAddTemplate({ name: g.name, cover, bg, panel: !(sp0 && sp0.racha), coverText: true, desc: g.desc + ' · 공방 계절 템플릿' });   /* 라차 표지 템플릿은 흰 판 없이(라차가 판 밑에 가려지지 않게 — 밝은 바탕·초록 밤은 자체 밝은 판) */ n++; } }
   catch (e) { toast(`계절 템플릿 ${n}종을 넣은 뒤 멈췄습니다: ${e.message || e} — 다시 누르면 넣은 것은 건너뛰고 이어서 넣습니다`, true); return; }
   finally { try { if (typeof w.nlUseTpl === 'function' && (w.S.tpl || 'season') !== keep) w.nlUseTpl(keep); if (keepPanel !== undefined && w.S.bgPanel !== keepPanel) { w.S.bgPanel = keepPanel; if (typeof w.saveS === 'function') w.saveS(); } } catch (e) {} }
   toast(`계절 템플릿 ${n}종을 소식지에 넣었습니다${skip.length ? ` (이미 있던 ${skip.length}종은 건너뜀)` : ''} — 지금 호의 템플릿은 그대로입니다. 「템플릿 고르기」 → 공방에서 고르세요`);
@@ -5558,7 +5561,7 @@ async function putDocToDrive(d) {
 async function uploadLocalDocs() {
   try { if (!(store.isDrive && store.isDrive()) || !(await store.folderReady())) return; let L = []; try { L = (await store.idbGet('doc-prevs')) || []; } catch (e) {} if (!L.length) return;
     let n = 0; const done = new Set(), key = x => `${x.docId || ''}|${x._keptAt || 0}|${x.name || ''}`;
-    for (const x of L) { if (!x || !x.pages || x._why || !x.pages.some(p => (p.els || []).length) || (doc && x.docId === doc.docId)) continue; try { if (await putDocToDrive(x)) { n++; done.add(key(x)); } } catch (e) {} }
+    for (const x of L) { if (!x || !x.pages || x._why || !docHas(x) || (doc && x.docId === doc.docId)) continue; try { if (await putDocToDrive(x)) { n++; done.add(key(x)); } } catch (e) {} }
     { let L2 = []; try { L2 = (await store.idbGet('doc-prevs')) || []; } catch (e) {} await store.idbSet('doc-prevs', L2.filter(x => x && !done.has(key(x)))); }  /* 11/30 저장 조: 처음 읽은 목록을 통째로 다시 써서 그사이 보관된 문서가 사라지던 것 → 지금 목록에서 올린 것만 뺌 */
     if (n) toast(`이 브라우저에만 있던 문서 ${n}개를 구글 드라이브에 올렸습니다 (내 드라이브에서 열 수 있어요)`);
   } catch (e) { console.warn('브라우저 문서 올리기', e); } }
