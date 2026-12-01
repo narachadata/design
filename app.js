@@ -1999,7 +1999,7 @@ function renderNewsSide(body) {
   <h3>소식지 템플릿</h3>
   <button class="btn full" id="nwTplPick"><svg class="ic"><use href="#i-tpl"/></svg>템플릿 고르기</button>
   <div class="row" style="gap:6px;margin-top:6px"><button class="btn sm" id="nwTplFrame" style="flex:1">템플릿 틀 만들기</button><button class="btn sm" id="nwTplSend" style="flex:1">템플릿으로 보내기</button></div>
-  <button class="btn sm full" id="nwTplSeason" style="margin-top:6px" title="봄·여름·가을 4개씩 · 겨울 6개(성탄절 라차 2개 포함) — 표지·본문 바탕을 열고, [템플릿으로 보내기]로 소식지에 한꺼번에">🌸 계절 템플릿 ${NC.seasonFrame.list.length}종 만들기</button>
+  <button class="btn sm full" id="nwTplSeason" style="margin-top:6px" title="봄·여름·가을·겨울 — 표지마다 계절 인성 라차 · 표지·본문 바탕을 열고, [템플릿으로 보내기]로 소식지에 한꺼번에(내용 채우기를 열면 저절로도 들어감)">🌸 계절 템플릿 ${NC.seasonFrame.list.length}종 만들기</button>
   <p class="hint">공방에서 표지·본문 바탕을 직접 꾸며 소식지 템플릿으로 쓸 수 있습니다. <b>템플릿 틀 만들기</b> → 파란 안내 칸(내용이 들어가는 자리) 바깥을 꾸미기 → <b>템플릿으로 보내기</b>. 안내 칸은 보낼 때 빠집니다.</p>
   <h3>디자인</h3>
   <button class="btn primary full" id="nwImport"><svg class="ic"><use href="#i-news"/></svg>공방 디자인으로 가져오기</button>
@@ -2184,7 +2184,7 @@ async function newsSeasonAuto(w) {
 async function newsSeasonPack() {
   let w; try { w = await newsEngine(); } catch (e) { return; }
   const ratio = (w.S && w.S.ratio) || '45', G = newsGeom(ratio), mm = v => Math.round(v * 25.4 / 96 * 100) / 100;
-  if (doc.pages.some(p => p.els.length) && !window.confirm(`소식지 계절 템플릿 ${NEWS_SEASON.length}종(봄·여름·가을 4개 · 겨울 성탄절 포함 6개 · ${{ '45': '4:5', '11': '1:1', '916': '9:16' }[ratio] || ratio})을 새 문서로 엽니다. 지금 문서를 닫을까요? (${keepNote()})`)) return;
+  if (doc.pages.some(p => p.els.length) && !window.confirm(`소식지 계절 템플릿 ${NEWS_SEASON.length}종(${['봄', '여름', '가을', '겨울'].map(x => x + ' ' + NEWS_SEASON.filter(sp => sp.s === x).length).join(' · ')} — 모두 표지에 인성 라차 · ${{ '45': '4:5', '11': '1:1', '916': '9:16' }[ratio] || ratio})을 새 문서로 엽니다. 지금 문서를 닫을까요? (${keepNote()})`)) return;
   if (!(await keepCurrentDoc())) return; await store.disconnect();
   const nd = newDoc(['custom', '소식지 템플릿', mm(1080), mm(G.H)]);
   nd.name = `소식지 계절 템플릿 ${NEWS_SEASON.length}종`; nd.fmt = ratio === '11' ? 'nl-sq' : ratio === '916' ? 'nl-916' : 'nl-45';
