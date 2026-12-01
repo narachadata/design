@@ -2078,6 +2078,7 @@ function newsPages(cap, into) {
   try { const pages = NC.news.convert(cap, { addAsset, uid }); pages.forEach((p, i) => { p.news = cap[i].name; p.label = cap[i].label; p.newsBase = { bg: p.bg, els: clone(p.els) }; }); return { pages, assets: doc.assets }; } finally { doc.assets = keep; }
 }
 async function newsCapture(tv) {
+  if (newsWin && (newsDrawing || (newsWin.TV && newsWin.TV.busy))) throw new Error('미리보기·TV 영상을 만드는 중입니다 — 끝난 뒤 다시 눌러 주세요');   /* 12/1 점검: 녹화·그리기 중 가져오기·반영이 엔진을 새로 열어 녹화가 말없이 끊기던 것 */
   newsEngineReset();
   const w = await newsEngine(); setStatus(tv ? 'TV 화면을 그리는 중…' : '소식지를 그리는 중…');
   try { try { await w.dataReady; } catch (e) {} newsFixState(w); const cap = await newsWithoutBad(w, () => NC.news.capture(w, { tv })); if (!cap.length) throw new Error('만들 쪽이 없습니다. 내용 채우기에서 넣을 쪽을 켜 주세요.'); return { w, cap }; } finally { setStatus(''); }
@@ -2187,6 +2188,7 @@ async function newsTplSend() {
 async function newsSync(auto) {
   if (!doc.news || newsSyncing) return;
   if (auto && newsIsStale()) return;   /* 다른 탭이 고친 뒤라 이 화면 엔진 내용이 옛것 — 자동 반영은 건너뜀 */
+  if (!auto && newsWin && (newsDrawing || (newsWin.TV && newsWin.TV.busy))) { toast('미리보기·TV 영상을 만드는 중입니다 — 끝난 뒤 다시 눌러 주세요', true); return; }
   let w = newsWin; if (!auto) { newsEngineReset(); try { w = await newsEngine(); } catch (e) { return; } } if (!w || !w.S) return;
   const S = w.S, ym = `${S.year}-${String(S.month).padStart(2, '0')}`, tv = !!doc.news.tv;
   const R = { '45': '4:5', '11': '1:1', '916': '9:16' };
@@ -9556,7 +9558,21 @@ function resizeEls(els, w0, h0, W, H, mode, A) {
     });
   });
 }
-function resizedDoc(src_, W, H, mode, A) { const d = clone(src_); d.pages.forEach(p => resizeEls(p.els, src_.w, src_.h, W, H, mode, A)); d.w = W; d.h = H; return d; }
+/* 12/1 (11/30 남긴 것): 크기를 반 넘게 줄이면 종이 밖 여분(계절 액자 바탕·띠의 6mm)도 같이 줄어 인쇄 도련 3mm보다 짧아지던 것 —
+   원래 종이 밖으로 나가 있던 바탕·띠(경로·도형)는 줄인 뒤에도 그쪽으로 최소 3mm(원래 여분이 더 작으면 그만큼) 나가게 상자를 넓힘 */
+function bleedPath(el, W, H) {   /* 경로 끝이 종이 밖으로 나갔는데 3mm보다 짧으면 그 바깥 부분만 3mm까지 늘림 */
+  if (!el || el.type !== 'path' || el.rot || !el.d || !(el.vw > 0) || !(el.vh > 0) || !(el.w > 0) || !(el.h > 0) || el.clipD || el.gdef || el.fillType === 'raw' || /[^MLHVCSQTZ0-9eE.,\s+-]/.test(el.d)) return;
+  const toks = el.d.match(/[MLHVCSQTZ]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g); if (!toks) return;
+  const ux = el.w / el.vw, uy = el.h / el.vh, px = v => el.x + v * ux, py = v => el.y + v * uy;
+  let cmd = '', k = 0, minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9; const kind = [];
+  for (const t of toks) { if (/^[A-Z]$/.test(t)) { cmd = t; k = 0; kind.push(null); continue; } if (!cmd || cmd === 'Z') return; const isX = cmd === 'H' ? true : cmd === 'V' ? false : k % 2 === 0; const v = Number(t); kind.push(isX); if (isX) { minX = Math.min(minX, px(v)); maxX = Math.max(maxX, px(v)); } else { minY = Math.min(minY, py(v)); maxY = Math.max(maxY, py(v)); } k++; }
+  const fix = (pos, lo, hi, ext) => { if (pos < 0 && ext.l) return pos * ext.l; if (pos > hi && ext.r) return hi + (pos - hi) * ext.r; return pos; };
+  const ex = { l: minX < -0.05 && minX > -3 ? 3 / -minX : 0, r: maxX > W + 0.05 && maxX < W + 3 ? 3 / (maxX - W) : 0 }, ey = { l: minY < -0.05 && minY > -3 ? 3 / -minY : 0, r: maxY > H + 0.05 && maxY < H + 3 ? 3 / (maxY - H) : 0 };
+  if (!ex.l && !ex.r && !ey.l && !ey.r) return;
+  const R = v => Math.round(v * 100) / 100; let ti = 0;
+  el.d = toks.map(t => { const isX = kind[ti++]; if (isX === null) return t; const v = Number(t); if (isX) return String(R((fix(px(v), 0, W, ex) - el.x) / ux)); return String(R((fix(py(v), 0, H, ey) - el.y) / uy)); }).join(' ').replace(/ ([MLHVCSQTZ]) /g, '$1').replace(/^([MLHVCSQTZ]) /, '$1');
+}
+function resizedDoc(src_, W, H, mode, A) { const d = clone(src_); d.pages.forEach(p => { resizeEls(p.els, src_.w, src_.h, W, H, mode, A); p.els.forEach(el => bleedPath(el, W, H)); }); d.w = W; d.h = H; return d; }
 let rsState = { fmt: '', w: 0, h: 0, unit: 'mm', mode: 'fit', A: [0.5, 0.5], pi: 0 };
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#btnResize, #inspSize, #docSizeBtn')) openResize(); }); /* 위 막대 '크기 조정'·속성 패널의 크기 표시·문서 패널 */
 function openResize() {
