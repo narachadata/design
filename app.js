@@ -1962,7 +1962,7 @@ function setNewsMode(on) {
   if (was && !on && newsWin && newsWin.TV && newsWin.TV.busy) { toast('TV 영상을 녹화하는 중입니다 — 끝난 뒤에 바꿔 주세요(화면을 숨기면 영상이 멈춥니다)', true); return; }
   newsMode = !!on; if (!newsMode) newsMakeView(false); $('#stage').classList.toggle('newsmode', newsMode);
   if (false && was) toast('이 파일은 아직 공방으로 보내지 않은 소식지 프로그램 파일입니다 — 왼쪽 「공방 디자인으로 가져오기」를 누르면 같은 파일에 쪽이 들어와 디자인을 다듬을 수 있어요');
-  if (newsMode) { endEdit(); sel = []; renderOverlay(); newsEngine().then(async w => { if (doc && doc.newsIssue) { try { await nwfPull(true); } catch (e) {} } if (newsMode && newsWin === w) nwfBind(w); }).catch(() => {});  /* 들어올 때 다른 PC에서 고친 것을 먼저 받음 */ }
+  if (newsMode) { endEdit(); sel = []; renderOverlay(); newsEngine().then(async w => { if (doc && doc.newsIssue) { try { await nwfPull(true); } catch (e) {} } if (newsMode && newsWin === w) nwfBind(w); setTimeout(() => newsSeasonAuto(w), 3000); }).catch(() => {});  /* 들어올 때 다른 PC에서 고친 것을 먼저 받음 */ }
   renderInspector(); if (sideTab === 'news') renderSide();
   if (was && !newsMode && doc.news && newsDirty && newsWin) newsSync(true);
 }
@@ -2138,6 +2138,24 @@ const NEWS_SEASON = NC.seasonFrame.list;  /* 16종 색·장식은 templates8.js 
 function newsSeasonEls(sp, H, part, si) {
   const cover = part === 'cover', W = 1080, light = !sp.dark ? null : cover ? [52, Math.round(H * 0.055) - 8, W - 104, (H === 1080 ? 900 : H === 1920 ? 1640 : 1180) - Math.round(H * 0.055) + 16]  /* 엔진 표지 판: x60 · 위 H×0.055 · 아래 900/1180/1640 */ : (H === 1920 ? [56, 94, W - 112, H - 278] : [42, 50, W - 84, H - 184]);  /* 엔진 본문 판: 1:1·4:5 = 48·56·W-96·H-196, 9:16 = 62·100·W-124·H-290 (조금 안쪽 크게) */
   return NC.seasonFrame.els(sp, H, { k: 25.4 / 96, cover, si, uid, light });
+}
+/* 12/1 팀장님 「새로 만든 크리스마스 소식지 템플릿이 안 보임」: 새 계절 템플릿(성탄절 라차)은 「계절 템플릿 만들기 → 템플릿으로 보내기」를 하지 않아도
+   소식지를 열 때 한 번 저절로 소식지 「템플릿 고르기 → 공방」에 넣음(이미 있거나 예전에 넣은 적이 있으면 다시 넣지 않음 — 지운 것을 되살리지 않게) */
+const NWF_AUTO_TPL = 'naracal-news-autotpl';
+async function newsSeasonAuto(w) {
+  try {
+    if (!w || typeof w.nlAddTemplate !== 'function') return; try { await w.idbGet('tpls'); } catch (e) {} await new Promise(r => setTimeout(r, 400));
+    for (let i = 0; (nwfBusy || newsDrawing || (w.TV && w.TV.busy)) && i < 600; i++) await new Promise(r => setTimeout(r, 100));
+    let done = []; try { done = JSON.parse(localStorage.getItem(NWF_AUTO_TPL) || '[]'); } catch (e) {}
+    const have = new Set((w.NL_CUSTOM || []).map(t => t.name)), todo = NEWS_SEASON.map((sp, si) => ({ sp, si })).filter(x => x.sp.racha && !have.has(x.sp.name) && !done.includes(x.sp.name));
+    if (!todo.length || newsWin !== w) return;
+    const ratio = (w.S && w.S.ratio) || '45', G = newsGeom(ratio), dd = Object.assign({}, doc, { w: 1080 * 25.4 / 96, h: G.H * 25.4 / 96, bleed: 0, cropMarks: false, assets: {} });
+    const url = async (sp, si, part) => { const pg = Object.assign(newPage(sp.g[0]), { els: newsSeasonEls(sp, G.H, part, si) }); const c = await renderPageCanvas0(pg, 96, 'thumb', '#ffffff', dd); const o = document.createElement('canvas'); o.width = 1080; o.height = G.H; o.getContext('2d').drawImage(c, 0, 0, 1080, G.H); c.width = c.height = 0; return o.toDataURL('image/jpeg', 0.9); };
+    const keep = (w.S && w.S.tpl) || 'season', keepPanel = w.S ? w.S.bgPanel : undefined; let n = 0;
+    try { for (const { sp, si } of todo) { if (newsWin !== w) break; const cover = await url(sp, si, 'cover'), bg = await url(sp, si, 'bg'); await w.nlAddTemplate({ name: sp.name, cover, bg, panel: false, coverText: true, desc: sp.desc + ' · 공방 계절 템플릿' }); done.push(sp.name); n++; } }
+    finally { try { if (typeof w.nlUseTpl === 'function' && (w.S.tpl || 'season') !== keep) w.nlUseTpl(keep); if (keepPanel !== undefined && w.S.bgPanel !== keepPanel) { w.S.bgPanel = keepPanel; w.saveS(); } } catch (e) {} try { localStorage.setItem(NWF_AUTO_TPL, JSON.stringify(done)); } catch (e) {} }
+    if (n) toast(`새 성탄절 템플릿 ${n}종(표지에 인성덕목 라차)을 소식지에 넣었습니다 — 기본 설정의 「템플릿 고르기」 → 「공방에서 만든 템플릿」에서 고르세요`);
+  } catch (e) { console.warn('새 계절 템플릿 넣기', e); }
 }
 async function newsSeasonPack() {
   let w; try { w = await newsEngine(); } catch (e) { return; }
@@ -7032,9 +7050,10 @@ function freezeLines(root) {
     if (nodes.length && L[0].s[1] > 0) { /* 첫 줄 앞 빈칸(들여쓰기)은 그대로 남아 있음 */ }
   });
 }
-async function renderPageCanvas0(pg, dpi, mode, bg) {
+async function renderPageCanvas0(pg, dpi, mode, bg, dd) {   /* dd: 다른 크기의 임시 문서로 그릴 때(HTML 만드는 한순간만 바꿔 씀 — 지금 문서는 그대로) */
+  const saved = doc; if (dd) doc = dd;
   const keepMarks = doc.cropMarks; doc.cropMarks = false;  // 재단선은 PDF 단계에서 도련 바깥에 따로 그림
-  const tmp = document.createElement('div'); tmp.style.cssText = 'position:fixed;left:-99999px;top:0'; try { tmp.innerHTML = sheetHTML(pg, mode); } finally { doc.cropMarks = keepMarks; } if (pg.transp) tmp.firstElementChild.classList.add('transp'); document.body.appendChild(tmp);
+  const tmp = document.createElement('div'); tmp.style.cssText = 'position:fixed;left:-99999px;top:0'; try { tmp.innerHTML = sheetHTML(pg, mode); } finally { doc.cropMarks = keepMarks; doc = saved; } if (pg.transp) tmp.firstElementChild.classList.add('transp'); document.body.appendChild(tmp);
   try {
     await Promise.all(Array.from(tmp.querySelectorAll('img')).map(i => i.complete ? null : new Promise(r => { i.onload = i.onerror = r; })));
     try { freezeLines(tmp); } catch (e) { console.warn('줄 고정 실패', e); }
@@ -9965,7 +9984,7 @@ if (NC.aichat) NC.aichat.init({ openAIPanel, chatMode,
     if (!F[k]) return false; const r = F[k](); return r !== false;
   },
 });
-if (/[?&]qa\b/.test(location.search)) window.NCQA = { newsStale: () => newsIsStale(), nwf: { bind: (w, o) => nwfBind(w, o), flush: () => nwfFlush(), get bound() { return nwfBound; }, get busy() { return nwfBusy; }, setNewsMode: on => setNewsMode(on), get win() { return newsWin; }, key: o => nwfKey(o), base: id => nwfBaseGet(id), imp: tv => newsImport(tv), seasonPack: () => newsSeasonPack(), fillThumb: (b, x) => fillThumb(b, x) }, mm: { readFile: f => mmReadFile(f), x: mmX, dialog: () => mmXDialog(), field: (w, k) => mmField(w, k), clean: n => mmClean(n) }, view: { viewQ: () => viewQ(), prevOf, sharpOf, refresh: () => refreshViewImgs(), lzOff: () => lzOff }, freezeLines: r => freezeLines(r), exportPPTX: (...a) => exportPPTX(...a), relinkByDocId: q => relinkByDocId(q), _dbg: () => ({ sel: sel.slice(), lastClick, editing: !!editing, drag: drag && drag.kind }), setStatus, sanitizeDoc, tplItems, fitTextOffscreen, textContentH, autoFitText, elHTML: (e, m) => elHTML(e, m), openSaveDialog, openAcctGuide, connectDriveChecked, gdMigrate, cleanConflictCopies, afterFolderReady, saveFileNow: () => saveFileNow(), attFrontParts, attBackParts, attState, resizedDoc, bk: () => BK(), imp: () => IMP(), exportCopy, docKind, renderDrive, openDrive, store, tlShow, openGradeImport, gradeRounds, live: NC.live, confirmBtns, videoVoices, duckSpans, printIssues, openWizard, calOverflowDays, bleedFor, createDesign, openPrint, prUse, get prState() { return prState; }, get prKey() { return prKey; }, FORMATS, openPresent, renderPageCanvas, videoLayers, fontCSSFor, placeVideo, checkMedia, mediaMissing, tlSeekTo: t => tlSeek(t, false), tlSplit, tlTrim, loadDoc, get doc() { return doc; }, get sel() { return sel; }, get tl() { return tl; }, get cur() { return cur; }, select, goto, commit, undo, renderAll, tplItems, tplPagesFor, tplSheet, sheetHTML, fitBoxes, themeSheet: (id, kind, m, y) => { const th = CAL.THEMES.find(x => x.id === id), saved = doc; const t = Object.assign({}, saved, { calendar: Object.assign(clone(saved.calendar), { theme: clone(th), year: y || 2027 }), w: 224, h: 154, bleed: 0, cropMarks: false }); virtueTextFix(t.calendar, y || 2027); virtueArtFix(t.calendar, null, y || 2027); doc = t; try { const pv = CAL.buildPages(t, uid, { year: y || 2027, kind: kind || 'virtue', month: m || 1 })[0]; return sheetHTML(pv, 'thumb'); } finally { doc = saved; } } };
+if (/[?&]qa\b/.test(location.search)) window.NCQA = { newsStale: () => newsIsStale(), nwf: { bind: (w, o) => nwfBind(w, o), flush: () => nwfFlush(), get bound() { return nwfBound; }, get busy() { return nwfBusy; }, setNewsMode: on => setNewsMode(on), get win() { return newsWin; }, key: o => nwfKey(o), base: id => nwfBaseGet(id), imp: tv => newsImport(tv), seasonPack: () => newsSeasonPack(), seasonAuto: w => newsSeasonAuto(w), fillThumb: (b, x) => fillThumb(b, x) }, mm: { readFile: f => mmReadFile(f), x: mmX, dialog: () => mmXDialog(), field: (w, k) => mmField(w, k), clean: n => mmClean(n) }, view: { viewQ: () => viewQ(), prevOf, sharpOf, refresh: () => refreshViewImgs(), lzOff: () => lzOff }, freezeLines: r => freezeLines(r), exportPPTX: (...a) => exportPPTX(...a), relinkByDocId: q => relinkByDocId(q), _dbg: () => ({ sel: sel.slice(), lastClick, editing: !!editing, drag: drag && drag.kind }), setStatus, sanitizeDoc, tplItems, fitTextOffscreen, textContentH, autoFitText, elHTML: (e, m) => elHTML(e, m), openSaveDialog, openAcctGuide, connectDriveChecked, gdMigrate, cleanConflictCopies, afterFolderReady, saveFileNow: () => saveFileNow(), attFrontParts, attBackParts, attState, resizedDoc, bk: () => BK(), imp: () => IMP(), exportCopy, docKind, renderDrive, openDrive, store, tlShow, openGradeImport, gradeRounds, live: NC.live, confirmBtns, videoVoices, duckSpans, printIssues, openWizard, calOverflowDays, bleedFor, createDesign, openPrint, prUse, get prState() { return prState; }, get prKey() { return prKey; }, FORMATS, openPresent, renderPageCanvas, videoLayers, fontCSSFor, placeVideo, checkMedia, mediaMissing, tlSeekTo: t => tlSeek(t, false), tlSplit, tlTrim, loadDoc, get doc() { return doc; }, get sel() { return sel; }, get tl() { return tl; }, get cur() { return cur; }, select, goto, commit, undo, renderAll, tplItems, tplPagesFor, tplSheet, sheetHTML, fitBoxes, themeSheet: (id, kind, m, y) => { const th = CAL.THEMES.find(x => x.id === id), saved = doc; const t = Object.assign({}, saved, { calendar: Object.assign(clone(saved.calendar), { theme: clone(th), year: y || 2027 }), w: 224, h: 154, bleed: 0, cropMarks: false }); virtueTextFix(t.calendar, y || 2027); virtueArtFix(t.calendar, null, y || 2027); doc = t; try { const pv = CAL.buildPages(t, uid, { year: y || 2027, kind: kind || 'virtue', month: m || 1 })[0]; return sheetHTML(pv, 'thumb'); } finally { doc = saved; } } };
 
 /* ---- 도구 막대 한 줄 (팀장님 11/24 「도구 막대 한 줄도 정리」) ----
    넘치면 덜 쓰는 묶음(정렬 → 순서 → 펜·그룹)부터 「⋯」 펼침 창으로 옮김(단추를 그대로 옮겨 동작 같음), 자리가 나면 제자리로. 세로 도구 막대는 그대로 */
