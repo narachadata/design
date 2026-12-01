@@ -477,6 +477,7 @@ NC.news = (function () {
       const tick = () => {
         if (btn && btn.disabled) started = true;
         if (btn && !btn.disabled && (started || Date.now() - t0 > 400)) { res(); return; }
+        if (!win.frameElement || (btn && !btn.isConnected)) { rej(new Error('소식지 화면이 닫혀 미리보기를 멈췄습니다 — 다시 눌러 주세요')); return; }   /* 12/1 점검: 그리는 중 엔진이 닫히면 60초 기다리던 것 */
         if (Date.now() - t0 > 60000) { rej(new Error('소식지를 만드는 데 너무 오래 걸립니다')); return; }
         setTimeout(tick, 80);
       };
