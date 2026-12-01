@@ -1706,7 +1706,7 @@ async function nwfToDesign() {
   const ym = doc.newsIssue && doc.newsIssue.ym, id = ym && (doc.newsDesign || nwfMateGet(ym));
   let h = null; if (id) { try { h = await store.findDocById(id, { main: true }); } catch (e) {} }
   if (!h && ym && await store.folderReady()) { try { const L = await store.walkDocs(); let best = null; for (const d of L) { if (!/소식지/.test(d.name || '')) continue; try { const j = JSON.parse(await (await d.handle.getFile()).text()); if (j.news && j.news.ym === ym && !j.news.tv && !j.newsIssue && (!best || d.lastModified > best.lastModified)) best = d; } catch (e) {} } if (best) h = best.handle; } catch (e) {} }   /* 다른 PC에서 만든 디자인 파일도 찾음 */
-  if (!h) { toast('이 파일은 소식지 파일입니다 — 왼쪽 「공방 디자인으로 가져오기」를 누르면 공방 파일(디자인)이 따로 만들어집니다'); return; }
+  if (!h) { toast('이 파일은 소식지 파일입니다 — 오른쪽 「공방으로 보내기」를 누르면 공방 파일(디자인)이 따로 만들어집니다'); return; }
   try { nwfFlush(); } catch (e) {}
   await openFolderDoc(h, '이 호의 공방 디자인 파일을 열었습니다');
   if (doc.news && doc.news.ym === ym && newsWin && newsDirty) newsSync(true);
@@ -1984,42 +1984,35 @@ function newsGo(id) {
 function renderNewsSide(body) {
   const w = newsWin, d = w && w.document, on = id => { const c = d && d.getElementById(id); return c ? c.checked : true; };
   const isNews = !!doc.news;
+  /* 12/1 팀장님 「왼쪽 메뉴 정리 — 오른쪽에 있는 것은 빼고, 설명은 짧게」: 오른쪽(바로 저장·공방으로 보내기·TV 영상)과 겹치던 가져오기·내보내기·긴 안내를 뺌.
+     템플릿 직접 만들기(틀 만들기·보내기·계절 템플릿)는 접어 둠 */
   body.innerHTML = `<div class="nw-hero" id="nwHero"></div>
   <div class="seg nw-mode"><button data-nm="edit" aria-pressed="${newsMode}">내용 채우기</button><button data-nm="design" aria-pressed="${!newsMode}">디자인 다듬기</button></div>
   <h3>내용</h3>
   <div class="nw-nav">
     <button class="nw-it" data-go="secBasic"><span class="nw-ic"><svg class="ic"><use href="#i-settings"/></svg></span><span class="nw-t">기본 설정<small>호 · 비율 · 템플릿 · 표지 문구</small></span></button>
     ${NEWS_NAV.map(([id, t]) => `<div class="nw-it pg${on(id) ? '' : ' off'}" data-go="${id}"><label class="nw-sw" title="이 쪽 넣기/빼기"><input type="checkbox" data-pg="${id}" ${on(id) ? 'checked' : ''}><i></i></label><span class="nw-t">${t}</span></div>`).join('')}
-    <button class="nw-it" data-go="secArchive"><span class="nw-ic"><svg class="ic"><use href="#i-folder"/></svg></span><span class="nw-t">지난 호 보관함<small>보관 · 클라우드 · 다른 PC에서 이어서</small></span></button>
-    <button class="nw-it" data-go="settingsCard"><span class="nw-ic"><svg class="ic"><use href="#i-link"/></svg></span><span class="nw-t">데이터 연결<small>관리프로그램 키를 저절로 씀</small></span></button>
+    <button class="nw-it" data-go="secArchive"><span class="nw-ic"><svg class="ic"><use href="#i-folder"/></svg></span><span class="nw-t">지난 호 보관함</span></button>
+    <button class="nw-it" data-go="settingsCard"><span class="nw-ic"><svg class="ic"><use href="#i-link"/></svg></span><span class="nw-t">데이터 연결</span></button>
   </div>
-  <p class="hint">[11/3 관장님 결정] 소식지 <b>내용</b>(일정 · 명단 · 사진 · 덕목)은 이 공방의 <b>내용 채우기</b>에서 고칩니다. 화면 안에 들어 있는 것이 소식지 프로그램 그 자체라 고친 내용은 소식지에 그대로 저장됩니다. → <b>공방 디자인으로 가져오기</b>로 모든 쪽을 가져와 다듬으세요. <b>공방에서 다듬은 글꼴·색·위치는 소식지 프로그램으로 돌아가지 않습니다</b>(한쪽 방향).</p>
-  <button class="btn sm full" id="nwOpenProg">소식지 프로그램 따로 열기 ↗</button>
-  <button class="btn sm full" id="nwBak" style="margin-top:6px">소식지 이전 내용 되살리기</button>
-  <h3>소식지 템플릿</h3>
+  ${isNews ? `<div class="nw-sync"><button class="btn primary full" id="nwSync"><svg class="ic"><use href="#i-refresh"/></svg>소식지 내용 반영하기</button>${doc.news.at ? `<p class="hint" style="margin:6px 0 0">마지막 반영 ${new Date(doc.news.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>` : ''}</div><button class="btn sm full" id="nwRe" style="margin-top:6px">쪽 통째로 다시 가져오기…</button>` : ''}
+  <h3>템플릿</h3>
   <button class="btn full" id="nwTplPick"><svg class="ic"><use href="#i-tpl"/></svg>템플릿 고르기</button>
-  <div class="row" style="gap:6px;margin-top:6px"><button class="btn sm" id="nwTplFrame" style="flex:1">템플릿 틀 만들기</button><button class="btn sm" id="nwTplSend" style="flex:1">템플릿으로 보내기</button></div>
-  <button class="btn sm full" id="nwTplSeason" style="margin-top:6px" title="봄·여름·가을·겨울 — 표지마다 계절 인성 라차 · 표지·본문 바탕을 열고, [템플릿으로 보내기]로 소식지에 한꺼번에(내용 채우기를 열면 저절로도 들어감)">🌸 계절 템플릿 ${NC.seasonFrame.list.length}종 만들기</button>
-  <p class="hint">공방에서 표지·본문 바탕을 직접 꾸며 소식지 템플릿으로 쓸 수 있습니다. <b>템플릿 틀 만들기</b> → 파란 안내 칸(내용이 들어가는 자리) 바깥을 꾸미기 → <b>템플릿으로 보내기</b>. 안내 칸은 보낼 때 빠집니다.</p>
-  <h3>디자인</h3>
-  <button class="btn primary full" id="nwImport"><svg class="ic"><use href="#i-news"/></svg>공방 디자인으로 가져오기</button>
-  <p class="hint">채운 내용으로 소식지를 그려 <b>글 상자 · 사진 · 도형 · 벡터 장식</b>으로 바꾼 새 문서를 엽니다. 글꼴·색·배치·사진을 자유롭게 다듬으세요.</p>
-  <button class="btn full" id="nwTvDoc"><svg class="ic"><use href="#i-tv"/></svg>TV 화면(16:9) 디자인으로 가져오기</button>
-  ${isNews ? `<div class="nw-sync"><button class="btn primary full" id="nwSync"><svg class="ic"><use href="#i-refresh"/></svg>소식지 내용 반영하기</button><p class="hint" style="margin:6px 0 0"><b>연동 중</b> — 소식지 프로그램에서 고친 뒤 <b>[디자인 공방으로 보내기]</b>를 누르거나 이 단추를 누르면 소식지의 새 내용이 들어옵니다(글은 소식지가 정본). <b>직접 다듬은 글꼴·색·위치는 그대로</b> 둡니다.${doc.news.at ? ` <span class="nw-at">마지막 반영 ${new Date(doc.news.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>` : ''}</p></div><button class="btn sm full" id="nwRe" style="margin-top:6px">쪽 통째로 다시 가져오기…</button>` : ''}
-  <h3>내보내기${isNews ? '' : ' <small style="text-transform:none;letter-spacing:0;font-weight:500;color:var(--ui-muted)">(지금 문서)</small>'}</h3>
-  <div class="tile nw-out"><button id="nwPng"><svg class="ic"><use href="#i-img"/></svg>밴드용 PNG</button><button id="nwPdf"><svg class="ic"><use href="#i-pdf"/></svg>PDF</button><button id="nwVideo" style="grid-column:1/-1;flex-direction:row;justify-content:center"><svg class="ic"><use href="#i-tv"/></svg>TV 영상 MP4</button></div>
-  <p class="hint"><b>가져오지 않고 바로 저장</b>하려면 <b>내용 채우기</b>에서 오른쪽 미리보기 아래 <b>바로 저장</b>(PNG · PDF · TV 영상)을 누르세요. 아래 단추는 공방에서 다듬은 문서를 저장합니다 — 다듬은 그대로 PNG·PDF로, TV 영상은 <b>TV 화면(16:9) 디자인</b>을 다듬은 뒤 넘김 효과·움직임·배경 음악을 넣어 TV에서 재생되는 MP4로 저장합니다.</p>`;
+  <details class="nw-more" style="margin-top:6px"><summary class="hint" style="cursor:pointer;margin:0">템플릿 직접 만들기</summary>
+    <button class="btn sm full" id="nwTplSeason" style="margin-top:6px">계절 템플릿 ${NC.seasonFrame.list.length}종 열기</button>
+    <div class="row" style="gap:6px;margin-top:6px"><button class="btn sm" id="nwTplFrame" style="flex:1">템플릿 틀 만들기</button><button class="btn sm" id="nwTplSend" style="flex:1">템플릿으로 보내기</button></div>
+  </details>
+  <button class="btn sm full" id="nwBak" style="margin-top:14px">이전 내용 되살리기</button>`;
   newsHeroUpdate();
   body.onclick = e => {
     const nm = e.target.closest('[data-nm]'); if (nm) { if (nm.dataset.nm === 'design' && doc.newsIssue) { setNewsMode(false); nwfToDesign(); return; } setNewsMode(nm.dataset.nm === 'edit'); return; }
     if (e.target.closest('.nw-sw')) return;
     const go = e.target.closest('[data-go]'); if (go) { newsGo(go.dataset.go); return; }
     const id = (e.target.closest('button') || {}).id;
-    if (id === 'nwOpenProg') { window.open(NC.news.ENGINE, 'naracha_news'); return; }
     if (id === 'nwBak') { nwfBakDialog(); return; }
     if (id === 'nwImport') newsImport(false); else if (id === 'nwTvDoc') newsImport(true); else if (id === 'nwRe') newsReimport(); else if (id === 'nwSync') newsSync(false);
     else if (id === 'nwTplPick') newsGo('tplGrid'); else if (id === 'nwTplFrame') newsTplFrame(); else if (id === 'nwTplSend') newsTplSend(); else if (id === 'nwTplSeason') newsSeasonPack();
-    else if (id === 'nwPng' || id === 'nwPdf') { if (!doc.news && !window.confirm('지금 문서는 소식지가 아닙니다. 지금 문서를 그대로 내보낼까요? (소식지는 먼저 [공방 디자인으로 가져오기])')) return; setNewsMode(false); openDownload(id === 'nwPng' ? 'png' : 'pdfhq'); }
+    else if (id === 'nwPng' || id === 'nwPdf') { if (!doc.news && !window.confirm('지금 문서는 소식지가 아닙니다. 지금 문서를 그대로 내보낼까요? (소식지는 먼저 「공방으로 보내기」)')) return; setNewsMode(false); openDownload(id === 'nwPng' ? 'png' : 'pdfhq'); }
     else if (id === 'nwVideo') newsVideo();
   };
   body.onchange = e => { const c = e.target.closest('[data-pg]'); if (!c) return; newsEngine().then(w2 => { const x = w2.document.getElementById(c.dataset.pg); if (x && x.checked !== c.checked) { x.checked = c.checked; x.dispatchEvent(new w2.Event('change', { bubbles: true })); x.dispatchEvent(new w2.Event('input', { bubbles: true })); } c.closest('.nw-it').classList.toggle('off', !c.checked); }); };
@@ -2030,19 +2023,20 @@ function renderNewsInspector() {
   const make = !!(ed && ed.body.classList.contains('nc-make'));
   const sel = id => { const x = ed && ed.getElementById(id); return x ? `<select id="nw_${id}">${x.innerHTML}</select>` : ''; };
   ins.innerHTML = `<h2 class="phead"><span>미리보기</span></h2><button class="btn full" id="nwPrev"><svg class="ic"><use href="#i-refresh"/></svg>${made.length ? (newsPvStale ? '내용이 바뀜 · 미리보기 다시 그리기' : '미리보기 새로 그리기') : '미리보기 그리기'}</button>
-  <p class="hint">내용을 고친 뒤 눌러 보세요. 쪽을 누르면 크게 봅니다.</p>
-  <div class="nw-direct"><h3>바로 저장 <small>공방으로 가져오지 않고</small></h3>
+  <div class="nw-direct"><h3>바로 저장</h3>
   <div class="tile nw-out"><button id="nwDPng"><svg class="ic"><use href="#i-img"/></svg>PNG 전체</button><button id="nwDPdf"><svg class="ic"><use href="#i-pdf"/></svg>PDF 한 개</button></div>
+  <button class="btn primary full" id="nwImport" style="margin-top:8px"><svg class="ic"><use href="#i-news"/></svg>공방으로 보내기 (디자인 다듬기)</button>
+  <h3>TV 영상</h3>
   <div class="grid3 nw-tvset"><label class="f"><span>한 장 시간</span>${sel('inTvSec')}</label><label class="f"><span>넘김</span>${sel('inTvTurn')}</label><label class="f"><span>전환</span>${sel('inTvStyle')}</label></div>
-  <div class="row" style="gap:6px"><button class="btn${make ? ' on' : ''}" id="nwDTvPick" style="flex:1"><svg class="ic"><use href="#i-tv"/></svg>${make ? 'TV 영상 편집 닫기' : 'TV 영상 편집 (장 고르기)'}</button></div>
-  <button class="btn primary full" id="nwDTv" style="margin-top:6px"><svg class="ic"><use href="#i-tv"/></svg>TV 영상 저장 (16:9 MP4)</button>
-  <p class="hint" style="margin:6px 0 0"><b>편집</b>: 가운데에 TV 화면을 띄워 넣을 장을 고릅니다(고른 것은 기억). <b>저장</b>: 고른 장으로 바로 영상을 만듭니다 — 편집 화면 위의 <b>이대로 TV 영상 저장</b>을 눌러도 됩니다.</p>
-  <p class="hint">PNG는 밴드용 한 장씩, PDF는 보관·인쇄용입니다. TV 영상은 1920×1080 가로 화면으로 다시 배치해 실제 시간만큼 녹화합니다(그동안 이 창을 가리지 마세요). 글꼴·색을 다듬어서 만들려면 왼쪽 <b>공방 디자인으로 가져오기</b>를 쓰세요.</p></div>
+  <div class="row" style="gap:6px"><button class="btn${make ? ' on' : ''}" id="nwDTvPick" style="flex:1">${make ? '편집 닫기' : '편집 (장 고르기)'}</button><button class="btn primary" id="nwDTv" style="flex:1"><svg class="ic"><use href="#i-tv"/></svg>영상 저장</button></div>
+  <button class="btn sm full" id="nwTvDoc" style="margin-top:6px">TV 화면을 공방으로 보내기</button>
+  <p class="hint" style="margin:6px 0 0">영상을 만드는 동안 이 창을 가리지 마세요.</p></div>
   <div class="nw-pv" id="nwPv">${made.map((p, i) => `<button class="nw-pvi" data-i="${i}"><img alt="" src="${p.__thumb || (p.__thumb = thumbOf(p.canvas))}"><span>${i + 1}. ${esc(NC.news.labelOf(p.name))}</span></button>`).join('') || '<p class="hint" style="text-align:center;padding:24px 0">아직 미리보기가 없습니다</p>'}</div>`;
   ins.onclick = e => {
     if (e.target.closest('#nwPrev')) { const b = $('#nwPrev'); b.disabled = true; b.lastChild.textContent = '그리는 중…'; newsEngine().then(w2 => newsPreview(w2)).then(() => renderNewsInspector()).catch(err => { toast('미리보기 실패: ' + err.message, true); renderNewsInspector(); }); return; }
     const id = (e.target.closest('button') || {}).id;
     if (id === 'nwDPng') return newsDirect('png'); if (id === 'nwDPdf') return newsDirect('pdf'); if (id === 'nwDTv') return newsDirect('tv');
+    if (id === 'nwImport') return newsImport(false); if (id === 'nwTvDoc') return newsImport(true);   /* 12/1 공방으로 보내기를 오른쪽 바로 저장 아래로 */
     if (id === 'nwDTvPick') { if (make) { newsMakeView(false); renderNewsInspector(); } else newsDirect('tvpick'); return; }
     const it = e.target.closest('.nw-pvi'); if (it && w && w.openViewer) w.openViewer(Number(it.dataset.i));
   };
