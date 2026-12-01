@@ -2147,17 +2147,28 @@ function newsSeasonEls(sp, H, part, si) {
 /* 12/1 팀장님 「새로 만든 크리스마스 소식지 템플릿이 안 보임」: 새 계절 템플릿(성탄절 라차)은 「계절 템플릿 만들기 → 템플릿으로 보내기」를 하지 않아도
    소식지를 열 때 한 번 저절로 소식지 「템플릿 고르기 → 공방」에 넣음(이미 있거나 예전에 넣은 적이 있으면 다시 넣지 않음 — 지운 것을 되살리지 않게) */
 const NWF_AUTO_TPL = 'naracal-news-autotpl';
+/* 12/1 팀장님 「크리스마스 템플릿으로 영상을 만들면 라차가 안 나옴」: TV(16:9) 표지는 세로 표지를 잘라 써서 아래 라차가 빠졌음 →
+   계절 액자를 가로(1080×608 단위, 1920×1080으로 그림)로 따로 그려 템플릿의 tvCover로 넣음(엔진 v7.30이 TV 표지에 씀). 어두운 액자의 밝은 판은 엔진 TV 표지 판 자리에 맞춤 */
+async function seasonTvURL(sp, si) {
+  const H = 608, light = sp.dark ? [31, 23, 1018, 508] : null, pg = Object.assign(newPage(sp.g[0]), { els: NC.seasonFrame.els(sp, H, { k: 25.4 / 96, cover: true, si, uid, light }) });
+  const dd = Object.assign({}, doc, { w: 1080 * 25.4 / 96, h: H * 25.4 / 96, bleed: 0, cropMarks: false, assets: {} });
+  const c = await renderPageCanvas0(pg, 96 * 1920 / 1080, 'thumb', '#ffffff', dd); const o = document.createElement('canvas'); o.width = 1920; o.height = 1080; o.getContext('2d').drawImage(c, 0, 0, 1920, 1080); c.width = c.height = 0; return o.toDataURL('image/jpeg', 0.9);
+}
 async function newsSeasonAuto(w) {
   try {
     if (!w || typeof w.nlAddTemplate !== 'function') return; try { await w.idbGet('tpls'); } catch (e) {} await new Promise(r => setTimeout(r, 400));
     for (let i = 0; (nwfBusy || newsDrawing || (w.TV && w.TV.busy)) && i < 600; i++) await new Promise(r => setTimeout(r, 100));
     let done = []; try { done = JSON.parse(localStorage.getItem(NWF_AUTO_TPL) || '[]'); } catch (e) {}
+    /* 이미 소식지에 있는 계절 템플릿 중 TV 표지가 없는 것은 TV 표지만 채움(표지·본문·흰 판은 그대로) */
+    let up = 0; for (const tp of (w.NL_CUSTOM || [])) { if (newsWin !== w) return; const si = NEWS_SEASON.findIndex(x => x.name === tp.name); if (si < 0 || tp.tvCover) continue; try { tp.tvCover = await seasonTvURL(NEWS_SEASON[si], si); tp._tvImg = null; await w.tplImgs(tp); up++; } catch (e) { console.warn('TV 표지', e); } }
+    if (up) { try { w.idbSet('tpls', JSON.stringify(w.NL_CUSTOM.map(w.tplPlain))); } catch (e) {} }
     const have = new Set((w.NL_CUSTOM || []).map(t => t.name)), todo = NEWS_SEASON.map((sp, si) => ({ sp, si })).filter(x => x.sp.racha && !have.has(x.sp.name) && !done.includes(x.sp.name));
+    if (up && !todo.length) toast(`계절 템플릿 ${up}종에 TV 영상용 가로 표지를 넣었습니다 — TV 영상 표지에도 라차·장식이 그대로 나옵니다`);
     if (!todo.length || newsWin !== w) return;
     const ratio = (w.S && w.S.ratio) || '45', G = newsGeom(ratio), dd = Object.assign({}, doc, { w: 1080 * 25.4 / 96, h: G.H * 25.4 / 96, bleed: 0, cropMarks: false, assets: {} });
     const url = async (sp, si, part) => { const pg = Object.assign(newPage(sp.g[0]), { els: newsSeasonEls(sp, G.H, part, si) }); const c = await renderPageCanvas0(pg, 96, 'thumb', '#ffffff', dd); const o = document.createElement('canvas'); o.width = 1080; o.height = G.H; o.getContext('2d').drawImage(c, 0, 0, 1080, G.H); c.width = c.height = 0; return o.toDataURL('image/jpeg', 0.9); };
     const keep = (w.S && w.S.tpl) || 'season', keepPanel = w.S ? w.S.bgPanel : undefined; let n = 0;
-    try { for (const { sp, si } of todo) { if (newsWin !== w) break; const cover = await url(sp, si, 'cover'), bg = await url(sp, si, 'bg'); await w.nlAddTemplate({ name: sp.name, cover, bg, panel: false, coverText: true, desc: sp.desc + ' · 공방 계절 템플릿' }); done.push(sp.name); n++; } }
+    try { for (const { sp, si } of todo) { if (newsWin !== w) break; const cover = await url(sp, si, 'cover'), bg = await url(sp, si, 'bg'), tvCover = await seasonTvURL(sp, si); await w.nlAddTemplate({ name: sp.name, cover, bg, tvCover, panel: false, coverText: true, desc: sp.desc + ' · 공방 계절 템플릿' }); done.push(sp.name); n++; } }
     finally { try { if (typeof w.nlUseTpl === 'function' && (w.S.tpl || 'season') !== keep) w.nlUseTpl(keep); if (keepPanel !== undefined && w.S.bgPanel !== keepPanel) { w.S.bgPanel = keepPanel; w.saveS(); } } catch (e) {} try { localStorage.setItem(NWF_AUTO_TPL, JSON.stringify(done)); } catch (e) {} }
     if (n) toast(`새 성탄절 템플릿 ${n}종(표지에 인성덕목 라차)을 소식지에 넣었습니다 — 기본 설정의 「템플릿 고르기」 → 「공방에서 만든 템플릿」에서 고르세요`);
   } catch (e) { console.warn('새 계절 템플릿 넣기', e); }
@@ -2182,7 +2193,7 @@ async function newsSeasonSend(w, toURL) {
   const todo = [...groups.values()].filter(g => g.cover && g.bg), skip = todo.filter(g => have.has(g.name)), go = todo.filter(g => !have.has(g.name));
   if (!go.length) { toast(skip.length ? `계절 템플릿 ${skip.length}종은 이 기기 소식지에 이미 있습니다 (소식지 「템플릿 고르기」 → 공방)` : '보낼 템플릿 쪽(표지·본문 짝)이 없습니다', !skip.length); return; }
   const keep = (w.S && w.S.tpl) || 'season', keepPanel = w.S ? w.S.bgPanel : undefined;  /* 템플릿을 한 번도 안 고른 호는 S.tpl이 비어 있음(=계절 기본) · 흰 판 설정도 되돌림 */  /* 11/30 점검: nlAddTemplate가 넣을 때마다 그 템플릿을 골라 지금 호의 템플릿이 마지막 것으로 바뀌던 것 → 끝나면 원래대로 */
-  let n = 0; try { for (const g of go) { setStatus(`계절 템플릿 보내는 중 ${n + 1}/${go.length} — ${g.name}`); const cover = await toURL(g.cover), bg = await toURL(g.bg); const sp0 = NEWS_SEASON.find(x => x.name === g.name); await w.nlAddTemplate({ name: g.name, cover, bg, panel: !(sp0 && sp0.racha), coverText: true, desc: g.desc + ' · 공방 계절 템플릿' });   /* 라차 표지 템플릿은 흰 판 없이(라차가 판 밑에 가려지지 않게 — 밝은 바탕·초록 밤은 자체 밝은 판) */ n++; } }
+  let n = 0; try { for (const g of go) { setStatus(`계절 템플릿 보내는 중 ${n + 1}/${go.length} — ${g.name}`); const cover = await toURL(g.cover), bg = await toURL(g.bg); const si0 = NEWS_SEASON.findIndex(x => x.name === g.name), sp0 = NEWS_SEASON[si0]; let tvCover = ''; if (sp0) { try { tvCover = await seasonTvURL(sp0, si0); } catch (e) {} } await w.nlAddTemplate({ name: g.name, cover, bg, tvCover, panel: !(sp0 && sp0.racha), coverText: true, desc: g.desc + ' · 공방 계절 템플릿' });   /* 라차 표지 템플릿은 흰 판 없이(라차가 판 밑에 가려지지 않게 — 밝은 바탕·초록 밤은 자체 밝은 판) */ n++; } }
   catch (e) { toast(`계절 템플릿 ${n}종을 넣은 뒤 멈췄습니다: ${e.message || e} — 다시 누르면 넣은 것은 건너뛰고 이어서 넣습니다`, true); return; }
   finally { try { if (typeof w.nlUseTpl === 'function' && (w.S.tpl || 'season') !== keep) w.nlUseTpl(keep); if (keepPanel !== undefined && w.S.bgPanel !== keepPanel) { w.S.bgPanel = keepPanel; if (typeof w.saveS === 'function') w.saveS(); } } catch (e) {} }
   toast(`계절 템플릿 ${n}종을 소식지에 넣었습니다${skip.length ? ` (이미 있던 ${skip.length}종은 건너뜀)` : ''} — 지금 호의 템플릿은 그대로입니다. 「템플릿 고르기」 → 공방에서 고르세요`);
