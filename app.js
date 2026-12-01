@@ -2080,7 +2080,7 @@ async function newsCapture(tv) {
   try { try { await w.dataReady; } catch (e) {} newsFixState(w); const cap = await newsWithoutBad(w, () => NC.news.capture(w, { tv })); if (!cap.length) throw new Error('만들 쪽이 없습니다. 내용 채우기에서 넣을 쪽을 켜 주세요.'); return { w, cap }; } finally { setStatus(''); }
 }
 async function newsImport(tv, asked) {
-  let r; try { r = await newsCapture(tv); } catch (e) { toast(e.message, true); return; }
+  let r; try { r = await newsCapture(tv); } catch (e) { toast(e.message, true); if (sideTab === 'news') renderSide(); renderInspector(); return; }   /* 12/1 점검: 실패 뒤 내용 채우기/디자인 다듬기 눌림 표시가 실제와 다르던 것 */
   const { w, cap } = r, S = w.S;
   const fromNwf = !!doc.newsIssue, ndId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);   /* 11/30: 소식지 파일에서 보내면 소식지 파일은 그대로 두고 공방 파일(디자인)을 따로 만듦 */
   if (fromNwf) { try { nwfFlush(); } catch (e) {} asked = true; if (!tv) { doc.newsDesign = ndId; markDirty(); } }   /* 짝 디자인 파일 번호를 소식지 파일에도 적음(다른 PC에서도 찾게) */
