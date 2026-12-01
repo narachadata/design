@@ -2440,3 +2440,6 @@ table.dvinfo th{font-weight:700}
 /* 11/27 시작 중 가림 (지난 문서를 되살리는 동안, 최대 10초) */
 #ncBoot{position:fixed;inset:0;z-index:99990;background:rgba(255,255,255,.28);display:flex;align-items:center;justify-content:center;cursor:progress}
 #ncBoot span{display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;background:#fff;box-shadow:0 6px 24px rgba(16,24,40,.18);font-size:14px;font-weight:600;color:var(--ui-fg,#1a1a1a)}
+/* 12/1 공방으로 보내기 전 미리보기를 알려 줌 */
+@keyframes nwNudge { 0%,100% { box-shadow: 0 0 0 0 rgba(212,80,60,0); } 30%,70% { box-shadow: 0 0 0 4px rgba(212,80,60,.55); } }
+.nw-nudge { animation: nwNudge .6s ease-in-out 3; }
