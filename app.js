@@ -2084,7 +2084,9 @@ function newsReapplyGuard(w) {
   const keep = () => { const ym = ymOf(); let a = 0; try { a = (w.S.applied || {})[ym] || 0; } catch (e) {} if (!a || !doc || !doc.newsIssue || doc.newsIssue.ym !== ym || newsWin !== w) return; const m = doc.newsApplied || {}; if ((m[ym] || 0) >= a) return; doc.newsApplied = Object.assign({}, m, { [ym]: a }); markDirty(); };
   const fmt = t => { const x = new Date(t); return `${x.getMonth() + 1}/${x.getDate()} ${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`; };
   const badge = d.createElement('span'); badge.id = 'ncApplied'; btn.insertAdjacentElement('afterend', badge);
-  const upd = () => { keep(); const t = when(); badge.hidden = !t; btn.classList.toggle('ncDone', !!t); if (t) { badge.textContent = '✓ 반영됨'; badge.title = `${fmt(t)}에 반영했습니다`; } };
+  /* 다른 PC에서 반영한 호(파일에만 시각이 있음) → 이 PC 엔진 표시(「이번 달 이미 반영됨」 문구)도 맞춤. 맞춘 뒤엔 같아져 다시 돌지 않음 */
+  const pull = () => { const ym = ymOf(); if (!ym || !doc || !doc.newsIssue || doc.newsIssue.ym !== ym || !doc.newsApplied || newsWin !== w) return; const f = doc.newsApplied[ym] || 0; let a = 0; try { a = (w.S.applied || {})[ym] || 0; } catch (e) { return; } if (f <= a) return; try { w.S.applied = Object.assign({}, w.S.applied || {}, { [ym]: f }); w.saveS(); w.updateApplyState(); } catch (e) { console.warn(e); } };
+  const upd = () => { pull(); keep(); const t = when(); badge.hidden = !t; btn.classList.toggle('ncDone', !!t); if (t) { badge.textContent = '✓ 반영됨'; badge.title = `${fmt(t)}에 반영했습니다`; } };
   let ok = false;
   btn.addEventListener('click', async e => {
     if (ok) { ok = false; return; }
