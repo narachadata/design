@@ -4548,7 +4548,7 @@ const themeCatChips = (curCat, attr) => `<div class="wz-cats">${themeCats().map(
 const themesIn = c => CAL.THEMES.filter(t => c === 'all' || t.cat === c);
 let themeCat = 'all';
 /* ---- 캘린더 마법사 ---- */
-let wz = { year: 2027, kind: 'full', mode: 'replace', view: 'virtue', thCat: 'all', month: 1, weekStart: 0, rows: 'merge', colorA: '', colorB: '', themeId: 'classic', fmt: 'print', wcover: true, calPct: (() => { try { const v = Number(JSON.parse(localStorage.getItem('naracal-wz-calpct') || 'null')); return v >= 40 && v <= 100 ? v : 70; } catch (e) { return 70; } })() };
+let wz = { year: 2027, kind: 'full', mode: 'replace', view: 'virtue', thCat: 'all', month: 1, weekStart: 0, rows: 'merge', colorA: '', colorB: '', themeId: 'classic', fmt: 'print', wcover: true, calPct: (() => { try { const v = Number(JSON.parse(localStorage.getItem('naracal-wz-calpct') || 'null')); return v === 0 || (v >= 40 && v <= 100) ? v : 70; } catch (e) { return 70; } })() };
 /* 만들 형식: 인쇄(탁상 224×154mm) · PC 배경화면 1920×1080 · 휴대폰 배경화면 1080×2340 (2027년은 인쇄 대신 이미지로 배포 — 팀장님 11/20)
    배경화면은 calendar.js가 기준 크기(PC 224×126 · 휴대폰 126×273, 인쇄 글자 크기)로 짜고 여기서 화면 크기로 통째로 키움 */
 const WZ_FMT = { print: { name: '탁상 달력 (인쇄)', sub: '224×154mm · 표지·이미지면·달력면 26쪽', base: [224, 154] }, pc: { name: 'PC 배경화면', sub: '1920×1080px · 한 달 한 장', base: [224, 126], fid: 'wall-pc' }, mob: { name: '휴대폰 배경화면', sub: '1080×2340px · 잠금 화면·학부모 앱', base: [126, 273], fid: 'wall-mob' } };
@@ -4602,17 +4602,26 @@ function calFillGap(pg) {
 /* 12/2 팀장님 「PC 배경용 캘린더는 지금보다 30% 작게 + 크게·보통·작게·퍼센트로 고르기」: 오른쪽 달력 카드 묶음(카드·월 숫자·사자성어·달력·실천 과제·하단 로고)을
    오른쪽 끝·가운데 높이를 기준으로 pct%로 줄임(글자 크기도 같은 비율) — 기준 크기(224×126) 쪽에서, 화면 크기로 키우기 전에 */
 const WALL_CARD = ['달력 카드', '월 숫자', '연월', '사자성어', '로고', '실천 줄', '실천 아이콘', '실천 과제', '하단 로고'];
-const WZ_CALSZ = [[100, '크게', '예전 크기'], [70, '보통', '기본 — 바탕화면 아이콘 자리를 넉넉히'], [55, '작게', '그림·바탕을 더 넓게']];
-const wzCalPct = () => clamp(Math.round(Number(wz.calPct) || 70), 40, 100);
+const WZ_CALSZ = [[100, '크게', '예전 크기'], [70, '보통', '기본 — 바탕화면 아이콘 자리를 넉넉히'], [55, '작게', '그림·바탕을 더 넓게'], [0, '없음', '달력 없이 덕목·그림·명언만 (가운데로)']];
+const wzCalPct = () => { const v = Math.round(Number(wz.calPct)); return v === 0 ? 0 : clamp(v || 70, 40, 100); };
 function wallCardScale(pg, pct) {
-  const k = clamp(Number(pct) || 100, 40, 100) / 100; if (!pg || k === 1 || pg.kind !== 'wall') return pg;
+  if (!pg || pg.kind !== 'wall') return pg;
   const g = pg.els.filter(e => e.type === 'cal' || WALL_CARD.includes(e.name)); if (!g.length) return pg;
+  if (Number(pct) === 0) {   /* 12/2 팀장님 「캘린더를 아예 뺄 수 있게」: 카드 묶음을 빼고, 왼쪽 덕목·그림·명언(띠·색면·코트 선 포함)을 가운데로.
+      뺀 달력의 달·칸 글(소식지 수련 내용 등)은 쪽에 보관 → 다시 크기를 고르고 「디자인만 적용」하면 그대로 돌아옴 */
+    const c = g.find(e => e.type === 'cal'); if (c) pg.calOff = { month: c.month, cells: clone(c.cells || {}), merges: clone(c.merges || null), colW: clone(c.colW || null), rowH: clone(c.rowH || null) };
+    pg.els = pg.els.filter(e => !g.includes(e));
+    const left = pg.els.filter(e => e.x + e.w <= 106 && e.w < 200), dx = left.length ? Math.round((112 - (Math.min(...left.map(e => e.x)) + Math.max(...left.map(e => e.x + e.w))) / 2) * 100) / 100 : 0;
+    left.forEach(e => { e.x = Math.round((e.x + dx) * 100) / 100; if (e.type === 'text' && e.align === 'left') e.align = 'center'; });   /* 덕목·영문도 가운데 맞춤 */
+    pg.calPct = 0; return pg;
+  }
+  const k = clamp(Number(pct) || 100, 40, 100) / 100; if (k === 1) return pg;
   const ax = Math.max(...g.map(e => e.x + e.w)), y0 = Math.min(...g.map(e => e.y)), y1 = Math.max(...g.map(e => e.y + e.h)), ay = (y0 + y1) / 2;
   const band = pg.els.find(e => e.type === 'shape' && e.name === '상단 띠'), top = band ? band.y + band.h + 3 : 0, ny0 = ay + (y0 - ay) * k, dy = band && ny0 < top ? Math.min(top - ny0, Math.max(0, 124 - (ay + (y1 - ay) * k))) : 0;   /* 띠 테마: 줄인 카드가 위 띠에 걸치지 않게 띠 아래로 */
   g.forEach(e => { e.x = Math.round((ax - (ax - e.x) * k) * 100) / 100; e.y = Math.round((ay + (e.y - ay) * k + dy) * 100) / 100; e.w = Math.round(e.w * k * 100) / 100; e.h = Math.round(e.h * k * 100) / 100; scaleProps(e, k); });
   pg.calPct = Math.round(k * 100); return pg;
 }
-function wizardPages(kind) { const t = wizardDoc(); const saved = doc; doc = t; try { const pages = wzWall() ? CAL.buildPages(t, uid, { year: wz.year, kind: 'wall-' + wz.fmt, cover: wz.wcover }) : CAL.buildPages(t, uid, { year: wz.year, kind }); if (wz.fmt === 'pc') pages.forEach(p => wallCardScale(p, wzCalPct())); pages.forEach(p => p.els.forEach(el => { if (el.type === 'cal') { el.s = Object.assign({}, el.s, { weekStart: wz.weekStart, rows: wz.rows }); if (wz.news && wz.newsY === wz.year && wz.news[el.month]) newsCalApply(el, wz.news[el.month], wz.newsDays); } if (el.type === 'mini') el.s = Object.assign({}, el.s, { weekStart: wz.weekStart }); })); return pages; } finally { doc = saved; } }
+function wizardPages(kind) { const t = wizardDoc(); const saved = doc; doc = t; try { const pages = wzWall() ? CAL.buildPages(t, uid, { year: wz.year, kind: 'wall-' + wz.fmt, cover: wz.wcover }) : CAL.buildPages(t, uid, { year: wz.year, kind });  pages.forEach(p => p.els.forEach(el => { if (el.type === 'cal') { el.s = Object.assign({}, el.s, { weekStart: wz.weekStart, rows: wz.rows }); if (wz.news && wz.newsY === wz.year && wz.news[el.month]) newsCalApply(el, wz.news[el.month], wz.newsDays); } if (el.type === 'mini') el.s = Object.assign({}, el.s, { weekStart: wz.weekStart }); })); if (wz.fmt === 'pc') pages.forEach(p => wallCardScale(p, wzCalPct())); return pages; } finally { doc = saved; } }
 function wizardSheet(pg) { const t = wizardDoc(); const saved = doc; doc = t; try { return sheetHTML(pg, 'thumb'); } finally { doc = saved; } }
 function themeThumbs() { const saved = doc; const out = []; try { themesIn(wz.thCat || 'all').forEach(th => { const t = Object.assign({}, saved, { calendar: Object.assign(clone(saved.calendar), { theme: clone(th), year: wz.year }), w: 224, h: 154, bleed: 0, cropMarks: false }); doc = t; const pv = CAL.buildPages(t, uid, { year: wz.year, kind: 'virtue', month: 1 })[0]; out.push({ th, html: sheetHTML(pv, 'thumb') }); }); } finally { doc = saved; } return out; }
 /* 12/2 팀장님 「왼쪽에서 테마를 누르면 맨 위로 올라가 불편」: 다시 그리기 전 마법사 안 스크롤 위치를 모두 기억했다가 되돌림 */
@@ -4633,7 +4642,7 @@ function renderWizard() {
     <h3>만들 형식</h3><div class="wz-opts">${Object.entries(WZ_FMT).map(([k, f]) => `<label class="wz-opt pic ${wz.fmt === k ? 'on' : ''}"><input type="radio" name="wzFmt" value="${k}" ${wz.fmt === k ? 'checked' : ''}><span class="wz-ic">${WZ_IC[k]}</span><b>${f.name}</b><small>${f.sub}</small></label>`).join('')}</div>
     <h3>디자인 테마</h3>${themeCatChips(wz.thCat || 'all', 'data-thcat')}<div class="wz-themes">${themeThumbs().map(({ th, html }) => `<button class="wz-th ${wz.themeId === th.id ? 'on' : ''}" data-th="${th.id}" title="${esc(th.desc)}"><div class="wz-thbox" data-w="224" data-h="154">${html}</div><span>${esc(th.name)}</span></button>`).join('')}</div>
     ${wall ? `<h3>구성</h3><div class="wz-opts">${[[true, '표지 + 12달 (13장)', '연도 표지 한 장 + 달마다 한 장'], [false, '12달만 (12장)', '달마다 한 장 (덕목·명언·그림 + 그 달 달력)']].map(([k, t, d2]) => `<label class="wz-opt pic ${wz.wcover === k ? 'on' : ''}"><input type="radio" name="wzCover" value="${k ? 1 : 0}" ${wz.wcover === k ? 'checked' : ''}><span class="wz-ic">${WZ_IC[k ? 'cov1' : 'cov0']}</span><b>${t}</b><small>${d2}</small></label>`).join('')}</div>` : `<h3>구성</h3><div class="wz-opts">${[['full', '전체 26쪽', '표지 + 이미지면 12 + 달력면 12 + 뒷표지'], ['virtues', '이미지면 12쪽', '그림·덕목·명언 면만'], ['months', '달력면 12쪽', '월간 달력 면만']].map(([k, t, d2]) => `<label class="wz-opt pic ${wz.kind === k ? 'on' : ''}"><input type="radio" name="wzKind" value="${k}" ${wz.kind === k ? 'checked' : ''}><span class="wz-ic">${WZ_IC[k]}</span><b>${t}</b><small>${d2}</small></label>`).join('')}</div>`}
-    ${wz.fmt === 'pc' ? `<h3>달력 크기 <small class="hint" style="margin:0">오른쪽 달력 카드</small></h3><div class="seg wz-calsz">${WZ_CALSZ.map(([v, t, d2]) => `<button data-calsz="${v}" aria-pressed="${wzCalPct() === v}" title="${d2} (${v}%)">${t}<small>${v}%</small></button>`).join('')}</div><div class="wz-calpct"><input type="range" id="wzCalR" min="40" max="100" step="5" value="${wzCalPct()}" aria-label="달력 크기 퍼센트"><label><input type="number" id="wzCalN" min="40" max="100" step="1" value="${wzCalPct()}">%</label></div>` : ''}
+    ${wz.fmt === 'pc' ? `<h3>달력 크기 <small class="hint" style="margin:0">오른쪽 달력 카드</small></h3><div class="seg wz-calsz">${WZ_CALSZ.map(([v, t, d2]) => `<button data-calsz="${v}" aria-pressed="${wzCalPct() === v}" title="${d2} (${v}%)">${t}<small>${v ? v + '%' : '달력 빼기'}</small></button>`).join('')}</div><div class="wz-calpct ${wzCalPct() ? '' : 'off'}"><input type="range" id="wzCalR" min="40" max="100" step="5" value="${wzCalPct() || 70}" aria-label="달력 크기 퍼센트"><label><input type="number" id="wzCalN" min="40" max="100" step="1" value="${wzCalPct() || ''}" placeholder="—">%</label></div>${wzCalPct() ? '' : '<p class="hint" style="margin:4px 0 0">달력 없이 덕목·그림·명언만 가운데에 놓습니다 — 막대나 크기를 고르면 달력이 돌아옵니다</p>'}` : ''}
     <h3>달력 모양</h3><div class="row pk-row"><div><div class="pk-lb">주 시작</div>${proxyPick('#wzWs', wz.weekStart, [[0, '<b class="pk-wk"><i class="sun">일</i>월화</b>', '일요일부터'], [1, '<b class="pk-wk">월화수</b>', '월요일부터']])}</div><div><div class="pk-lb">줄 수</div>${proxyPick('#wzRows', wz.rows, [['auto', CALROW_IC('auto'), '자동', '자동 — 6줄이 필요한 달만 6줄'], ['merge', CALROW_IC('merge'), '5줄', '5줄 — 24/31 합침'], ['6', CALROW_IC('6'), '6줄']])}</div></div><select id="wzWs" hidden><option value="0" ${wz.weekStart === 0 ? 'selected' : ''}>0</option><option value="1" ${wz.weekStart === 1 ? 'selected' : ''}>1</option></select><select id="wzRows" hidden><option value="merge" ${wz.rows === 'merge' ? 'selected' : ''}>merge</option><option value="6" ${wz.rows === '6' ? 'selected' : ''}>6</option><option value="auto" ${wz.rows === 'auto' ? 'selected' : ''}>auto</option></select>
     <h3>소식지 일정</h3>${(() => { const ks = wz.news && wz.newsY === wz.year ? Object.keys(wz.news).map(Number).sort((a, b) => a - b) : []; return `<div class="wz-news ${ks.length ? 'ok' : ''}">${ks.length ? `<span>✓ ${ks.join('·')}월 소식지 일정 넣음${wz.newsDays ? ' (수련 내용 포함)' : ''}</span><button class="btn sm" id="wzNewsX" title="미리보기에서 소식지 일정 빼기">빼기</button>` : `<span>소식지 수련계획표에 넣은 일정을 이 달력에 표시합니다</span>`}<button class="btn sm${ks.length ? '' : ' primary'}" id="wzNews">📰 소식지 캘린더 데이터 적용</button></div>`; })()}
     <h3>이미지면 색</h3><div class="grid2"><label class="f"><span>홀수 달</span><input type="color" id="wzA" value="${wz.colorA}"></label><label class="f"><span>짝수 달</span><input type="color" id="wzB" value="${wz.colorB}"></label></div>
@@ -4651,7 +4660,7 @@ function renderWizard() {
   requestAnimationFrame(() => { fitBoxes(body, '.wz-thbox', 60); fitBoxes(body, '.wz-mbox', 80); wzFitBig(); });
   const setYear = y => { wz.year = clamp(Math.round(y) || wz.year, 2000, 2100); ensureHolidays(wz.year, true); renderWizard(); };
   body.querySelectorAll('[data-th]').forEach(b => b.onclick = () => { const th = CAL.THEMES.find(x => x.id === b.dataset.th); wz.themeId = th.id; wz.colorA = th.colorA; wz.colorB = th.colorB; wz.view = 'virtue'; if (!wzWall()) wz.month = 1; wzKeepScroll(renderWizard); });  /* 테마를 고르면 이미지면부터 (팀장님 11/21) · 12/2 고른 자리에 그대로(위로 올라가던 것) */
-  { const setPct = v => { wz.calPct = clamp(Math.round(Number(v) || 70), 40, 100); lsSet('naracal-wz-calpct', wz.calPct); wzKeepScroll(renderWizard); };
+  { const setPct = v => { wz.calPct = Number(v) === 0 ? 0 : clamp(Math.round(Number(v) || 70), 40, 100); lsSet('naracal-wz-calpct', wz.calPct); wzKeepScroll(renderWizard); };
     body.querySelectorAll('[data-calsz]').forEach(b => b.onclick = () => setPct(b.dataset.calsz));
     const rr = $('#wzCalR'), nn = $('#wzCalN'); if (rr) { rr.oninput = () => { nn.value = rr.value; }; rr.onchange = () => setPct(rr.value); nn.onchange = () => setPct(nn.value); } }
   $('#wzNews').onclick = () => openNewsCal('wiz'); if ($('#wzNewsX')) $('#wzNewsX').onclick = () => { wz.news = null; wzKeepScroll(renderWizard); };
@@ -4689,11 +4698,13 @@ function wallRetheme() {
   let n = 0; const y = doc.calendar.year;
   doc.pages = doc.pages.map(p => {
     if (p.kind !== 'wall' && p.kind !== 'wallcover') return p;
-    const f = p.wall || (doc.w > doc.h ? 'pc' : 'mob'), c0 = p.els.find(e => e.type === 'cal');
-    const fresh = p.kind === 'wallcover' ? CAL.buildPages(doc, uid, { year: y, kind: 'wall-' + f, cover: true })[0] : CAL.buildPages(doc, uid, { year: y, kind: 'wallmonth', fmt: f, month: c0 ? c0.month : 1 })[0];
+    const f = p.wall || (doc.w > doc.h ? 'pc' : 'mob'), c0 = p.els.find(e => e.type === 'cal') || p.calOff;   /* calOff: 달력을 뺀 쪽에 보관한 달·칸 글 */
+    const mo0 = c0 ? c0.month : (Number(((p.label || '').match(/^(\d{1,2})월/) || [])[1]) || 1);
+    const fresh = p.kind === 'wallcover' ? CAL.buildPages(doc, uid, { year: y, kind: 'wall-' + f, cover: true })[0] : CAL.buildPages(doc, uid, { year: y, kind: 'wallmonth', fmt: f, month: mo0 })[0];
+    if (f === 'pc' && c0) { const nc0 = fresh.els.find(e => e.type === 'cal'); if (nc0) ['cells', 'merges', 'colW', 'rowH'].forEach(k => { if (c0[k] != null) nc0[k] = clone(c0[k]); }); }   /* 칸 글을 먼저 옮겨야 달력을 뺄 때도 보관됨 */
     if (f === 'pc') wallCardScale(fresh, wzCalPct());
-    const np = wallScale([Object.assign(fresh, { wall: f })], f, doc.w, doc.h)[0];
-    const nc = np.els.find(e => e.type === 'cal'); if (c0 && nc) ['cells', 'merges', 'colW', 'rowH'].forEach(k => { if (c0[k] != null) nc[k] = clone(c0[k]); });
+    const np = wallScale([Object.assign(fresh, { wall: f })], f, doc.w, doc.h)[0]; if (fresh.calOff) np.calOff = fresh.calOff;
+    const nc = np.els.find(e => e.type === 'cal'); if (c0 && nc && f !== 'pc') ['cells', 'merges', 'colW', 'rowH'].forEach(k => { if (c0[k] != null) nc[k] = clone(c0[k]); });
     if (p.els.some(e => e.gen)) np.els.push(...p.els.filter(e => !e.gen)); n++; return np;
   });
   return n;
