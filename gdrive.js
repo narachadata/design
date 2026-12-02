@@ -107,8 +107,12 @@ NC.gdrive = (function () {
   /* 한 시간쯤 지나 로그인이 끝나면: 다음에 화면을 누를 때 로그인 창을 잠깐 띄워 이어 감(브라우저는 누를 때만 창을 허락). 두 번 안 되면 단추로 */
   /* 11/26 팀장님 「로그인 된 상태로 두면 안 될까」: 구글은 웹 프로그램에 허락을 1시간만 줌(서버 없이 늘릴 수 없음) → 끝나기 15분 전부터 화면을 누를 때
      조용히 새 허락을 받아 둠(prompt '' + 계정 힌트: 한 번 허락한 계정이면 작은 창이 저절로 닫힘, 입력 없음). 새로 고침·새 버전 뒤에도 남은 시간이 있으면 그대로 */
-  document.addEventListener('pointerdown', () => { if (!S.rootK || S.fake || logging || !S.token || !tokOK() || S.exp - now() > 15 * 60e3) return; if (now() - (S.lastRenew || 0) < 5 * 60e3) return; S.lastRenew = now(); login().catch(() => {}); }, true);
-  document.addEventListener('pointerdown', () => { if (!S.rootK || tokOK() || S.fake || logging || S.autoTries >= 2 || !(S.queue.length || now() - S.listedAt > FRESH)) return; if (now() - (S.lastAuto || 0) < 120000) return; S.lastAuto = now(); S.autoTries++; login().catch(() => { S.need = true; emit(); }); }, true);
+  /* 12/2 팀장님 「새 배포·프로그램 실행 때 구글 설정 팝업이 자꾸 새로 뜨는 것처럼」: 열고 아무 곳(다운로드·메뉴 등)이나 처음 누르면 로그인 창이 떴음 →
+     구글과 관계된 단추(저장·열기·내 드라이브·동기화·저장 설정·다시 로그인)를 누를 때만. 그 밖에는 이 PC에 먼저 저장하고 상태 줄에 「🔑 구글 다시 로그인」 단추 */
+  const GD_CLICK = '#btnSave,#btnFileMenu,#btnOpen,#brandHome,#btnSync,#gdRe,[data-sv],[data-dvnav],[data-fm="save"],[data-fm="open"],[data-fm="sync"]';
+  const gdClick = e => { try { return !!(e && e.target && e.target.closest && e.target.closest(GD_CLICK)); } catch (x) { return false; } };
+  document.addEventListener('pointerdown', e => { if (!gdClick(e) || !S.rootK || S.fake || logging || !S.token || !tokOK() || S.exp - now() > 15 * 60e3) return; if (now() - (S.lastRenew || 0) < 5 * 60e3) return; S.lastRenew = now(); login().catch(() => {}); }, true);
+  document.addEventListener('pointerdown', e => { if (!gdClick(e) || !S.rootK || tokOK() || S.fake || logging || S.autoTries >= 2 || !(S.queue.length || now() - S.listedAt > FRESH)) return; if (now() - (S.lastAuto || 0) < 120000) return; S.lastAuto = now(); S.autoTries++; login().catch(() => { S.need = true; emit(); }); }, true);
 
   /* ---------- 드라이브 요청 ---------- */
   async function call(url, opt, raw) {
