@@ -855,9 +855,14 @@ NC.cal = (function () {
   function isDark(hex) { if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return false; const n = parseInt(hex.slice(1), 16); const r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (r * 299 + g * 587 + b * 114) / 1000 < 120; }
 
   /* ---------- 편집된 페이지 내용을 캘린더 데이터로 되돌려 모으기 (테마 바꿀 때 내용 유지) ---------- */
-  function syncFromPages(doc) {
-    const C = doc.calendar;
-    doc.pages.forEach(p => p.els.forEach(el => {
+  /* 12/2 전문가 점검: 해를 보지 않고 쪽 순서대로 덮어써, 덧붙인 배경화면(다른 해·옛 내용)이 탁상 달력에서 고친 일정·문구를 덮던 것
+     → year가 주어지면 그 해 쪽만(해를 모르는 쪽은 포함), 배경화면 쪽을 먼저·탁상 쪽을 나중에 모아 탁상 쪽이 이김 */
+  function pageYear(p) { const c = (p.els || []).find(e => e.type === 'cal' && e.year); return c ? c.year : (p.calOff && p.calOff.year) || null; }
+  function syncFromPages(doc, year) {
+    const C = doc.calendar, isWall = p => p.kind === 'wall' || p.kind === 'wallcover';
+    const pages0 = doc.pages.filter(p => !year || !pageYear(p) || pageYear(p) === year), hasGen = p => p.els.some(e => e.gen);
+    const pages = pages0.some(hasGen) ? pages0.filter(hasGen) : pages0;   /* 복제한 쪽(자동 요소 없음 — 반별 일정 등)의 일정이 원래 달로 새어 들던 것 */
+    pages.filter(isWall).concat(pages.filter(p => !isWall(p))).forEach(p => p.els.forEach(el => {
       const m = el.month, mo = m ? C.months[m - 1] : null;
       if (el.type === 'text' && mo) {
         if (el.role === 'virtue') mo.virtue = el.text;
@@ -879,17 +884,21 @@ NC.cal = (function () {
   // 테마를 바꿔 캘린더 페이지를 다시 만들되, 캘린더가 아닌 페이지는 그대로 둡니다.
   // 쪽이 나타내는 달: 큰 달력 요소 → 그 밖의 달 표시 요소(작은 '다음 달' 달력은 빼고)
   function pageMonth(p) { const c = (p.els || []).find(e => e.type === 'cal' && e.month) || (p.els || []).find(e => e.month && e.type !== 'mini'); return c ? c.month : null; }
-  function retheme(doc, uid, year) {
-    syncFromPages(doc);
-    const fresh = buildPages(doc, uid, { year, kind: 'full' });
+  /* 12/2 전문가 점검: ① 같은 달 쪽이 둘이면(복제·두 해) 새 쪽 하나를 두 곳에 넣어 한 쪽을 고치면 다른 쪽도 바뀌던 것 → 쓴 새 쪽은 목록에서 뺌, 짝이 없으면 그대로
+     ② 다른 해 달력 쪽은 건드리지 않음 ③ 자동 요소(gen)가 하나도 없는 쪽(복제한 쪽 — 모두 사용자 요소)은 그대로 ④ fit: 문서 크기가 224×154가 아니면 새 쪽을 그 크기로 맞춤 */
+  function retheme(doc, uid, year, fit) {
+    syncFromPages(doc, year);
+    const fresh0 = buildPages(doc, uid, { year, kind: 'full' }), fresh = fit ? fit(fresh0) : fresh0;
     const byKind = { cover: fresh.filter(p => p.kind === 'cover'), back: fresh.filter(p => p.kind === 'back') };
     const vir = fresh.filter(p => p.kind === 'virtue'), cal = fresh.filter(p => p.kind === 'cal');
     let replaced = 0;
     doc.pages = doc.pages.map(p => {
-      if (!p.kind) return p;
+      if (!p.kind || p.kind === 'wall' || p.kind === 'wallcover') return p;
+      if (!p.els.some(e => e.gen)) return p;
+      const py = pageYear(p); if (py && py !== year) return p;
       let np = null;
       if (p.kind === 'cover') np = byKind.cover.shift(); else if (p.kind === 'back') np = byKind.back.shift();
-      else { const m = pageMonth(p); if (p.kind === 'virtue') np = vir.find(x => pageMonth(x) === m); if (p.kind === 'cal') np = cal.find(x => pageMonth(x) === m); }  /* 쪽의 달: 그 쪽 달력 요소의 달 — '다음 달' 작은 달력(month = 다음 달)에 먼저 걸려 한 칸씩 밀리고 12월이 사라지던 것 */
+      else { const m = pageMonth(p), L = p.kind === 'virtue' ? vir : p.kind === 'cal' ? cal : null, k = L ? L.findIndex(x => pageMonth(x) === m) : -1; if (k >= 0) np = L.splice(k, 1)[0]; }  /* 쪽의 달: 그 쪽 달력 요소의 달 — '다음 달' 작은 달력(month = 다음 달)에 먼저 걸려 한 칸씩 밀리고 12월이 사라지던 것 */
       if (np) {
         replaced++;
         // 달력 칸 편집(합치기·너비·높이·칸 색·칸 글자)은 그대로 옮김
@@ -908,5 +917,5 @@ NC.cal = (function () {
   // 칸 번호 → 칸 서식 키 (날짜 칸은 날짜로 고정해 달·주 시작이 바뀌어도 그 날짜를 따라감)
   function cellKey(el, c) { const s = Object.assign({}, CAL_DEF, el.s || {}); const first = (new Date(el.year, el.month - 1, 1).getDay() - s.weekStart + 7) % 7; const n = c - first + 1; return n >= 1 && n <= daysIn(el.year, el.month) ? 'd' + n : String(c); }
   function calRows(el) { const s = Object.assign({}, CAL_DEF, el.s || {}); const first = (new Date(el.year, el.month - 1, 1).getDay() - s.weekStart + 7) % 7; return s.rows === '6' ? 6 : s.rows === 'auto' ? Math.ceil((first + daysIn(el.year, el.month)) / 7) : 5; }
-  return { setSrc: f => { srcOf = f; }, SEASON, THEME_CATS: ['인성', '계절', '스포츠', '사진·그림', '귀여운', '모던'], cellKey, calRows, carryS, builtinHolidays, autoHolidays, canAuto, AUTO_RANGE, fetchHolidays, holidayMap, calHTML, miniHTML, applyRules, buildPages, retheme, syncFromPages, themeOf, THEMES, CAL_DEF, MINI_DEF, MONTHS_EN, daysIn, WD };
+  return { setSrc: f => { srcOf = f; }, pageMonth, pageYear, SEASON, THEME_CATS: ['인성', '계절', '스포츠', '사진·그림', '귀여운', '모던'], cellKey, calRows, carryS, builtinHolidays, autoHolidays, canAuto, AUTO_RANGE, fetchHolidays, holidayMap, calHTML, miniHTML, applyRules, buildPages, retheme, syncFromPages, themeOf, THEMES, CAL_DEF, MINI_DEF, MONTHS_EN, daysIn, WD };
 })();
