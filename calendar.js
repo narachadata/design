@@ -232,6 +232,19 @@ NC.cal = (function () {
     { id: 'polaroid-mint', cat: '귀여운', name: '다꾸 민트', desc: '민트 모눈종이에 폴라로이드, 노란 테이프', layout: 'polaroid', titleScale: 1.12, calLayout: 'card', colorA: '#E0F5EE', colorB: '#E8F7F2', grid: '#A8DCCB', titleColor: '#1F4E5F', idiomColor: '#1F8A70', tabColor: '#2BB39A', accent: '#2BB39A', tape: '#FFD45C', yearColor: '#1F4E5F', text: '#1E3438', fontTitle: 'Jua', fontHand: 'Gaegu', fontBody: 'Gowun Dodum', fontNum: 'Montserrat', line: '#808C87', outer: '#1F4E5F', sunBg: '#EEF8F4', sunColor: '#D9534F' },
     { id: 'sticker-lemon', cat: '귀여운', name: '체커 스티커', desc: '레몬 체커보드 테두리, 라벤더 스티커', layout: 'sticker', calLayout: 'card', titleWeight: 900, colorA: '#FFF7C2', colorB: '#FFF4B0', check: '#FFE45C', panel: '#FFFFFF', tint1: '#E4DAFF', titleColor: '#2B2B6B', idiomColor: '#5B3FE0', tabColor: '#7B5CFF', accent: '#7B5CFF', yearColor: '#2B2B6B', text: '#22224A', fontTitle: 'CookieRun', fontHand: 'Gaegu', fontBody: 'NanumSquareNeo', fontNum: 'Montserrat', line: '#8C8888', outer: '#2B2B6B', sunBg: '#FFFBE6', sunColor: '#E5484D' },
     { id: 'sticker-cherry', cat: '귀여운', name: '체리 체커', desc: '분홍 체커보드 테두리, 체리빛 스티커', layout: 'sticker', calLayout: 'card', titleWeight: 900, colorA: '#FFF0F3', colorB: '#FFEAF0', check: '#FFC2CF', panel: '#FFFFFF', tint1: '#FFD9E2', titleColor: '#5A1A2B', idiomColor: '#C8243F', tabColor: '#E8364F', accent: '#E8364F', yearColor: '#5A1A2B', text: '#3A1520', fontTitle: 'YeogiOttaeJalnan', fontHand: 'Gaegu', fontBody: 'Paperozi', fontNum: 'Montserrat', line: '#8C8486', outer: '#5A1A2B', sunBg: '#FFF5F7', sunColor: '#E8364F' },
+    /* 2026-12 디자인 전문가 추가 테마 12종 */
+    { id: 'matcha-latte', cat: '인성', name: '말차 라테', desc: '말차 초록 띠에 크림빛 영문, 라테색 바탕 — 차분한 카페 감성', layout: 'band', calLayout: 'band', titleWeight: 700, colorA: '#EEF2E1', colorB: '#F6EEDF', band: '#3F5F36', titleColor: '#FFFFFF', idiomColor: '#F3E3A6', tabColor: '#F3E3A6', accent: '#F3E3A6', yearColor: '#3F5F36', text: '#1F2A1C', fontTitle: 'GMarketSans', fontHand: 'MangoBoardTtobaks', fontBody: 'Pretendard', fontNum: 'Montserrat', line: '#7E857A', outer: '#3F5F36', sunBg: '#F1F5EC', sunColor: '#C0442F' },
+    { id: 'burgundy-velvet', cat: '사진·그림', name: '버건디 벨벳', desc: '2026 딥 버건디 패널에 샴페인 골드 숫자, 큰 그림', layout: 'photo', calLayout: 'photo', titleWeight: 700, colorA: '#F3E3DC', colorB: '#EFE4D6', panel: '#5C1A2B', titleColor: '#FFFFFF', idiomColor: '#5C1A2B', tabColor: '#5C1A2B', accent: '#F0C987', yearColor: '#5C1A2B', text: '#2A1518', fontTitle: 'Noto Serif KR', fontHand: 'MaruBuri', fontBody: 'Pretendard', fontNum: 'Playfair Display', line: '#8A8083', outer: '#5C1A2B', sunBg: '#FBF3F1', sunColor: '#B3263A' },
+    { id: 'cappuccino', cat: '모던', name: '카푸치노', desc: '우유 거품·시나몬 브라운 둥근 카드, 모카 톤 명조', layout: 'card', calLayout: 'card', titleWeight: 700, colorA: '#F1E6D8', colorB: '#E6D7C4', panel: '#FFFBF6', titleColor: '#3E2A1E', idiomColor: '#3E2A1E', tabColor: '#7A4A2E', accent: '#7A4A2E', yearColor: '#3E2A1E', text: '#2B1F18', fontTitle: 'MaruBuri', fontHand: 'MaruBuri', fontBody: 'Pretendard', fontNum: 'Playfair Display', line: '#8A8178', outer: '#3E2A1E', sunBg: '#FAF4EC', sunColor: '#B5432F' },
+    { id: 'soda-jelly', cat: '귀여운', name: '소다 젤리', desc: '하늘색 체커에 복숭아 젤리 스티커, 톡 쏘는 소다빛', layout: 'sticker', calLayout: 'card', titleWeight: 900, colorA: '#E3F4FB', colorB: '#EAF7FC', check: '#AEE2F3', panel: '#FFFFFF', tint1: '#FFDCC8', titleColor: '#123A5A', idiomColor: '#123A5A', tabColor: '#0E7CA8', accent: '#0B6F98', yearColor: '#123A5A', text: '#14283A', fontTitle: 'CookieRun', fontHand: 'Gaegu', fontBody: 'NanumSquareNeo', fontNum: 'Montserrat', line: '#848A90', outer: '#123A5A', sunBg: '#F2FAFD', sunColor: '#D93A55' },
+    { id: 'nordic-fog', cat: '모던', name: '노르딕 포그', desc: '안개 낀 회청색 바탕, 슬레이트 글자 — 저채도 북유럽 여백', layout: 'minimal', calLayout: 'minimal', titleWeight: 700, colorA: '#E8ECEA', colorB: '#E1E6E7', titleColor: '#26343B', idiomColor: '#4A655B', tabColor: '#26343B', accent: '#4A655B', yearColor: '#26343B', text: '#222B2F', fontTitle: 'Pretendard', fontHand: 'Pretendard', fontBody: 'Pretendard', fontNum: 'Montserrat', line: '#868C8E', outer: '#26343B', sunBg: '', sunColor: '#B8483A' },
+    { id: 'obang-bento', cat: '인성', name: '오방 벤토', desc: '청·적·황 오방색을 현대적으로, 한지 바탕 벤토 격자', layout: 'bento', calLayout: 'card', titleWeight: 800, colorA: '#F3EEE4', colorB: '#ECE5D8', panel: '#1E3A5C', tint1: '#F5E3B8', tint2: '#FFFFFF', tint3: '#BE3A2E', titleColor: '#1E3A5C', idiomColor: '#1E3A5C', tabColor: '#BE3A2E', accent: '#B23427', yearColor: '#1E3A5C', text: '#1C2330', fontTitle: 'Hahmlet', fontHand: 'MaruBuri', fontBody: 'Pretendard', fontNum: 'Oswald', line: '#868278', outer: '#1E3A5C', sunBg: '#FBF5EC', sunColor: '#B23427' },
+    { id: 'rose-clay', cat: '사진·그림', name: '로즈 클레이', desc: '먼지 낀 장밋빛 흙색 아치 창, 와인빛 명조 제목', layout: 'arch', calLayout: 'minimal', titleWeight: 700, colorA: '#F4E4E0', colorB: '#F1E8E2', panel: '#E9C9C2', titleColor: '#5E2630', idiomColor: '#8E3446', tabColor: '#9A3F50', accent: '#9A3F50', yearColor: '#5E2630', text: '#2E1A1E', fontTitle: 'Gowun Batang', fontHand: 'MaruBuri', fontBody: 'Pretendard', fontNum: 'Playfair Display', line: '#8C8284', outer: '#5E2630', sunBg: '', sunColor: '#B83246' },
+    { id: 'blueberry-milk', cat: '귀여운', name: '블루베리 밀크', desc: '블루베리 우유빛 바탕에 쪽빛 큰 숫자, 동그라미 창', layout: 'circle', calLayout: 'classic', titleWeight: 400, colorA: '#E6EAF8', colorB: '#EDEFF9', panel: '#C3CCF0', titleColor: '#1F2660', idiomColor: '#3B47B5', tabColor: '#8C97E0', accent: '#3B47B5', yearColor: '#1F2660', text: '#1C2040', fontTitle: 'Jua', fontHand: 'Gaegu', fontBody: 'Gowun Dodum', fontNum: 'Montserrat', line: '#868A99', outer: '#1F2660', sunBg: '#F3F4FB', sunColor: '#D93A55' },
+    { id: 'butter-forest', cat: '모던', name: '버터 포레스트', desc: '버터 옐로 표지에 숲 초록 큰 숫자, 굵은 포스터 글자', layout: 'magazine', calLayout: 'minimal', titleWeight: 400, colorA: '#FCEBA6', colorB: '#FAE6A0', band: '#1D5A3E', titleColor: '#15241C', idiomColor: '#1D5A3E', tabColor: '#1D5A3E', accent: '#1D5A3E', yearColor: '#1D5A3E', text: '#1A1F1B', fontTitle: 'Black Han Sans', fontHand: 'Pretendard', fontBody: 'Pretendard', fontNum: 'Oswald', line: '#86857C', outer: '#15241C', sunBg: '', sunColor: '#C8352B' },
+    { id: 'mint-sorbet', cat: '사진·그림', name: '민트 소르베', desc: '민트·하늘 부드러운 그라데이션과 유리 카드, 배경화면용', layout: 'glass', calLayout: 'card', titleWeight: 800, colorA: '#DDF3EC', colorB: '#E4EAFB', g1: '#C6EFE2', g2: '#D7E0FB', blob1: '#FFF0B5', blob2: '#E6D6FA', titleColor: '#14394A', idiomColor: '#14394A', tabColor: '#0D6B5E', accent: '#0D6B5E', yearColor: '#14394A', text: '#14262E', fontTitle: 'Pretendard', fontHand: 'Pretendard', fontBody: 'Pretendard', fontNum: 'Montserrat', line: '#848C8F', outer: '#14394A', sunBg: '#F2FAF7', sunColor: '#D3384C' },
+    { id: 'peach-diary', cat: '귀여운', name: '피치 다꾸', desc: '복숭아 모눈종이에 민트 테이프, 폴라로이드 다이어리', layout: 'polaroid', calLayout: 'classic', titleScale: 1.12, colorA: '#FFE6D8', colorB: '#FFEFE6', grid: '#F7C6AE', tape: '#9FD8C6', titleColor: '#5A2A1E', idiomColor: '#A8401F', tabColor: '#F08A63', accent: '#B0451F', yearColor: '#5A2A1E', text: '#2E1C16', fontTitle: 'Jua', fontHand: 'Gaegu', fontBody: 'Gowun Dodum', fontNum: 'Montserrat', line: '#8C8480', outer: '#5A2A1E', sunBg: '#FFF5F0', sunColor: '#D93A55' },
+    { id: 'cherry-block', cat: '인성', name: '체리 컬러블록', desc: '체리 레드 색면에 살구 크림 큰 숫자, 힘찬 굵은 제목', layout: 'split', calLayout: 'split', titleWeight: 800, colorA: '#FFF2EA', colorB: '#FCEBE6', band: '#9E1B32', titleColor: '#FFFFFF', idiomColor: '#FFD9A0', tabColor: '#FFD9A0', accent: '#FFD9A0', yearColor: '#9E1B32', text: '#2A1418', fontTitle: 'Isamanru', fontHand: 'Pretendard', fontBody: 'Pretendard', fontNum: 'Oswald', line: '#8C8486', outer: '#9E1B32', sunBg: '#FFF6F2', sunColor: '#C8243F' },
   ];
   /* 계절 색표: season 테마는 달마다 바탕·제목·포인트 색이 바뀜 (pastel = 밝은 계절색, deep = 짙은 계절색·흰 글자) */
   const SEASON = {
@@ -242,7 +255,28 @@ NC.cal = (function () {
   function themeOf(doc) { const t = doc.calendar.theme || {}; const base = THEMES.find(x => x.id === t.id) || THEMES[0]; return Object.assign({}, base, t); }
 
   /* ---------- 캘린더 마법사: 테마별 페이지 생성 ---------- */
-  function buildPages(doc, uid, opts) {
+  /* 12/2 팀장님 「테마를 누르면 글자가 안 보이거나 디자인이 적절하지 않은 곳」: 모든 테마·형식(탁상·PC·휴대폰)의 쪽을 만든 뒤 마무리로,
+     글자 아래 바탕(그 자리의 맨 위 색 도형, 없으면 쪽 바탕)과 대비가 모자라면 같은 색 계열에서 진하게(어두운 바탕이면 밝게) 조금씩 바꿈.
+     큰 글자(20pt 이상)는 3:1, 작은 글자는 3.5:1 — 테마 색감은 그대로 두고 읽히게만. 돌린 글자·돌린 도형·반투명 도형은 건너뜀 */
+  function mixHex(c, to, t) { const a = parseInt(c.slice(1), 16), b = parseInt(to.slice(1), 16), ch = (x, y) => Math.round(x + (y - x) * t); return '#' + [ch(a >> 16, b >> 16), ch((a >> 8) & 255, (b >> 8) & 255), ch(a & 255, b & 255)].map(v => v.toString(16).padStart(2, '0')).join(''); }
+  function fixInk(pages) {
+    (pages || []).forEach(p => {
+      const under = []; (p.els || []).forEach(e => {
+        if (e.type === 'shape') { if (!e.rot && e.w > 6 && e.h > 3 && (e.fill || e.fillType)) under.push(e); return; }   /* 그라데이션·반투명 도형도 담아 두고, 맨 위가 그런 것이면 바탕을 모르니 건드리지 않음 */
+        if (e.type !== 'text' || e.rot || !/^#[0-9a-f]{6}$/i.test(e.color || '') || !String(e.text || '').trim() || (e.opacity != null && e.opacity < 0.5)) return;
+        const cx = e.x + Math.min(e.w, 30) / 2, cy = e.y + Math.min(e.h, 6) / 2; let bgc = p.bg;
+        for (let k = under.length - 1; k >= 0; k--) { const u = under[k]; if (cx >= u.x && cx <= u.x + u.w && cy >= u.y && cy <= u.y + u.h) { bgc = (u.fillType && u.fillType !== 'solid') || (u.opacity != null && u.opacity < 0.85) ? '' : u.fill; break; } }
+        if (!/^#[0-9a-f]{6}$/i.test(bgc || '')) return;
+        const min = (e.size || 12) >= 20 ? 3 : 3.5; if (contrastOf(e.color, bgc) >= min) return;
+        const to = isDark(bgc) ? '#ffffff' : '#000000'; let c = e.color;
+        for (let t = 0.1; t <= 1.001 && contrastOf(c, bgc) < min; t += 0.1) c = mixHex(e.color, to, t);
+        e.color = c;
+      });
+    });
+    return pages;
+  }
+  function buildPages(doc, uid, opts) { const r = buildPages0(doc, uid, opts); try { fixInk(r); } catch (e) { console.warn('글자 대비 맞추기', e); } return r; }
+  function buildPages0(doc, uid, opts) {
     const C = doc.calendar, T = themeOf(doc), year = opts.year;
     const A = T.colorA, B = T.colorB, TX = T.text || '#1a1a1a', CTX = T.calText || TX, CBG = T.calBg || '#ffffff';
     const T_ = (text, x, y, w, h, st) => Object.assign({ id: uid(), type: 'text', text, x, y, w, h, rot: 0, font: T.fontBody, size: 12, weight: 400, italic: false, color: TX, align: 'left', lh: 1.3, ls: 0, strokeW: 0, strokeC: '#ffffff', shadow: false, shC: '#000000', shA: 0.25, shX: 0.6, shY: 0.7, shB: 0.4, bg: '', pad: 0, opacity: 1, valign: 'top', name: '' }, st);
@@ -723,45 +757,64 @@ NC.cal = (function () {
        PC 기준 224×126(16:9) — 아래 작업 표시줄 자리는 비움 / 휴대폰 기준 126×273(9:19.5) — 위 1/4은 잠금 화면 시계 자리라 비움 */
     const WALL = { pc: [224, 126], mob: [126, 273] };
     const wallCal = (m, x, y, w, h, s) => calEl(m, { x, y, w, h, s: Object.assign({ wdLang: 'short', wdH: 4.6, wdSize: 6.5, daySize: 9, evSize: 5.2, lineW: 0.5, outerW: 0.8, cellPad: 2.2 }, s) });
+    /* 12/2 팀장님 「배경화면에서 네이비 밴드·포토 스플릿 같은 테마가 잘 구현되지 않음」: 배경화면은 테마 색만 쓰고 모양(띠·패널)을 버려
+       띠 위에 쓰려던 흰 제목이 밝은 바탕에 그대로 쓰여 안 보였음 → 띠 테마는 띠를, 사진 패널·색면 테마는 왼쪽(휴대폰은 가운데) 색 패널을 살리고,
+       모든 테마에서 글자가 바탕과 너무 비슷하면 읽히는 색으로 바꿈(readable) */
     function wallMonth(m, fmt) {
-      const T = TM(m), mo = C.months[m - 1], bg = T.bg, dark = isDark(bg), ts = T.titleScale || 1;  /* 계절 테마는 달마다 계절색 */
-      const ink = dark ? '#ffffff' : TX, card = CBG, cardDark = isDark(card), idiom = `${mo.idiom}(${mo.hanja})`;
+      const T = TM(m), mo = C.months[m - 1], bg = T.bg, ts = T.titleScale || 1;  /* 계절 테마는 달마다 계절색 */
+      const fam = (L === 'band' || (L === 'sports' && !T.court)) ? 'band' : (L === 'photo' || L === 'split') ? 'panel' : '';   /* 스포츠(코트 제외)는 스포츠 띠 */
+      const famC = fam === 'band' ? T.band : fam === 'panel' ? (L === 'photo' ? T.panel : T.band) : '';
+      const tb = famC || bg, tbDark = isDark(tb);   /* 덕목·명언이 놓이는 바탕 */
+      const card = CBG, cardDark = isDark(card), idiom = `${mo.idiom}(${mo.hanja})`;
+      const titleC = readable(tb, 3, tbDark ? (isDark(T.titleColor) ? '#ffffff' : T.titleColor) : T.titleColor, T.yearColor, T.accent);
+      const enC = readable(tb, 2.2, T.accent, T.idiomColor, T.titleColor), ink = readable(tb, 4, tbDark ? '#ffffff' : TX, TX);
+      const qInk = fam === 'band' ? readable(bg, 4, isDark(bg) ? '#ffffff' : TX, TX) : ink;   /* 띠 테마의 명언은 띠 아래 바탕 위 */
+      const numC = readable(card, 2.4, T.accent, famC, T.titleColor, T.yearColor), idiomC = readable(card, 2.6, T.idiomColor, famC, T.yearColor, T.titleColor);
+      const lineC = readable(card, 1.6, T.accent, famC, T.yearColor);
       const common = { role: 'virtue', month: m, name: '덕목', weight: T.titleWeight || 800 };
       const ym = `${MONTHS_EN[m - 1]}  ${year}`;
+      /* 테마다운 바탕 장식: 유리 테마는 그라데이션·빛 번짐, 코트는 경기장 선, 계절 장식 테마는 계절 그림 (글자보다 뒤) */
+      const wW = fmt === 'pc' ? 224 : 126, wH = fmt === 'pc' ? 126 : 273;
+      const under = [];
+      if (L === 'glass') under.push(S_('rect', 0, 0, wW, wH, { fillType: 'gradient', g1: T.g1 || A, g2: T.g2 || B, gAngle: 135, name: '그라데이션 바탕' }), S_('ellipse', wW * 0.55, -wH * 0.2, wW * 0.55, wH * 0.75, { fill: T.blob1 || '#ffffff', opacity: 0.45, name: '빛 번짐' }), S_('ellipse', -wW * 0.18, wH * 0.6, wW * 0.5, wH * 0.6, { fill: T.blob2 || '#ffffff', opacity: 0.4, name: '빛 번짐' }));
+      if (T.court) { const cw = fmt === 'pc' ? 100 : 118, cx0 = 4, cy0 = fmt === 'pc' ? 4 : 52, ch = fmt === 'pc' ? 118 : 100; under.push(S_('rect', cx0, cy0, cw, ch, { fill: '', stroke: '#ffffff', strokeW: 0.6, opacity: 0.45, name: '코트 선' }), S_('rect', cx0, cy0 + ch / 2, cw, 0.5, { fill: '#ffffff', opacity: 0.35, name: '코트 가운데 선' }), S_('ellipse', cx0 + cw / 2 - 14, cy0 + ch / 2 - 14, 28, 28, { fill: '', stroke: '#ffffff', strokeW: 0.5, opacity: 0.35, name: '코트 원' })); }
+      const seasonArt = (T.deco || T.season) && fmt === 'pc' && !fam ? [deco(m, 70, 0, 34, 28, { opacity: 0.95 })] : [];   /* 계절 그림은 PC 제목 오른쪽 위 (휴대폰은 위쪽이 시계 자리라 넣지 않음) */
       if (fmt === 'pc') {
-        return pg(bg, [
-          T_(mo.virtue, 12, 9, 92, 15, Object.assign({ font: T.fontTitle, size: Math.round(34 * ts), color: dark ? '#ffffff' : T.titleColor, lh: 1, ls: -0.02 }, common)),
-          T_(mo.en, 12, 24.5, 92, 5, { font: T.fontNum, size: 7, weight: 700, ls: 0.18, color: T.accent, name: '영문', role: 'en', month: m }),
-          img(mo, 14, 31, 84, 62, { month: m, pos: '50% 50%' }),
-          T_(mo.quote, 10, 95, 96, 15, { size: 9.5, weight: 700, lh: 1.5, align: 'center', color: ink, name: '명언', role: 'quote', month: m }),
+        const shape0 = fam === 'band' ? [S_('rect', 0, 0, 224, 31, { fill: famC, name: '상단 띠' })] : fam === 'panel' ? [S_('rect', 0, 0, 104, 126, { fill: famC, name: '왼쪽 패널' })] : [];
+        return pg(bg, under.concat(shape0, seasonArt, [
+          T_(mo.virtue, 12, 9, 88, 15, Object.assign({ font: T.fontTitle, size: Math.round(34 * ts), color: titleC, lh: 1, ls: -0.02 }, common)),
+          T_(mo.en, 12, 24.5, 88, 5, { font: T.fontNum, size: 7, weight: 700, ls: 0.18, color: enC, name: '영문', role: 'en', month: m }),
+          img(mo, 12, fam === 'band' ? 34 : 31, 82, fam === 'band' ? 59 : 62, { month: m, pos: '50% 50%' }),
+          T_(mo.quote, 8, 95, 92, 15, { size: 9.5, weight: 700, lh: 1.5, align: 'center', color: qInk, name: '명언', role: 'quote', month: m }),
           S_('rect', 108, 7, 108, 108, { fill: card, radius: 4, name: '달력 카드', shadow: true }),
-          T_(String(m).padStart(2, '0'), 113, 9.5, 28, 15, { font: T.fontNum, size: 38, weight: 800, lh: 1, ls: -0.03, color: T.accent, name: '월 숫자' }),
+          T_(String(m).padStart(2, '0'), 113, 9.5, 28, 15, { font: T.fontNum, size: 38, weight: 800, lh: 1, ls: -0.03, color: numC, name: '월 숫자' }),
           T_(ym, 140, 11, 56, 5, { font: T.fontNum, size: 6.5, weight: 700, ls: 0.18, color: cardDark ? '#dddddd' : '#555555', name: '연월', role: 'ym', month: m }),
-          T_(idiom, 140, 16.5, 70, 6, { size: 9, weight: 700, color: T.idiomColor, name: '사자성어', role: 'idiom', month: m }),
+          T_(idiom, 140, 16.5, 70, 6, { size: 9, weight: 700, color: idiomC, name: '사자성어', role: 'idiom', month: m }),
           I_(C.dojang.swoosh, 201, 10, 11, 9, { name: '로고' }),
           wallCal(m, 112, 27, 100, 70),
-          S_('rect', 112, 99.5, 100, 0.4, { fill: T.accent, opacity: 0.6, name: '실천 줄' }),
+          S_('rect', 112, 99.5, 100, 0.4, { fill: lineC, opacity: 0.6, name: '실천 줄' }),
           I_(C.dojang.target, 112, 102, 8, 8, { name: '실천 아이콘' }),
           T_(practiceText(mo), 122, 101, 90, 12, { font: T.fontHand, size: 8.5, lh: 1.4, color: cardDark ? '#ffffff' : '#222222', name: '실천 과제', role: 'practice', month: m }),
           I_(C.dojang.footer, 140, 117, 36, 5.3, { name: '하단 로고', opacity: 0.85 }),
-        ], `${m}월 PC 배경화면`, 'wall');
+        ]), `${m}월 PC 배경화면`, 'wall');
       }
-      /* 휴대폰: 달력 칸을 위아래로 넉넉히(팀장님 11/20 — 줄 간격 늘리기): 그림을 조금 줄이고 달력 높이 70 (줄마다 약 13mm 기준) */
-      return pg(bg, [
-        T_(mo.virtue, 8, 60, 110, 12, Object.assign({ font: T.fontTitle, size: Math.round(28 * ts), color: dark ? '#ffffff' : T.titleColor, lh: 1, ls: -0.02, align: 'center' }, common)),
-        T_(mo.en, 8, 72.5, 110, 5, { font: T.fontNum, size: 6.5, weight: 700, ls: 0.18, color: T.accent, align: 'center', name: '영문', role: 'en', month: m }),
-        img(mo, 30, 79, 66, 58, { month: m, pos: '50% 50%' }),
-        T_(mo.quote, 8, 138.5, 110, 14, { size: 8.5, weight: 700, lh: 1.45, align: 'center', color: ink, name: '명언', role: 'quote', month: m }),
+      /* 휴대폰: 달력 칸을 위아래로 넉넉히(팀장님 11/20 — 줄 간격 늘리기): 그림을 조금 줄이고 달력 높이 70 (줄마다 약 13mm 기준) · 위 1/4(잠금 화면 시계)은 비움 */
+      const shape0 = fam === 'band' ? [S_('rect', 0, 55, 126, 24, { fill: famC, name: '덕목 띠' })] : fam === 'panel' ? [S_('rect', 0, 55, 126, 98, { fill: famC, name: '가운데 패널' })] : [];
+      return pg(bg, under.concat(shape0, [
+        T_(mo.virtue, 8, 60, 110, 12, Object.assign({ font: T.fontTitle, size: Math.round(28 * ts), color: titleC, lh: 1, ls: -0.02, align: 'center' }, common)),
+        T_(mo.en, 8, 72.5, 110, 5, { font: T.fontNum, size: 6.5, weight: 700, ls: 0.18, color: enC, align: 'center', name: '영문', role: 'en', month: m }),
+        img(mo, 30, fam === 'band' ? 81 : 79, 66, fam === 'band' ? 56 : 58, { month: m, pos: '50% 50%' }),
+        T_(mo.quote, 8, 138.5, 110, 14, { size: 8.5, weight: 700, lh: 1.45, align: 'center', color: qInk, name: '명언', role: 'quote', month: m }),
         S_('rect', 5, 154, 116, 106, { fill: card, radius: 4, name: '달력 카드', shadow: true }),
-        T_(String(m).padStart(2, '0'), 9, 156.5, 26, 14, { font: T.fontNum, size: 34, weight: 800, lh: 1, ls: -0.03, color: T.accent, name: '월 숫자' }),
+        T_(String(m).padStart(2, '0'), 9, 156.5, 26, 14, { font: T.fontNum, size: 34, weight: 800, lh: 1, ls: -0.03, color: numC, name: '월 숫자' }),
         T_(ym, 35, 158, 60, 5, { font: T.fontNum, size: 6, weight: 700, ls: 0.18, color: cardDark ? '#dddddd' : '#555555', name: '연월', role: 'ym', month: m }),
-        T_(idiom, 35, 163, 70, 6, { size: 8.5, weight: 700, color: T.idiomColor, name: '사자성어', role: 'idiom', month: m }),
+        T_(idiom, 35, 163, 70, 6, { size: 8.5, weight: 700, color: idiomC, name: '사자성어', role: 'idiom', month: m }),
         I_(C.dojang.swoosh, 106, 157, 11, 9, { name: '로고' }),
         wallCal(m, 8, 172, 110, 70, { daySize: 9.5, evSize: 5.2, wdH: 5 }),
         I_(C.dojang.target, 9, 245.5, 7.5, 7.5, { name: '실천 아이콘' }),
         T_(practiceText(mo), 18.5, 244.5, 100, 12, { font: T.fontHand, size: 8, lh: 1.4, color: cardDark ? '#ffffff' : '#222222', name: '실천 과제', role: 'practice', month: m }),
         I_(C.dojang.footer, 45, 263, 36, 5.3, { name: '하단 로고', opacity: 0.85 }),
-      ], `${m}월 휴대폰 배경화면`, 'wall');
+      ]), `${m}월 휴대폰 배경화면`, 'wall');
     }
     function wallCover(fmt) {
       const c = C.cover, bg = c.bg === 'B' ? B : A, dark = isDark(bg), ink = dark ? '#ffffff' : TX;
@@ -795,6 +848,10 @@ NC.cal = (function () {
     out.forEach(p => p.els.forEach(e => { e.gen = 1; }));  // 자동으로 만든 요소 표시 (테마를 바꿀 때 사용자가 넣은 요소와 구분)
     return out;
   }
+  /* 12/2 글자 대비(WCAG 비슷한 셈): 바탕과 너무 비슷한 글자색은 후보 중 처음으로 충분히 다른 색으로 — #rrggbb가 아닌 색(rgba 등)은 그대로 씀 */
+  function lumOf(c) { if (!/^#[0-9a-f]{6}$/i.test(c || '')) return null; const n = parseInt(c.slice(1), 16), f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(n >> 16) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255); }
+  function contrastOf(a, b) { const x = lumOf(a), y = lumOf(b); if (x == null || y == null) return 21; return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  function readable(bgc, min) { const c = [].slice.call(arguments, 2).filter(Boolean); for (const x of c) if (contrastOf(x, bgc) >= min) return x; return isDark(bgc) ? '#ffffff' : '#1a1a1a'; }
   function isDark(hex) { if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return false; const n = parseInt(hex.slice(1), 16); const r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (r * 299 + g * 587 + b * 114) / 1000 < 120; }
 
   /* ---------- 편집된 페이지 내용을 캘린더 데이터로 되돌려 모으기 (테마 바꿀 때 내용 유지) ---------- */

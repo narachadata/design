@@ -3739,7 +3739,7 @@ function renderCalSide(body) {
   const yearNow = doc.calendar.year || 2027, hasCal = doc.pages.some(p => p.els.some(e => e.type === 'cal'));
   body.innerHTML = `<div class="wz-card"><div class="wz-year">${yearNow}<small>년</small></div><p class="hint" style="margin:0 0 8px">연도별 달력 모양과 테마를 미리 보며 표지·인성·달력 26쪽을 한 번에 만듭니다.</p><button class="btn primary full" id="wzOpen"><svg class="ic"><use href="#i-cal"/></svg>캘린더 마법사 열기</button>${window.NARACAL_VPLAN ? `<button class="btn full" id="wzVirtue" style="margin-top:6px" title="나라차 인성덕목 2년 계획(메인 프로그램과 같은 내용)의 덕목·명언·실천·사자성어를 12달에 넣습니다. 삽화는 기본 그림이면 그 해 덕목 그림으로 바꿉니다."><span class="wzv">📖 ${yearNow}년 인성 문구 넣기<small>${window.NARACAL_VTRACK(yearNow) === '극기' ? '1년차(홀수 해) · 극기' : '2년차(짝수 해) · 홍익'}</small></span></button>` : ''}</div>
   ${(() => { const df = virtueDiff(yearNow); if (!df || !doc.pages.some(p => p.els.some(e => e.role === 'virtue'))) return ''; return df.length ? `<div class="vcheck warn">⚠ 이 문서의 인성 문구가 ${yearNow}년 계획표${virtuePlanFor(yearNow).edits ? '(관리 앱에서 고친 덕목 포함)' : ''}와 <b>${df.length}달</b> 다릅니다: ${df.slice(0, 6).map(x => `${x.m}월(${x.f.map(k => VFIELD[k]).join('·')})`).join(', ')}${df.length > 6 ? ' …' : ''}<br><small>메인 프로그램·소식지·학부모앱과 같은 문구로 맞추려면 위 '인성 문구 넣기'를 누르세요. 일부러 바꾼 문구라면 그대로 두세요.</small></div>` : `<div class="vcheck ok">✓ 이 문서의 인성 문구가 ${yearNow}년 계획표${virtuePlanFor(yearNow).edits ? '(관리 앱에서 고친 덕목 포함)' : ''}와 같습니다</div>`; })()}
-  <div class="nara-list" style="margin-top:10px"><button class="nara-card" data-calx="rules"><svg class="ic"><use href="#i-cal"/></svg><span><b>반복 일정 · 연간 행사</b><small>매주 수련·승급심사·생일·원비 날 — 달력에 넣는 목록 (휴일 빼기)</small></span><i>›</i></button><button class="nara-card" data-calx="hol"><svg class="ic"><use href="#i-cal"/></svg><span><b>공휴일</b><small>${yearNow}년 공휴일 확인·고치기 (대체 휴일 포함)</small></span><i>›</i></button><button class="nara-card" data-calx="theme" ${hasCal ? '' : 'disabled title="이 문서에 달력이 없습니다"'}><svg class="ic"><use href="#i-theme"/></svg><span><b>달력 테마 바꾸기</b><small>${hasCal ? '지금 달력의 색·글꼴·배치를 한 번에' : '마법사로 만든 달력 문서에서 쓸 수 있습니다'}</small></span><i>›</i></button></div>`;
+  <div class="nara-list" style="margin-top:10px"><button class="nara-card" data-calx="rules"><svg class="ic"><use href="#i-cal"/></svg><span><b>반복 일정 · 연간 행사</b><small>매주 수련·승급심사·생일·원비 날 — 달력에 넣는 목록 (휴일 빼기)</small></span><i>›</i></button><button class="nara-card" data-calx="hol"><svg class="ic"><use href="#i-cal"/></svg><span><b>공휴일</b><small>${yearNow}년 공휴일 확인·고치기 (대체 휴일 포함)</small></span><i>›</i></button><button class="nara-card" data-calx="news" ${hasCal ? '' : 'disabled title="이 문서에 달력이 없습니다"'}><svg class="ic"><use href="#i-news"/></svg><span><b>소식지 캘린더 데이터 적용</b><small>${hasCal ? '소식지 수련계획표에 넣은 그달 일정을 이 문서 달력(배경화면)에' : '마법사로 만든 달력 문서에서 쓸 수 있습니다'}</small></span><i>›</i></button><button class="nara-card" data-calx="theme" ${hasCal ? '' : 'disabled title="이 문서에 달력이 없습니다"'}><svg class="ic"><use href="#i-theme"/></svg><span><b>달력 테마 바꾸기</b><small>${hasCal ? '지금 달력의 색·글꼴·배치를 한 번에' : '마법사로 만든 달력 문서에서 쓸 수 있습니다'}</small></span><i>›</i></button></div>`;
   $('#wzOpen').onclick = () => openWizard(yearNow);
   if ($('#wzVirtue')) $('#wzVirtue').onclick = () => {   /* [나라차 R4.505] 인성덕목 2년 계획 문구를 연도에 맞게 */
       const VP = virtuePlanFor(yearNow), tr = VP.tr, P = VP.P; if (!P.length || !doc.calendar.months) return;
@@ -3747,7 +3747,89 @@ function renderCalSide(body) {
       let n = 0; P.forEach((x, k) => { if (doc.calendar.months[k]) n += applyMonthContent(k, x); }); const na = virtueArtFix(doc.calendar, doc.pages, yearNow);
       commit(); rerender(); toast(n ? `인성 문구를 넣었습니다 (글 상자 ${n}곳${na ? ` · ${tr} 삽화 ${na}곳` : ''})` : '이 문서에는 인성 문구 자리가 없습니다 — 캘린더 마법사로 만든 달력 문서에서 쓰세요', !n);
     };
-  body.onclick = e => { const b = e.target.closest('[data-calx]'); if (!b || b.disabled) return; const k = b.dataset.calx; if (k === 'rules') openRules(); else if (k === 'hol') $('#btnHoliday').click(); else if (k === 'theme') { sideTab = 'theme'; renderRail(); renderSide(); } };
+  body.onclick = e => { const b = e.target.closest('[data-calx]'); if (!b || b.disabled) return; const k = b.dataset.calx; if (k === 'rules') openRules(); else if (k === 'hol') $('#btnHoliday').click(); else if (k === 'news') openNewsCal('doc'); else if (k === 'theme') { sideTab = 'theme'; renderRail(); renderSide(); } };
+}
+/* 12/2 팀장님 「12월 캘린더는 소식지에 그달 일정이 들어 있으면 표시된 PC 배경화면을 만들 수 있게 — 소식지 캘린더 데이터 적용 버튼」
+   소식지 수련계획표(S.calEv 일정 · S.calDays 수련 내용 · S.calColors 칸 글자색)를 달력 요소의 일정(events)·칸 글(cells)로 옮김.
+   소식지 쪽은 읽기만 — 달력에는 없는 일정만 더하고, 이미 글이 있는 칸은 건드리지 않음 */
+const NEWS_EV_RE = /휴관|휴일|휴무|연휴|심사|대회|출전|행사|캠프|방학|시상|기념일|놀이|잔치|축제|시범|마감|발송|SPORTS/i, NEWS_RED = /휴관|휴일|휴무|연휴/;
+const newsNz = x => String(x || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, '');
+function newsCalConv(s, ym) {
+  const ev = (s && s.calEv) || {}, dy = (s && s.calDays) || {}, co = (s && s.calColors) || {}, dim = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate();
+  const out = { events: [], cells: {}, nEv: 0, nDay: 0 };
+  for (let d = 1; d <= dim; d++) {
+    const k = `${ym}-${String(d).padStart(2, '0')}`, e = ev[k] || {}, col = /^#[0-9a-f]{6}$/i.test(String(co[k] || '')) ? co[k] : '', red = col.toUpperCase() === '#B5273A';
+    const tags = String(e.t || '').split(/\s*\|\s*/).map(x => x.trim()).filter(Boolean).map(t => ({ t, c: e.c === 'red' || NEWS_RED.test(t) ? 'red' : 'blue' })), plain = [];
+    String(dy[k] || '').split('\n').map(l => l.trim()).filter(Boolean).forEach(l => {   /* 소식지 그림과 같은 규칙: 칸 글 가운데 짧은 일정 줄(심사·휴관…)은 일정으로 */
+      if (NEWS_EV_RE.test(l) && !/^\s*(오전|오후|\d)/.test(l) && (l.length <= 14 || (red && l.length <= 30))) { if (!tags.some(x => newsNz(x.t) === newsNz(l))) tags.push({ t: l, c: red || NEWS_RED.test(l) ? 'red' : 'blue' }); }
+      else plain.push(l);
+    });
+    tags.forEach(x => out.events.push({ d, text: x.t, color: x.c }));
+    if (plain.length) { out.cells['d' + d] = Object.assign({ text: plain.join('\n') }, col ? { color: col } : {}); out.nDay++; }
+  }
+  out.nEv = out.events.length; return out;
+}
+function newsEngineS() {
+  try { if (newsWin && newsWin.S && newsWin.S.calEv) return newsWin.S; } catch (e) {}
+  try { const s = JSON.parse(localStorage.getItem('naracha-newsletter') || 'null'); if (s && s.year) return s; } catch (e) {}   /* 이 PC 소식지 저장분 — 읽기만 */
+  return null;
+}
+// ym 목록 → { ym: { conv, src } } — 지금 연 소식지 → 이 소식지 파일 → 드라이브의 「YYYY년 M월호 소식지」 파일 → 이 PC 소식지 순
+async function newsCalData(yms) {
+  const out = {}, need = new Set(yms), note = [];
+  const put = (ym, s, src) => { if (!ym || !need.has(ym) || !s) return; const c = newsCalConv(s, ym); if (c.nEv || c.nDay) { out[ym] = { conv: c, src }; need.delete(ym); } };
+  try { if (newsWin && newsWin.S && newsWin.curIssueYm) put(newsWin.curIssueYm(), newsWin.S, '지금 연 소식지'); } catch (e) {}
+  if (doc.newsIssue && doc.newsIssue.ym) put(doc.newsIssue.ym, doc.newsIssue.s, '이 소식지 파일');
+  if (need.size) {
+    try {
+      if (await store.folderReady()) {
+        const names = new Map([...need].map(ym => [nwfName(ym), ym])), best = {};
+        for (const d of await store.walkDocs()) {
+          const nm = String(d.name || '').replace(/\.design\.json$/i, '').replace(/ \(\d+\)$/, ''), ym = names.get(nm); if (!ym) continue;
+          try { const j = JSON.parse(await (await d.handle.getFile()).text()); if (j.newsIssue && j.newsIssue.ym === ym) { const t = j.newsIssue.savedAt || d.lastModified || 0; if (!best[ym] || t > best[ym].t) best[ym] = { t, s: j.newsIssue.s, nm }; } } catch (e) {}
+        }
+        Object.entries(best).forEach(([ym, b]) => put(ym, b.s, `「${b.nm}」 파일`));
+      }
+    } catch (e) { note.push('내 드라이브의 소식지 파일을 읽지 못했습니다'); }
+  }
+  if (need.size) { const s = newsEngineS(); [...need].forEach(ym => put(ym, s, '이 PC 소식지')); }
+  out._note = note; return out;
+}
+function newsCalApply(el, conv, withDays) {
+  el.events = el.events || []; let a = 0, b = 0;
+  conv.events.forEach(e => { if (!el.events.some(x => x.d === e.d && newsNz(x.text) === newsNz(e.text))) { el.events.push(Object.assign({}, e)); a++; } });
+  if (withDays) { el.cells = el.cells || {}; Object.entries(conv.cells).forEach(([k, c]) => { const cur = el.cells[k] || {}; if (String(cur.text || '').trim()) return; el.cells[k] = Object.assign({}, cur, c); b++; }); }
+  return [a, b];
+}
+// 창: where = 'doc'(지금 문서의 달력들) | 'wiz'(마법사 미리보기·만들기)
+async function openNewsCal(where) {
+  const yms = where === 'wiz' ? Array.from({ length: 12 }, (_, i) => `${wz.year}-${String(i + 1).padStart(2, '0')}`)
+    : [...new Set(doc.pages.flatMap(p => p.els.filter(e => e.type === 'cal' && e.year && e.month).map(e => `${e.year}-${String(e.month).padStart(2, '0')}`)))].sort();
+  if (!yms.length) { toast('이 문서에는 달력이 없습니다 — 캘린더 마법사로 달력(또는 배경화면)을 만든 뒤 누르세요', true); return; }
+  let d = $('#dlgNewsCal');
+  if (!d) { d = document.createElement('dialog'); d.id = 'dlgNewsCal'; d.innerHTML = `<div class="dhead"><h2>📰 소식지 캘린더 데이터 적용</h2><button class="btn sm" data-close>닫기</button></div><div class="dbody" id="nclBody"></div>`; document.body.appendChild(d); d.querySelector('[data-close]').onclick = () => d.close(); }
+  const B = d.querySelector('#nclBody'); B.innerHTML = '<p class="hint">소식지 수련계획표에서 일정을 찾는 중…</p>'; if (!d.open) d.showModal();
+  const R = await newsCalData(yms), hit = yms.filter(ym => R[ym]); if (!d.open) return;
+  const ymName = ym => `${Number(ym.slice(0, 4))}년 ${Number(ym.slice(5, 7))}월`;
+  if (!hit.length) { B.innerHTML = `<p>${yms.length > 3 ? `${ymName(yms[0])}~${Number(yms[yms.length - 1].slice(5, 7))}월` : yms.map(ymName).join(' · ')}에는 소식지 수련계획표에 들어간 일정이 없습니다.</p><p class="hint">소식지(나라차 → 소식지 → 내용 채우기)의 수련계획표에 그달 일정을 넣은 뒤 다시 누르세요.${R._note.length ? ' · ' + R._note.join(' · ') : ''}</p>`; return; }
+  const wasDays = where === 'wiz' ? !!wz.newsDays : false;
+  B.innerHTML = `<p class="hint" style="margin-top:0">소식지 수련계획표의 일정을 ${where === 'wiz' ? '마법사에서 만들 달력' : '이 문서의 달력'}에 넣습니다. 달력에 이미 있는 일정은 건너뛰고, 글이 있는 칸은 그대로 둡니다. 소식지는 바뀌지 않습니다.</p>
+    <div class="ncl-list">${hit.map(ym => { const c = R[ym].conv; return `<label class="ncl-row"><input type="checkbox" data-ncl="${ym}" checked><span><b>${ymName(ym)}</b><small>일정 ${c.nEv}개${c.nDay ? ` · 수련 내용 ${c.nDay}일` : ''} · ${esc(R[ym].src)}</small></span></label>`; }).join('')}</div>
+    ${yms.length > hit.length ? `<p class="hint">나머지 ${yms.length - hit.length}달은 소식지 일정이 없습니다.</p>` : ''}
+    ${hit.some(ym => R[ym].conv.nDay) ? `<label class="ncl-row"><input type="checkbox" id="nclDays" ${wasDays ? 'checked' : ''}><span><b>수련 내용도 칸에 넣기</b><small>칸이 작은 배경화면은 글이 잘릴 수 있어 처음에는 꺼 둡니다</small></span></label>` : ''}
+    <div class="row" style="margin-top:12px;gap:6px"><button class="btn primary" id="nclGo">적용</button><button class="btn" data-ncl-x>닫기</button></div>`;
+  B.querySelector('[data-ncl-x]').onclick = () => d.close();
+  $('#nclGo').onclick = () => {
+    const pick = [...B.querySelectorAll('[data-ncl]:checked')].map(x => x.dataset.ncl), days = !!($('#nclDays') && $('#nclDays').checked);
+    if (!pick.length) { toast('넣을 달을 골라 주세요', true); return; }
+    if (where === 'wiz') {
+      wz.news = {}; wz.newsY = wz.year; wz.newsDays = days; pick.forEach(ym => { wz.news[Number(ym.slice(5, 7))] = R[ym].conv; });
+      d.close(); wzKeepScroll(renderWizard); toast(`${pick.map(ym => Number(ym.slice(5, 7)) + '월').join('·')} 소식지 일정을 미리보기에 넣었습니다 — 「만들기」를 누르면 그대로 들어갑니다`); return;
+    }
+    let a = 0, b = 0; doc.pages.forEach(p => p.els.forEach(el => { if (el.type !== 'cal') return; const ym = `${el.year}-${String(el.month).padStart(2, '0')}`; if (!pick.includes(ym)) return; const [x, y] = newsCalApply(el, R[ym].conv, days); a += x; b += y; }));
+    d.close(); if (!a && !b) { toast('새로 넣을 일정이 없습니다 (이미 모두 들어 있음)'); return; }
+    commit(); rerender(); renderSide(); toast(`소식지 일정 ${a}개${b ? ` · 수련 내용 ${b}칸` : ''}을 달력에 넣었습니다 (되돌리기: Ctrl+Z)`);
+  };
 }
 function naraBack() { return '<button class="btn sm nara-back" data-narab title="나라차 기능 모음으로">‹ 나라차</button>'; }
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-narab]')) { sideTab = 'naracha'; if (newsMode) setNewsMode(false); renderRail(); renderSide(); } });
@@ -4517,9 +4599,17 @@ function calFillGap(pg) {
   const top = above.length ? Math.max(...above.map(e => e.y + e.h)) + Math.min(10, doc.h * 0.02) : c.y, bot = below.length ? Math.min(...below.map(e => e.y)) - Math.min(8, doc.h * 0.015) : c.y + c.h;
   if (bot - top > c.h) { c.y = Math.round(top * 10) / 10; c.h = Math.round((bot - top) * 10) / 10; }
 }
-function wizardPages(kind) { const t = wizardDoc(); const saved = doc; doc = t; try { const pages = wzWall() ? CAL.buildPages(t, uid, { year: wz.year, kind: 'wall-' + wz.fmt, cover: wz.wcover }) : CAL.buildPages(t, uid, { year: wz.year, kind }); pages.forEach(p => p.els.forEach(el => { if (el.type === 'cal') el.s = Object.assign({}, el.s, { weekStart: wz.weekStart, rows: wz.rows }); if (el.type === 'mini') el.s = Object.assign({}, el.s, { weekStart: wz.weekStart }); })); return pages; } finally { doc = saved; } }
+function wizardPages(kind) { const t = wizardDoc(); const saved = doc; doc = t; try { const pages = wzWall() ? CAL.buildPages(t, uid, { year: wz.year, kind: 'wall-' + wz.fmt, cover: wz.wcover }) : CAL.buildPages(t, uid, { year: wz.year, kind }); pages.forEach(p => p.els.forEach(el => { if (el.type === 'cal') { el.s = Object.assign({}, el.s, { weekStart: wz.weekStart, rows: wz.rows }); if (wz.news && wz.newsY === wz.year && wz.news[el.month]) newsCalApply(el, wz.news[el.month], wz.newsDays); } if (el.type === 'mini') el.s = Object.assign({}, el.s, { weekStart: wz.weekStart }); })); return pages; } finally { doc = saved; } }
 function wizardSheet(pg) { const t = wizardDoc(); const saved = doc; doc = t; try { return sheetHTML(pg, 'thumb'); } finally { doc = saved; } }
 function themeThumbs() { const saved = doc; const out = []; try { themesIn(wz.thCat || 'all').forEach(th => { const t = Object.assign({}, saved, { calendar: Object.assign(clone(saved.calendar), { theme: clone(th), year: wz.year }), w: 224, h: 154, bleed: 0, cropMarks: false }); doc = t; const pv = CAL.buildPages(t, uid, { year: wz.year, kind: 'virtue', month: 1 })[0]; out.push({ th, html: sheetHTML(pv, 'thumb') }); }); } finally { doc = saved; } return out; }
+/* 12/2 팀장님 「왼쪽에서 테마를 누르면 맨 위로 올라가 불편」: 다시 그리기 전 마법사 안 스크롤 위치를 모두 기억했다가 되돌림 */
+function wzKeepScroll(fn) {
+  const d = $('#dlgWizard'), L = d ? Array.from(d.querySelectorAll('*')).filter(x => x.scrollTop > 0).map(x => [x.className, x.id, x.scrollTop]) : [];
+  fn();
+  if (!d) return;
+  const put = () => L.forEach(([c, id, t]) => { const x = id ? d.querySelector('#' + CSS.escape(id)) : c && typeof c === 'string' ? d.querySelector('.' + c.trim().split(/\s+/).map(CSS.escape).join('.')) : null; if (x) x.scrollTop = t; });
+  put(); requestAnimationFrame(put);
+}
 function renderWizard() {
   const body = $('#wzBody'); const hol = (doc.holidays[wz.year] || []).length;
   const wall = wzWall(), [BW, BH] = WZ_FMT[wz.fmt].base; const pages = wizardPages(wz.view === 'cal' ? 'months' : 'virtues'); if (wz.month > pages.length) wz.month = 1; const big = pages[wz.month - 1]; const pageCount = wall ? pages.length : wz.kind === 'full' ? 26 : 12;
@@ -4531,6 +4621,7 @@ function renderWizard() {
     <h3>디자인 테마</h3>${themeCatChips(wz.thCat || 'all', 'data-thcat')}<div class="wz-themes">${themeThumbs().map(({ th, html }) => `<button class="wz-th ${wz.themeId === th.id ? 'on' : ''}" data-th="${th.id}" title="${esc(th.desc)}"><div class="wz-thbox" data-w="224" data-h="154">${html}</div><span>${esc(th.name)}</span></button>`).join('')}</div>
     ${wall ? `<h3>구성</h3><div class="wz-opts">${[[true, '표지 + 12달 (13장)', '연도 표지 한 장 + 달마다 한 장'], [false, '12달만 (12장)', '달마다 한 장 (덕목·명언·그림 + 그 달 달력)']].map(([k, t, d2]) => `<label class="wz-opt pic ${wz.wcover === k ? 'on' : ''}"><input type="radio" name="wzCover" value="${k ? 1 : 0}" ${wz.wcover === k ? 'checked' : ''}><span class="wz-ic">${WZ_IC[k ? 'cov1' : 'cov0']}</span><b>${t}</b><small>${d2}</small></label>`).join('')}</div>` : `<h3>구성</h3><div class="wz-opts">${[['full', '전체 26쪽', '표지 + 이미지면 12 + 달력면 12 + 뒷표지'], ['virtues', '이미지면 12쪽', '그림·덕목·명언 면만'], ['months', '달력면 12쪽', '월간 달력 면만']].map(([k, t, d2]) => `<label class="wz-opt pic ${wz.kind === k ? 'on' : ''}"><input type="radio" name="wzKind" value="${k}" ${wz.kind === k ? 'checked' : ''}><span class="wz-ic">${WZ_IC[k]}</span><b>${t}</b><small>${d2}</small></label>`).join('')}</div>`}
     <h3>달력 모양</h3><div class="row pk-row"><div><div class="pk-lb">주 시작</div>${proxyPick('#wzWs', wz.weekStart, [[0, '<b class="pk-wk"><i class="sun">일</i>월화</b>', '일요일부터'], [1, '<b class="pk-wk">월화수</b>', '월요일부터']])}</div><div><div class="pk-lb">줄 수</div>${proxyPick('#wzRows', wz.rows, [['auto', CALROW_IC('auto'), '자동', '자동 — 6줄이 필요한 달만 6줄'], ['merge', CALROW_IC('merge'), '5줄', '5줄 — 24/31 합침'], ['6', CALROW_IC('6'), '6줄']])}</div></div><select id="wzWs" hidden><option value="0" ${wz.weekStart === 0 ? 'selected' : ''}>0</option><option value="1" ${wz.weekStart === 1 ? 'selected' : ''}>1</option></select><select id="wzRows" hidden><option value="merge" ${wz.rows === 'merge' ? 'selected' : ''}>merge</option><option value="6" ${wz.rows === '6' ? 'selected' : ''}>6</option><option value="auto" ${wz.rows === 'auto' ? 'selected' : ''}>auto</option></select>
+    <h3>소식지 일정</h3>${(() => { const ks = wz.news && wz.newsY === wz.year ? Object.keys(wz.news).map(Number).sort((a, b) => a - b) : []; return `<div class="wz-news ${ks.length ? 'ok' : ''}">${ks.length ? `<span>✓ ${ks.join('·')}월 소식지 일정 넣음${wz.newsDays ? ' (수련 내용 포함)' : ''}</span><button class="btn sm" id="wzNewsX" title="미리보기에서 소식지 일정 빼기">빼기</button>` : `<span>소식지 수련계획표에 넣은 일정을 이 달력에 표시합니다</span>`}<button class="btn sm${ks.length ? '' : ' primary'}" id="wzNews">📰 소식지 캘린더 데이터 적용</button></div>`; })()}
     <h3>이미지면 색</h3><div class="grid2"><label class="f"><span>홀수 달</span><input type="color" id="wzA" value="${wz.colorA}"></label><label class="f"><span>짝수 달</span><input type="color" id="wzB" value="${wz.colorB}"></label></div>
     <h3>넣는 방식</h3><div class="seg"><button data-wzmode="replace" aria-pressed="${wz.mode === 'replace'}">📄 새 문서로</button><button data-wzmode="append" aria-pressed="${wz.mode === 'append'}">➕ 지금 문서 뒤에</button></div>
     <p class="hint" style="margin-top:10px">${wz.mode === 'replace' ? wall ? `${FORMATS.find(x => x[0] === WZ_FMT[wz.fmt].fid)[3]}×${FORMATS.find(x => x[0] === WZ_FMT[wz.fmt].fid)[4]}px 새 문서로 만듭니다. 다 만든 뒤 <b>다운로드 → PNG/JPG</b>로 받으면 ${pageCount}장이 ZIP 하나로 묶여 나옵니다(학부모 앱·단톡방에 그대로 올리기). 지금 문서는 그대로 남습니다.` : '224×154mm 새 문서로 만듭니다. 지금 문서는 그대로 남습니다(저장하지 않았다면 \'직전 문서\'로 보관).' : `현재 문서(${Math.round(doc.w)}×${Math.round(doc.h)}mm) 끝에 ${pageCount}쪽을 덧붙입니다${Math.abs(doc.w - 224) > 0.5 || Math.abs(doc.h - 154) > 0.5 ? ' — 탁상 달력(224×154) 배치를 이 크기에 맞춰 늘려 넣습니다' : ''}.`}</p>
@@ -4545,7 +4636,8 @@ function renderWizard() {
   </div>`;
   requestAnimationFrame(() => { fitBoxes(body, '.wz-thbox', 60); fitBoxes(body, '.wz-mbox', 80); wzFitBig(); });
   const setYear = y => { wz.year = clamp(Math.round(y) || wz.year, 2000, 2100); ensureHolidays(wz.year, true); renderWizard(); };
-  body.querySelectorAll('[data-th]').forEach(b => b.onclick = () => { const th = CAL.THEMES.find(x => x.id === b.dataset.th); wz.themeId = th.id; wz.colorA = th.colorA; wz.colorB = th.colorB; wz.view = 'virtue'; if (!wzWall()) wz.month = 1; renderWizard(); });  /* 테마를 고르면 이미지면부터 (팀장님 11/21) */
+  body.querySelectorAll('[data-th]').forEach(b => b.onclick = () => { const th = CAL.THEMES.find(x => x.id === b.dataset.th); wz.themeId = th.id; wz.colorA = th.colorA; wz.colorB = th.colorB; wz.view = 'virtue'; if (!wzWall()) wz.month = 1; wzKeepScroll(renderWizard); });  /* 테마를 고르면 이미지면부터 (팀장님 11/21) · 12/2 고른 자리에 그대로(위로 올라가던 것) */
+  $('#wzNews').onclick = () => openNewsCal('wiz'); if ($('#wzNewsX')) $('#wzNewsX').onclick = () => { wz.news = null; wzKeepScroll(renderWizard); };
   $('#wzYm').onclick = () => setYear(wz.year - 1); $('#wzYp').onclick = () => setYear(wz.year + 1); $('#wzYear').onchange = e => setYear(Number(e.target.value));
   $('#wzHol').onclick = () => { $('#dlgWizard').close(); openHoliday(wz.year); const dh = $('#dlgHoliday'), back = () => { dh.removeEventListener('close', back); renderWizard(); $('#dlgWizard').showModal(); }; dh.addEventListener('close', back); };
   body.querySelectorAll('[name=wzKind]').forEach(r => r.onchange = () => { wz.kind = r.value; renderWizard(); });
@@ -10154,7 +10246,7 @@ if (NC.aichat) NC.aichat.init({ openAIPanel, chatMode,
     if (!F[k]) return false; const r = F[k](); return r !== false;
   },
 });
-if (/[?&]qa\b/.test(location.search)) window.NCQA = { newsStale: () => newsIsStale(), nwf: { sendGate: () => newsSendGate(), go: id => newsGo(id), bind: (w, o) => nwfBind(w, o), flush: () => nwfFlush(), get bound() { return nwfBound; }, get busy() { return nwfBusy; }, setNewsMode: on => setNewsMode(on), get win() { return newsWin; }, key: o => nwfKey(o), base: id => nwfBaseGet(id), imp: tv => newsImport(tv), seasonPack: () => newsSeasonPack(), seasonAuto: w => newsSeasonAuto(w), fillThumb: (b, x) => fillThumb(b, x) }, mm: { readFile: f => mmReadFile(f), x: mmX, dialog: () => mmXDialog(), field: (w, k) => mmField(w, k), clean: n => mmClean(n) }, view: { viewQ: () => viewQ(), prevOf, sharpOf, refresh: () => refreshViewImgs(), lzOff: () => lzOff }, freezeLines: r => freezeLines(r), exportPPTX: (...a) => exportPPTX(...a), relinkByDocId: q => relinkByDocId(q), _dbg: () => ({ sel: sel.slice(), lastClick, editing: !!editing, drag: drag && drag.kind }), setStatus, sanitizeDoc, tplItems, fitTextOffscreen, textContentH, autoFitText, elHTML: (e, m) => elHTML(e, m), openSaveDialog, openAcctGuide, connectDriveChecked, gdMigrate, cleanConflictCopies, afterFolderReady, saveFileNow: () => saveFileNow(), attFrontParts, attBackParts, attState, resizedDoc, bk: () => BK(), imp: () => IMP(), exportCopy, docKind, renderDrive, openDrive, store, tlShow, openGradeImport, gradeRounds, live: NC.live, confirmBtns, videoVoices, duckSpans, printIssues, openWizard, calOverflowDays, bleedFor, createDesign, openPrint, prUse, get prState() { return prState; }, get prKey() { return prKey; }, FORMATS, openPresent, renderPageCanvas, videoLayers, fontCSSFor, placeVideo, checkMedia, mediaMissing, tlSeekTo: t => tlSeek(t, false), tlSplit, tlTrim, loadDoc, get doc() { return doc; }, get sel() { return sel; }, get tl() { return tl; }, get cur() { return cur; }, select, goto, commit, undo, renderAll, tplItems, tplPagesFor, tplSheet, sheetHTML, fitBoxes, themeSheet: (id, kind, m, y) => { const th = CAL.THEMES.find(x => x.id === id), saved = doc; const t = Object.assign({}, saved, { calendar: Object.assign(clone(saved.calendar), { theme: clone(th), year: y || 2027 }), w: 224, h: 154, bleed: 0, cropMarks: false }); virtueTextFix(t.calendar, y || 2027); virtueArtFix(t.calendar, null, y || 2027); doc = t; try { const pv = CAL.buildPages(t, uid, { year: y || 2027, kind: kind || 'virtue', month: m || 1 })[0]; return sheetHTML(pv, 'thumb'); } finally { doc = saved; } } };
+if (/[?&]qa\b/.test(location.search)) window.NCQA = { newsStale: () => newsIsStale(), newsCal: { conv: newsCalConv, data: newsCalData, open: openNewsCal, wz: () => wz }, nwf: { sendGate: () => newsSendGate(), go: id => newsGo(id), bind: (w, o) => nwfBind(w, o), flush: () => nwfFlush(), get bound() { return nwfBound; }, get busy() { return nwfBusy; }, setNewsMode: on => setNewsMode(on), get win() { return newsWin; }, key: o => nwfKey(o), base: id => nwfBaseGet(id), imp: tv => newsImport(tv), seasonPack: () => newsSeasonPack(), seasonAuto: w => newsSeasonAuto(w), fillThumb: (b, x) => fillThumb(b, x) }, mm: { readFile: f => mmReadFile(f), x: mmX, dialog: () => mmXDialog(), field: (w, k) => mmField(w, k), clean: n => mmClean(n) }, view: { viewQ: () => viewQ(), prevOf, sharpOf, refresh: () => refreshViewImgs(), lzOff: () => lzOff }, freezeLines: r => freezeLines(r), exportPPTX: (...a) => exportPPTX(...a), relinkByDocId: q => relinkByDocId(q), _dbg: () => ({ sel: sel.slice(), lastClick, editing: !!editing, drag: drag && drag.kind }), setStatus, sanitizeDoc, tplItems, fitTextOffscreen, textContentH, autoFitText, elHTML: (e, m) => elHTML(e, m), openSaveDialog, openAcctGuide, connectDriveChecked, gdMigrate, cleanConflictCopies, afterFolderReady, saveFileNow: () => saveFileNow(), attFrontParts, attBackParts, attState, resizedDoc, bk: () => BK(), imp: () => IMP(), exportCopy, docKind, renderDrive, openDrive, store, tlShow, openGradeImport, gradeRounds, live: NC.live, confirmBtns, videoVoices, duckSpans, printIssues, openWizard, calOverflowDays, bleedFor, createDesign, openPrint, prUse, get prState() { return prState; }, get prKey() { return prKey; }, FORMATS, openPresent, renderPageCanvas, videoLayers, fontCSSFor, placeVideo, checkMedia, mediaMissing, tlSeekTo: t => tlSeek(t, false), tlSplit, tlTrim, loadDoc, get doc() { return doc; }, get sel() { return sel; }, get tl() { return tl; }, get cur() { return cur; }, select, goto, commit, undo, renderAll, tplItems, tplPagesFor, tplSheet, sheetHTML, fitBoxes, themeSheet: (id, kind, m, y) => { const th = CAL.THEMES.find(x => x.id === id), saved = doc; const t = Object.assign({}, saved, { calendar: Object.assign(clone(saved.calendar), { theme: clone(th), year: y || 2027 }), w: 224, h: 154, bleed: 0, cropMarks: false }); virtueTextFix(t.calendar, y || 2027); virtueArtFix(t.calendar, null, y || 2027); doc = t; try { const pv = CAL.buildPages(t, uid, { year: y || 2027, kind: kind || 'virtue', month: m || 1 })[0]; return sheetHTML(pv, 'thumb'); } finally { doc = saved; } } };
 
 /* ---- 도구 막대 한 줄 (팀장님 11/24 「도구 막대 한 줄도 정리」) ----
    넘치면 덜 쓰는 묶음(정렬 → 순서 → 펜·그룹)부터 「⋯」 펼침 창으로 옮김(단추를 그대로 옮겨 동작 같음), 자리가 나면 제자리로. 세로 도구 막대는 그대로 */
