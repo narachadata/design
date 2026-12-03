@@ -2465,3 +2465,4 @@ table.dvinfo th{font-weight:700}
 .nw-nudge { animation: nwNudge .6s ease-in-out 3; }
 .dlimgf{display:flex;gap:6px;margin-top:6px}.dlimgf button{flex:1;display:flex;flex-direction:column;align-items:center;padding:6px 8px;font-weight:700}.dlimgf button small{font-weight:400;font-size:11px;color:var(--ui-muted,#6b7280)}
 .dlimgf button.on{background:#fff;color:var(--ui-fg);box-shadow:var(--sh)}
+#dlGo.dlstop{background:#fff;color:#c0392b;border:1.5px solid #e8a79d;box-shadow:none}#dlGo.dlstop:hover{background:#fdecea}#dlGo.dlstop small{font-weight:400;opacity:.8;margin-left:4px}

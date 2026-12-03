@@ -7226,7 +7226,7 @@ function renderDownload() {
   const ib = $('#dlImgBleed'); if (ib) ib.onchange = e => { S.imgBleed = e.target.checked; renderDownload(); };
   const tp = $('#dlTransp'); if (tp) tp.onchange = e => { S.transp = e.target.checked; renderDownload(); };
   p.querySelectorAll('[data-pptf]').forEach(b => b.onclick = () => { S.pptFont = b.dataset.pptf; renderDownload(); });
-  $('#dlGo').onclick = runDownload;
+  $('#dlGo').onclick = () => { if (dlBusy) { dlStop = true; const g = $('#dlGo'); if (g) { g.disabled = true; g.textContent = '멈추는 중… (지금 쪽까지만)'; } return; } runDownload(); };  /* 받는 동안에는 같은 단추가 「✕ 취소」 */
   const printy = S.fmt === 'pdfprint' || S.fmt === 'pdfhq'; // 인쇄 점검은 인쇄용·고화질 PDF에서만
   if (printy) { const w0 = $('#dlWarn'); if (w0) w0.innerHTML = '<div class="dlok">인쇄 점검 중… (쪽이 많으면 몇 초 걸립니다)</div>'; }
   if (printy) checkResolution(dlPages()).then(list => {
@@ -7438,14 +7438,17 @@ async function renderPageCanvas0(pg, dpi, mode, bg, dd) {   /* dd: 다른 크기
     }
   } finally { tmp.remove(); }
 }
+/* 12/3 팀장님 「메일머지 이미지 다운로드 중간에 취소 — 192명을 잘못 눌렀을 때」: 진행 글 옆 「✕ 취소」 → 다음 쪽(사람)으로 넘어갈 때 멈추고 아무것도 저장하지 않음 */
+let dlStop = false, dlBusy = false;
 async function runDownload() {
   endEdit(); const S = dlState, pages0 = dlPages(); if (!pages0.length) { toast('페이지 번호를 확인해 주세요', true); return; }
   const mmOn = S.mm !== false && mmActive() && S.pages !== 'sel', jobs = mmJobs(pages0, mmOn), pages = jobs.map((_, k) => k), PG = k => jobs[k], pno = k => pgIndex(jobs[k]) + 1, who = k => jobs[k]._mm ? '-' + String(jobs[k]._mm.n).replace(/[\\/:*?"<>|]/g, '_') : '';  /* 메일머지: 사람마다 한 벌 (문서는 그대로) */
   if (mmUsed(pages0.map(i => doc.pages[i])) && !mmOn && !mmList().length) toast('글에 메일머지 칸({이름} 등)이 있는데 명단이 없어 그대로 찍힙니다 — 속성 창 「메일머지」에서 명단을 고르세요', true);
   const base = (doc.name || 'design').replace(/[\\/:*?"<>|]/g, '_');
   if (S.fmt === 'pdfvector') { $('#dlPanel').remove(); printVector(jobs); return; }
-  const prog = $('#dlProg'), go = $('#dlGo'); go.disabled = true; dlFallback = 0;
-  const say = t => { prog.innerHTML = `<span class="spin"></span>${t}`; };
+  const prog = $('#dlProg'), go = $('#dlGo'), go0 = go.innerHTML; dlFallback = 0; dlBusy = true; go.classList.add('dlstop'); go.innerHTML = '✕ 취소 — 여기서 멈추기 <small>(아무것도 저장 안 함)</small>';
+  dlStop = false; const CANCEL = Object.assign(new Error('취소'), { cancel: true }), chk = v => { if (dlStop) throw CANCEL; return v; };
+  const say = t => { chk(); prog.innerHTML = t === '완료' ? t : `<span class="spin"></span>${t}`; };
   const free = c => { c.width = c.height = 0; };  // 쪽마다 메모리 바로 비움
   try {
     say('모듈 불러오는 중…');
@@ -7477,7 +7480,7 @@ async function runDownload() {
         await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js', () => window.JSZip, 'sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG');
         const zip = new JSZip();
         for (let i = 0; i < pages.length; i++) { say(`${i + 1}/${pages.length} 페이지 그리는 중…`); const c = await renderPageCanvas(pgOf(pages[i]), dpi, mode, bg); zip.file(`${base}${who(i)}-${String(pno(i)).padStart(2, '0')}${jobs[i]._mm ? '-' + String(i + 1).padStart(3, '0') : ''}.${ext}`, await toBlob(c)); free(c); }
-        say('ZIP으로 묶는 중…'); saveBlob(await zip.generateAsync({ type: 'blob' }), `${base}.zip`);
+        say('ZIP으로 묶는 중…'); saveBlob(chk(await zip.generateAsync({ type: 'blob' })), `${base}.zip`);
       }
     } else {
       await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', () => window.jspdf, 'sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk');
@@ -7509,12 +7512,12 @@ async function runDownload() {
       if (mmOn && S.mmSplit && jobs.some(j => j._mm)) {  /* 11/27 사람마다 PDF 따로 → ZIP (아래한글 메일 머지 「파일로」처럼 — 학부모님께 한 명씩 보내기) */
         await loadScript(...JSZIP_SRC); const zip = new JSZip(), G = []; pages.forEach(k => { const w = jobs[k]._mm, g = G.length && G[G.length - 1].w === w ? G[G.length - 1] : null; if (g) g.ks.push(k); else G.push({ w, ks: [k] }); });
         const used = new Set(); for (let gi = 0; gi < G.length; gi++) { const g = G[gi], pdf = await pdfOf(g.ks, `${gi + 1}/${G.length}명 · `); let nm = `${base}-${String(g.w ? g.w.n : gi + 1).replace(/[\\/:*?"<>|]/g, '_')}`; if (used.has(nm)) nm += `-${gi + 1}`; used.add(nm); zip.file(`${String(gi + 1).padStart(3, '0')}_${nm}${suf}.pdf`, pdf.output('blob')); }
-        say('ZIP으로 묶는 중…'); saveBlob(await zip.generateAsync({ type: 'blob' }), `${base}-사람마다PDF${suf}.zip`);
+        say('ZIP으로 묶는 중…'); saveBlob(chk(await zip.generateAsync({ type: 'blob' })), `${base}-사람마다PDF${suf}.zip`);
       } else saveBlob((await pdfOf(pages, '')).output('blob'), `${base}${suf}.pdf`);
       if (SC > 1) dlTenth = true;
     }
     prog.textContent = lastSaveName ? `다운로드했습니다 — ${lastSaveName}` : '다운로드했습니다'; if (dlTenth) { dlTenth = false; toast('5.08m가 넘어 PDF를 1/10 크기로 만들었습니다 — 인쇄소에 "1000% 확대 출력"이라고 꼭 알려 주세요'); } else toast(dlFallback ? `다운로드했습니다. ${dlFallback}쪽은 대체 방식으로 그려 일부 효과가 화면과 다를 수 있습니다 (Chrome·Edge 최신 버전 권장)` : '다운로드했습니다', !!dlFallback);
-  } catch (e) { prog.textContent = ''; toast('다운로드 실패: ' + e.message, true); } finally { go.disabled = false; }
+  } catch (e) { if (e && e.cancel) { prog.textContent = '취소했습니다 — 아무것도 저장하지 않았습니다'; toast('다운로드를 취소했습니다 (저장한 파일 없음)'); } else { prog.textContent = ''; toast('다운로드 실패: ' + e.message, true); } } finally { dlBusy = false; dlStop = false; go.disabled = false; go.classList.remove('dlstop'); go.innerHTML = go0; }
 }
 // 여러 쪽을 한 장으로 합칠 때 브라우저 한계(한 변 32,000px·1억 화소) 안의 해상도
 function dlMergeDpi(n, bl) { const W = (doc.w + 2 * bl) / 25.4, H = (doc.h + 2 * bl) / 25.4 * n; return Math.max(24, Math.min(30000 / H, 30000 / W, Math.sqrt(100e6 / (W * H)))); }
