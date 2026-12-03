@@ -2479,3 +2479,66 @@ table.dvinfo th{font-weight:700}
 .scpop .sc-ang{display:flex;gap:4px;align-items:center;margin-top:6px}.scpop .sc-ang>button:not(.btn){width:28px;height:26px;border:1px solid #d5dae3;border-radius:6px;background:#fff;cursor:pointer}.scpop .sc-ang>button.on{background:#2f5bea;color:#fff;border-color:#2f5bea}.scpop .sc-ang .btn{margin-left:auto}
 .scpop .sc-clear{display:block;width:100%;margin-top:8px;padding:6px;border:1px solid #e2e5eb;border-radius:7px;background:#f7f8fa;cursor:pointer;font:inherit;font-size:12.5px}
 
+/* 12/3 사진 자르기: 잘린 곳 흐리게 · ㄱ자 모서리·변 막대 손잡이 · 원본 끝 자석(초록) · 아래 작은 막대 */
+.ovl .sel.panning{border-width:calc(2px / var(--k))}
+.ovl .cropghost{position:absolute;background:var(--cropimg) center/100% 100% no-repeat;opacity:.36;pointer-events:none;z-index:-1;outline:calc(1px / var(--k)) dashed rgba(245,158,11,.85)}
+.ovl .ch{position:absolute;pointer-events:auto;z-index:2;box-sizing:border-box;filter:drop-shadow(0 0 calc(1.2px / var(--k)) rgba(0,0,0,.75))}
+.ovl .ch.nw,.ovl .ch.ne,.ovl .ch.se,.ovl .ch.sw{width:calc(18px / var(--k));height:calc(18px / var(--k));border:0 solid #fff}
+.ovl .ch.nw{left:calc(-3px / var(--k));top:calc(-3px / var(--k));border-left-width:calc(5px / var(--k));border-top-width:calc(5px / var(--k));cursor:nwse-resize}
+.ovl .ch.ne{right:calc(-3px / var(--k));top:calc(-3px / var(--k));border-right-width:calc(5px / var(--k));border-top-width:calc(5px / var(--k));cursor:nesw-resize}
+.ovl .ch.se{right:calc(-3px / var(--k));bottom:calc(-3px / var(--k));border-right-width:calc(5px / var(--k));border-bottom-width:calc(5px / var(--k));cursor:nwse-resize}
+.ovl .ch.sw{left:calc(-3px / var(--k));bottom:calc(-3px / var(--k));border-left-width:calc(5px / var(--k));border-bottom-width:calc(5px / var(--k));cursor:nesw-resize}
+.ovl .ch.n,.ovl .ch.s{left:50%;width:calc(26px / var(--k));height:calc(5px / var(--k));margin-left:calc(-13px / var(--k));background:#fff;border-radius:calc(3px / var(--k));cursor:ns-resize}
+.ovl .ch.n{top:calc(-3px / var(--k))}.ovl .ch.s{bottom:calc(-3px / var(--k))}
+.ovl .ch.e,.ovl .ch.w{top:50%;height:calc(26px / var(--k));width:calc(5px / var(--k));margin-top:calc(-13px / var(--k));background:#fff;border-radius:calc(3px / var(--k));cursor:ew-resize}
+.ovl .ch.w{left:calc(-3px / var(--k))}.ovl .ch.e{right:calc(-3px / var(--k))}
+.ovl .ch::after{content:'';position:absolute;inset:calc(-8px / var(--k))}
+.ovl .sel.panning.snapped{border-color:#10b981;border-style:solid}
+.ovl .sel.panning.snapped .cropghost{outline-color:#10b981}
+.ovl .sel.magnet{animation:ncMagnet .34s cubic-bezier(.2,1.6,.4,1)}
+@keyframes ncMagnet{0%{box-shadow:0 0 0 0 rgba(16,185,129,.0)}35%{box-shadow:0 0 0 calc(6px / var(--k)) rgba(16,185,129,.45)}100%{box-shadow:0 0 0 calc(14px / var(--k)) rgba(16,185,129,0)}}
+.ovl .cropbar{position:absolute;left:50%;top:calc(100% + 10px / var(--k));transform:scale(calc(1 / var(--k,1))) translateX(-50%);transform-origin:0 0;display:flex;gap:4px;pointer-events:auto;background:#1f2430;padding:4px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.28);white-space:nowrap;z-index:3}
+.ovl .cropbar button{border:0;background:transparent;color:#fff;font:600 12px/1 var(--font-ui,sans-serif);padding:6px 9px;border-radius:5px;cursor:pointer}
+.ovl .cropbar button:hover{background:rgba(255,255,255,.14)}.ovl .cropbar button.ok{background:#2f5bea}.ovl .cropbar button.ok:hover{background:#4169f0}
+@media (prefers-reduced-motion: reduce){.ovl .sel.magnet{animation:none}}
+.ovl .sel.panning .cropghost{margin:calc(-2px / var(--k)) 0 0 calc(-2px / var(--k))}
+/* 12/3 관장님: 쪽 밖으로 벗어난 글자도 블럭·수정 — 글 고치는 동안은 쪽 밖도 진짜 글자로 보이고(흐린 그림자 대신) 마우스로 고를 수 있게 */
+.canvas-wrap:has(.el-text.editing) #canvas{overflow:visible}
+.canvas-wrap:has(.el-text.editing) #ghost{display:none}
+/* 12/3 블럭 글자만 — 오른쪽 '글자' 설정 연동 */
+#inspector .selnote{display:none}
+#inspector.selmode .selnote{display:flex;align-items:center;gap:8px;justify-content:space-between;background:#eef3ff;border:1px solid #c9d6ff;color:#1e3a8a;border-radius:8px;padding:7px 9px;margin:4px 0 8px;font-size:12px;line-height:1.35;position:sticky;top:0;z-index:5}
+#inspector.selmode .selnote .btn{flex:none}
+#inspector.selmode .fsz,#inspector.selmode .tfmt,#inspector.selmode .fp-btn[data-fp="font"],#inspector.selmode .pk:has([data-setv^="weight:"]),#inspector.selmode .sl:has(input[data-k="ls"]),#inspector.selmode label.f:has(input[data-k="color"]),#inspector.selmode .pk:has([data-setv^="align:"]){box-shadow:0 0 0 2px #9db4ff;border-radius:8px}
+::highlight(ncsel){background-color:rgba(47,91,234,.28)}
+/* 12/3 다운로드 창 메일머지 묶음 (크기·페이지 아래 따로) */
+.dlmm{border:1px solid #c9d6ff;background:#f5f8ff;border-radius:10px;padding:8px 10px;margin:10px 0 6px}
+.dlmm-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.dlmm-h .chk{margin:0}.dlmm-h small{color:var(--ui-muted,#667085);font-size:11.5px}
+.dlmm .dlmm-r{margin:6px 0 4px;display:flex}.dlmm .dlmm-r button{flex:1;font-size:12px;padding:6px 4px}
+.dlmm .dlmm-f{margin:6px 0 2px}.dlmm .dlmm-f select,.dlmm .dlmm-f input{width:100%}
+.dlmm .prpick-q{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 4px}.dlmm .dlmmq{width:100%;margin:0 0 4px}
+.dlmm .dlmm-grid{max-height:132px;background:#fff;border-radius:8px}
+.dlmm-sum{margin:6px 0 2px;font-size:12px}
+.dlmm .dlmm-r button.on{background:var(--ui-accent,#2f5bea);color:#fff;border-color:var(--ui-accent,#2f5bea)}
+/* 12/3 모아 찍기 사이 여백·자르는 선 */
+.prnupx{flex-basis:100%;border:1px solid var(--ui-line2,#e3e6eb);border-radius:10px;padding:8px 10px;margin-top:6px;background:#fafbfc}
+.prnupx-r{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:3px 0}.prnupx-r>span{width:64px;font-size:12px;font-weight:600;color:var(--ui-sub,#475467)}
+.prnupx-r .btn.on{background:var(--ui-accent,#2f5bea);color:#fff;border-color:var(--ui-accent,#2f5bea)}
+.prpaper .prcut.faint{border-color:#cfd3da}.prpaper .prcut.tick{border-style:solid;border-color:#8a909a}
+/* 12/3 위/아래 첨자·형광펜 */
+.textbar .tb-hl span{background:linear-gradient(transparent 55%,#fff176 55%);padding:0 2px}
+#inspector .tfsel{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:6px 0 2px;opacity:.5}
+#inspector.selmode .tfsel{opacity:1}
+#inspector .tfsel>span:first-child{font-size:11.5px;color:var(--ui-sub,#475467);margin-right:2px}
+#inspector .tfsel [data-tfs]{min-width:32px;height:28px;border:1px solid var(--ui-line2,#d0d5dd);background:#fff;border-radius:6px;cursor:pointer;font-size:13px}
+#inspector .tfhl{display:inline-flex;gap:3px;margin-left:6px;align-items:center}
+#inspector .tfhl button{width:20px;height:20px;border-radius:5px;border:1px solid rgba(0,0,0,.15);cursor:pointer;padding:0}
+#inspector .tfhl .hlx{background:#fff;font-size:11px;color:#667085}
+/* 12/3 글꼴 분류 — 인기·무료·상업용 표시 */
+.ftag.hot{background:#fff1d6;color:#b45309}.ftag.pro{background:#ede7fb;color:#6d28d9}.ftag.free{background:#e7f6ee;color:#15803d}
+.fp-sec small{font-weight:500;color:var(--ui-muted);margin-left:4px}
+#fpPop .fp-cats button{padding:2px 7px}
+#dlgFonts .seg{flex-wrap:wrap}
+.ftag{white-space:nowrap}
+.fontrow{grid-template-columns:190px 1fr auto}
+#dlgFonts .seg button{white-space:nowrap}

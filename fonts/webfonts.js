@@ -815,5 +815,330 @@ window.NARACAL_WEBFONTS = [
   ],
   "license": "SIL Open Font License 1.1: 상업 사용·웹·PDF 임베딩 가능, 글꼴 파일 판매만 금지",
   "source": "https://fontsource.org/fonts/great-vibes"
+ },
+ {
+  "family": "SUIT",
+  "label": "SUIT 수트",
+  "cat": "body",
+  "preview": "fonts/preview/suit.png",
+  "faces": [
+   {
+    "weight": 400,
+    "url": "https://cdn.jsdelivr.net/gh/sunn-us/SUIT/fonts/static/woff2/SUIT-Regular.woff2",
+    "format": "woff2"
+   },
+   {
+    "weight": 700,
+    "url": "https://cdn.jsdelivr.net/gh/sunn-us/SUIT/fonts/static/woff2/SUIT-Bold.woff2",
+    "format": "woff2"
+   }
+  ],
+  "license": "SIL Open Font License 1.1: 상업 사용·웹·PDF 임베딩 가능, 글꼴 파일 판매만 금지",
+  "source": "https://sunn.us/suit/"
+ },
+ {
+  "family": "SpoqaHanSansNeo",
+  "label": "스포카 한 산스 Neo",
+  "cat": "body",
+  "preview": "fonts/preview/spoqahansansneo.png",
+  "faces": [
+   {
+    "weight": 400,
+    "url": "https://cdn.jsdelivr.net/gh/spoqa/spoqa-han-sans@latest/Subset/SpoqaHanSansNeo/SpoqaHanSansNeo-Regular.woff2",
+    "format": "woff2"
+   },
+   {
+    "weight": 700,
+    "url": "https://cdn.jsdelivr.net/gh/spoqa/spoqa-han-sans@latest/Subset/SpoqaHanSansNeo/SpoqaHanSansNeo-Bold.woff2",
+    "format": "woff2"
+   }
+  ],
+  "license": "SIL Open Font License 1.1: 상업 사용·웹·PDF 임베딩 가능, 글꼴 파일 판매만 금지",
+  "source": "https://spoqa.github.io/spoqa-han-sans/"
+ },
+ {
+  "family": "LINESeedKR",
+  "label": "LINE Seed 한글",
+  "cat": "body",
+  "preview": "fonts/preview/lineseedkr.png",
+  "faces": [
+   {
+    "weight": 400,
+    "url": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_11-01@1.0/LINESeedKR-Rg.woff2",
+    "format": "woff2"
+   },
+   {
+    "weight": 700,
+    "url": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_11-01@1.0/LINESeedKR-Bd.woff2",
+    "format": "woff2"
+   }
+  ],
+  "license": "SIL Open Font License 1.1: 상업 사용·웹·PDF 임베딩 가능, 글꼴 파일 판매만 금지",
+  "source": "https://seed.line.me/"
+ },
+ {
+  "family": "SeoulNamsan",
+  "label": "서울남산체",
+  "cat": "body",
+  "preview": "fonts/preview/seoulnamsan.png",
+  "faces": [
+   {
+    "weight": 400,
+    "url": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulNamsanM.woff",
+    "format": "woff"
+   }
+  ],
+  "license": "눈누(noonnu.cc) 표기 기준: 개인·상업 무료, 인쇄·웹·PDF 사용 가능 — 글꼴 파일 판매·재배포는 금지(자세한 범위는 출처의 원문 확인)",
+  "source": "https://noonnu.cc"
+ },
+ {
+  "family": "EliceDigitalBaeum",
+  "label": "엘리스 디지털배움체",
+  "cat": "body",
+  "preview": "fonts/preview/elicedigitalbaeum.png",
+  "faces": [
+   {
+    "weight": 400,
+    "url": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_220508@1.0/EliceDigitalBaeum_Regular.woff2",
+    "format": "woff2"
+   },
+   {
+    "weight": 700,
+    "url": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_220508@1.0/EliceDigitalBaeum_Bold.woff2",
+    "format": "woff2"
+   }
+  ],
+  "license": "SIL Open Font License 1.1: 상업 사용·웹·PDF 임베딩 가능, 글꼴 파일 판매만 금지",
+  "source": "https://noonnu.cc"
+ },
+ {
+  "family": "Cafe24Simplehae",
+  "label": "카페24 심플해",
+  "cat": "body",
+  "preview": "fonts/preview/cafe24simplehae.png",
+  "faces": [
+   {
+    "weight": 400,
+    "url": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_twelve@1.1/Cafe24Simplehae.woff",
+    "format": "woff"
+   }
+  ],
+  "license": "눈누(noonnu.cc) 표기 기준: 개인·상업 무료, 인쇄·웹·PDF 사용 가능 — 글꼴 파일 판매·재배포는 금지(자세한 범위는 출처의 원문 확인)",
+  "source": "https://fonts.cafe24.com/"
+ },
+ {
+  "family": "ChosunMyungjo",
+  "label": "조선일보명조",
+  "cat": "body",
+  "preview": "fonts/preview/chosunmyungjo.png",
+  "faces": [
+   {
+    "weight": 400,
+    "url": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_one@1.0/Chosunilbo_myungjo.woff",
+    "format": "woff"
+   }
+  ],
+  "license": "눈누(noonnu.cc) 표기 기준: 개인·상업 무료, 인쇄·웹·PDF 사용 가능 — 글꼴 파일 판매·재배포는 금지(자세한 범위는 출처의 원문 확인)",
+  "source": "https://noonnu.cc"
+ },
+ {
+  "family": "SeoulHangang",
+  "label": "서울한강체 (명조)",
+  "cat": "body",
+  "preview": "fonts/preview/seoulhangang.png",
+  "faces": [
+   {
+    "weight": 400,
+    "url": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulHangangM.woff",
+    "format": "woff"
+   }
+  ],
+  "license": "눈누(noonnu.cc) 표기 기준: 개인·상업 무료, 인쇄·웹·PDF 사용 가능 — 글꼴 파일 판매·재배포는 금지(자세한 범위는 출처의 원문 확인)",
+  "source": "https://noonnu.cc"
+ },
+ {
+  "family": "MapoGoldenPier",
+  "label": "마포 금빛나루 (명조)",
+  "cat": "title",
+  "preview": "fonts/preview/mapogoldenpier.png",
+  "faces": [
+   {
+    "weight": 400,
+    "url": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/MapoGoldenPierA.woff",
+    "format": "woff"
+   }
+  ],
+  "license": "눈누(noonnu.cc) 표기 기준: 개인·상업 무료, 인쇄·웹·PDF 사용 가능 — 글꼴 파일 판매·재배포는 금지(자세한 범위는 출처의 원문 확인)",
+  "source": "https://noonnu.cc"
+ },
+ {
+  "family": "GangwonEduPower",
+  "label": "강원교육튼튼체",
+  "cat": "title",
+  "preview": "fonts/preview/gangwonedupower.png",
+  "faces": [
+   {
+    "weight": 800,
+    "url": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2201-2@1.0/GangwonEduPowerExtraBoldA.woff",
+    "format": "woff"
+   }
+  ],
+  "license": "눈누(noonnu.cc) 표기 기준: 개인·상업 무료, 인쇄·웹·PDF 사용 가능 — 글꼴 파일 판매·재배포는 금지(자세한 범위는 출처의 원문 확인)",
+  "source": "https://noonnu.cc"
+ },
+ {
+  "family": "Cafe24Ohsquare",
+  "label": "카페24 오스퀘어",
+  "cat": "title",
+  "preview": "fonts/preview/cafe24ohsquare.png",
+  "faces": [
+   {
+    "weight": 400,
+    "url": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/Cafe24Ohsquare.woff",
+    "format": "woff"
+   }
+  ],
+  "license": "눈누(noonnu.cc) 표기 기준: 개인·상업 무료, 인쇄·웹·PDF 사용 가능 — 글꼴 파일 판매·재배포는 금지(자세한 범위는 출처의 원문 확인)",
+  "source": "https://fonts.cafe24.com/"
+ },
+ {
+  "family": "PyeongChangPeace",
+  "label": "평창평화체",
+  "cat": "title",
+  "preview": "fonts/preview/pyeongchangpeace.png",
+  "faces": [
+   {
+    "weight": 300,
+    "url": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2206-02@1.0/PyeongChangPeace-Light.woff2",
+    "format": "woff2"
+   },
+   {
+    "weight": 700,
+    "url": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2206-02@1.0/PyeongChangPeace-Bold.woff2",
+    "format": "woff2"
+   }
+  ],
+  "license": "눈누(noonnu.cc) 표기 기준: 개인·상업 무료, 인쇄·웹·PDF 사용 가능 — 글꼴 파일 판매·재배포는 금지(자세한 범위는 출처의 원문 확인)",
+  "source": "https://noonnu.cc"
+ },
+ {
+  "family": "Giants",
+  "label": "롯데 자이언츠체 (스포츠)",
+  "cat": "title",
+  "preview": "fonts/preview/giants.png",
+  "faces": [
+   {
+    "weight": 700,
+    "url": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2307-1@1.1/Giants-Bold.woff2",
+    "format": "woff2"
+   }
+  ],
+  "license": "눈누(noonnu.cc) 표기 기준: 개인·상업 무료, 인쇄·웹·PDF 사용 가능 — 글꼴 파일 판매·재배포는 금지(자세한 범위는 출처의 원문 확인)",
+  "source": "https://noonnu.cc"
+ },
+ {
+  "family": "PartialSans",
+  "label": "파셜산스 (굵은 제목)",
+  "cat": "title",
+  "preview": "fonts/preview/partialsans.png",
+  "faces": [
+   {
+    "weight": 400,
+    "url": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2307-1@1.1/PartialSansKR-Regular.woff2",
+    "format": "woff2"
+   }
+  ],
+  "license": "SIL Open Font License 1.1: 상업 사용·웹·PDF 임베딩 가능, 글꼴 파일 판매만 금지",
+  "source": "https://noonnu.cc"
+ },
+ {
+  "family": "KCCGanpan",
+  "label": "KCC 간판체 (레트로)",
+  "cat": "title",
+  "preview": "fonts/preview/kccganpan.png",
+  "faces": [
+   {
+    "weight": 400,
+    "url": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2302@1.0/KCC-Ganpan.woff2",
+    "format": "woff2"
+   }
+  ],
+  "license": "눈누(noonnu.cc) 표기 기준: 개인·상업 무료, 인쇄·웹·PDF 사용 가능 — 글꼴 파일 판매·재배포는 금지(자세한 범위는 출처의 원문 확인)",
+  "source": "https://noonnu.cc"
+ },
+ {
+  "family": "NeoDunggeunmo",
+  "label": "Neo 둥근모 (픽셀)",
+  "cat": "title",
+  "preview": "fonts/preview/neodunggeunmo.png",
+  "faces": [
+   {
+    "weight": 400,
+    "url": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.3/NeoDunggeunmo.woff",
+    "format": "woff"
+   }
+  ],
+  "license": "SIL Open Font License 1.1: 상업 사용·웹·PDF 임베딩 가능, 글꼴 파일 판매만 금지",
+  "source": "https://neodgm.dalgona.dev/"
+ },
+ {
+  "family": "EFJejudoldam",
+  "label": "제주돌담체",
+  "cat": "title",
+  "preview": "fonts/preview/efjejudoldam.png",
+  "faces": [
+   {
+    "weight": 400,
+    "url": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2210-EF@1.0/EF_jejudoldam.woff2",
+    "format": "woff2"
+   }
+  ],
+  "license": "눈누(noonnu.cc) 표기 기준: 개인·상업 무료, 인쇄·웹·PDF 사용 가능 — 글꼴 파일 판매·재배포는 금지(자세한 범위는 출처의 원문 확인)",
+  "source": "https://noonnu.cc"
+ },
+ {
+  "family": "KyoboHand",
+  "label": "교보 손글씨 2019",
+  "cat": "hand",
+  "preview": "fonts/preview/kyobohand.png",
+  "faces": [
+   {
+    "weight": 400,
+    "url": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_20-04@1.0/KyoboHand.woff",
+    "format": "woff"
+   }
+  ],
+  "license": "눈누(noonnu.cc) 표기 기준: 개인·상업 무료, 인쇄·웹·PDF 사용 가능 — 글꼴 파일 판매·재배포는 금지(자세한 범위는 출처의 원문 확인)",
+  "source": "https://noonnu.cc"
+ },
+ {
+  "family": "NanumBarunpen",
+  "label": "나눔바른펜",
+  "cat": "hand",
+  "preview": "fonts/preview/nanumbarunpen.png",
+  "faces": [
+   {
+    "weight": 400,
+    "url": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/NanumBarunpen.woff",
+    "format": "woff"
+   }
+  ],
+  "license": "SIL Open Font License 1.1: 상업 사용·웹·PDF 임베딩 가능, 글꼴 파일 판매만 금지",
+  "source": "https://hangeul.naver.com/font"
+ },
+ {
+  "family": "Dovemayo",
+  "label": "도브마요 (손글씨)",
+  "cat": "hand",
+  "preview": "fonts/preview/dovemayo.png",
+  "faces": [
+   {
+    "weight": 400,
+    "url": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2302@1.1/Dovemayo_wild.woff2",
+    "format": "woff2"
+   }
+  ],
+  "license": "눈누(noonnu.cc) 표기 기준: 개인·상업 무료, 인쇄·웹·PDF 사용 가능 — 글꼴 파일 판매·재배포는 금지(자세한 범위는 출처의 원문 확인)",
+  "source": "https://noonnu.cc"
  }
 ];

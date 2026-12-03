@@ -173,7 +173,24 @@ NC.lib = (function () {
     return fontLoading[family];
   }
 
+  /* 12/3 관장님 「상업용 글꼴을 더」: 도장 PC에서 글꼴 파일을 골라 자료실(디자인자료/글꼴)에 넣음 — 공개 사이트에는 올라가지 않음.
+     items: [{ family, label, cat, kind, desc, faces: [{ name, weight, format, file(Blob) }], preview(Blob) }] — 같은 이름이 있으면 굵기만 더함 */
+  async function addFonts(items) {
+    if (!st.dir) throw new Error('자료실(디자인자료) 폴더가 연결되어 있지 않습니다');
+    const g = await st.dir.getDirectoryHandle('글꼴', { create: true }); let meta = { fonts: [] };
+    try { meta = JSON.parse(await (await blob('글꼴/fonts.json')).text()); meta.fonts = meta.fonts || []; } catch (e) {}
+    const safe = n => String(n).replace(/[\\/:*?"<>|]/g, '_');
+    for (const it of items) {
+      let f = meta.fonts.find(x => x.family === it.family); if (!f) { f = { family: it.family, label: it.label, cat: it.cat, kind: it.kind, desc: it.desc || '상업용 · 자료실', preview: '', faces: [], added: new Date().toISOString().slice(0, 10) }; meta.fonts.push(f); }
+      for (const fc of it.faces) { const nm = safe(fc.name); await writeBlob(g, nm, fc.file); f.faces = f.faces.filter(x => x.weight !== fc.weight); f.faces.push({ file: '글꼴/' + nm, weight: fc.weight, format: fc.format }); }
+      f.faces.sort((x, y) => x.weight - y.weight);
+      if (it.preview) { const pn = safe('미리보기_' + it.family) + '.png'; await writeBlob(g, pn, it.preview); f.preview = '글꼴/' + pn; }
+    }
+    await writeBlob(g, 'fonts.json', new Blob([JSON.stringify(meta, null, 1)], { type: 'application/json' }));
+    await loadFonts(); return meta.fonts.length;
+  }
   return {
+    addFonts, hasDir: () => !!st.dir,
     fonts() { return st.fonts || []; }, ensureFont, isLibFont: fam => !!fontInfo(fam),
     st, load, url, dataURL, materialize, reset, saveMine, removeMine, readOff, writeOff, removeItems, renameMine, loadMine, listBlocks, saveBlock, removeBlock,
     mine() { return st.mine || []; },
