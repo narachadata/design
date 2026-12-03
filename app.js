@@ -1346,12 +1346,25 @@ const EMPH_KINDS = [['', '없음', '강조점 없음'], ['filled dot', '점', '�
 function listMark(k, n) { return { dot: '•', square: '▪', diamond: '◆', check: '✓', arrow: '→', dash: '–', num: n + '.', paren: `(${n})`, circle: n >= 1 && n <= 20 ? String.fromCharCode(0x245F + n) : `(${n})`, kor: (LIST_KOR[(n - 1) % 14] || '') + '.', alpha: String.fromCharCode(65 + (n - 1) % 26) + '.' }[k] || ''; }
 const listW0 = k => ({ num: 1.6, kor: 1.7, alpha: 1.6, paren: 2, circle: 1.4 }[k] || 1.1);
 const listW = el => Number(el.listInd) > 0 ? Number(el.listInd) : listW0(el.list);
-const paraOn = el => Number(el.paraGap) > 0 || Number(el.pgBefore) > 0 || !!el.list || Number(el.indL) > 0 || Number(el.indR) > 0 || Number(el.dropCap) > 1;
+/* 12/3 관장님 「문단마다 다르게」: 문단 하나하나의 설정은 부분 서식 글(html)의 문단 블록 <div data-pl·pi·pr·pt·pb·pa·ph>에 — 없으면 상자 값 */
+const PARA_ATTR = { list: 'pl', indL: 'pi', indR: 'pr', ti: 'pt', pgBefore: 'pb', paraGap: 'pa', lh: 'ph' }, PARA_KEY = { pl: 'list', pi: 'indL', pr: 'indR', pt: 'ti', pb: 'pgBefore', pa: 'paraGap', ph: 'lh' };
+const PARA_OK = { pl: v => v === 'none' || LIST_KINDS.some(x => x[0] && x[0] === v), pi: v => /^\d+(\.\d+)?$/.test(v) && v <= 60, pr: v => /^\d+(\.\d+)?$/.test(v) && v <= 60, pt: v => /^-?\d+(\.\d+)?$/.test(v) && Math.abs(v) <= 20, pb: v => /^\d+(\.\d+)?$/.test(v) && v <= 40, pa: v => /^\d+(\.\d+)?$/.test(v) && v <= 40, ph: v => /^\d+(\.\d+)?$/.test(v) && v >= 0.3 && v <= 5 };
+function paraAttrsOf(n) { let a = ''; if (!n || !n.getAttribute) return a; for (const [k, ok] of Object.entries(PARA_OK)) { const v = n.getAttribute('data-' + k); if (v != null && v !== '' && ok(v)) a += ` data-${k}="${esc(v)}"`; } return a; }
+function paraOvOf(at) { const o = {}; if (!at) return o; for (const a of Object.keys(PARA_KEY)) { const v = at[a]; if (v == null || v === '' || !PARA_OK[a](String(v))) continue; o[PARA_KEY[a]] = a === 'pl' ? String(v) : Number(v); } return o; }
+function paraProps(el, o) { const g = k => o[k] != null ? o[k] : el[k], L = g('list'); return { list: L === 'none' ? '' : (L || ''), il: Number(g('indL')) || 0, ir: Number(g('indR')) || 0, pb: Number(g('pgBefore')) || 0, pa: Number(g('paraGap')) || 0, lh: o.lh != null ? o.lh : null, ti: o.ti != null ? o.ti : null }; }
+const lwOf = (el, k) => k === el.list ? listW(el) : listW0(k);
+/* 번호: 같은 종류가 이어지면 계속, 다른 번호 종류가 나오면 1부터 (사이에 글머리 없는 문단이 있어도 이어짐 — 워드처럼). 상자 시작 번호는 상자 글머리의 첫 묶음에 */
+function listCounter(el) { let last = '', n = 0, used = false; return k => { if (last !== k) { n = (k === (el.list || '') && !used ? (Number(el.listStart) || 1) : 1) - 1; if (k === el.list) used = true; } last = k; return ++n; }; }
+const paraHasOv = el => !!(el.html && el.htmlFor === el.text && / data-p[lirtbah]="/.test(el.html));
+const paraOn = el => Number(el.paraGap) > 0 || Number(el.pgBefore) > 0 || !!el.list || Number(el.indL) > 0 || Number(el.indR) > 0 || Number(el.dropCap) > 1 || paraHasOv(el);
+/* 문단 블록(겹친 div 포함)의 정렬·문단 설정을 모으고 속 글만 꺼냄 */
+function paraUnwrap(x) { const t = document.createElement('div'); t.innerHTML = x; let n = t, al = ''; const at = {}; for (;;) { const c = [...n.childNodes].filter(y => !(y.nodeType === 3 && !y.nodeValue)); if (c.length !== 1 || c[0].nodeType !== 1 || c[0].tagName !== 'DIV') break; n = c[0]; if (n.style.textAlign) al = n.style.textAlign; for (const a of Object.keys(PARA_OK)) { const v = n.getAttribute('data-' + a); if (v != null && v !== '' && PARA_OK[a](v)) at[a] = v; } } return { al, at, body: n === t ? x : n.innerHTML }; }
 /* 부분 서식 글을 문단으로 나눔: 어느 깊이의 <br>이든, 줄 블록(<div style="text-align">) 앞뒤도 — Range로 잘라 서식(굵게·색·줄 정렬)은 그대로 */
 function paraSplit(html) {
   const t = document.createElement('div'); t.innerHTML = html;
   { const tw = document.createTreeWalker(t, NodeFilter.SHOW_TEXT), ns = []; while (tw.nextNode()) if (tw.currentNode.nodeValue.includes('\n')) ns.push(tw.currentNode); ns.forEach(n => { const parts = n.nodeValue.split('\n'), f = document.createDocumentFragment(); parts.forEach((x, i) => { if (i) f.appendChild(document.createElement('br')); if (x) f.appendChild(document.createTextNode(x)); }); n.replaceWith(f); }); }  /* 글 고칠 때 줄바꿈이 글자(\n)로 남은 부분 서식 글도 */
-  [...t.children].forEach(d => { if (d.tagName !== 'DIV') return; if (d.previousSibling && d.previousSibling.nodeName !== 'BR') d.before(document.createElement('br')); if (d.nextSibling) d.after(document.createElement('br')); });
+  t.querySelectorAll('div').forEach(d => { const l = d.lastChild; if (l && l.nodeName === 'BR') l.remove(); });  /* 블록 끝 <br>은 빈 줄이 아니라 자리표(크롬) */
+  t.querySelectorAll('div').forEach(d => { if (d.previousSibling && d.previousSibling.nodeName !== 'BR') d.before(document.createElement('br')); if (d.nextSibling) d.after(document.createElement('br')); });
   const out = [], cut = (a, br) => { const r = document.createRange(); if (a) r.setStartAfter(a); else r.setStart(t, 0); if (br) r.setEndBefore(br); else r.setEnd(t, t.childNodes.length); const d = document.createElement('div'); d.appendChild(r.cloneContents()); out.push(d.innerHTML); };
   let a = null; [...t.querySelectorAll('br')].forEach(br => { cut(a, br); a = br; }); cut(a, null); return out;
 }
@@ -1364,12 +1377,15 @@ function dropCapHTML(body, n, lh, isHtml) {
 }
 function paraHTML(el, h, isHtml) {
   if (!paraOn(el)) return h; if (!isHtml && !/\n/.test(el.text || '') && !el.list && !(Number(el.dropCap) > 1) && !(Number(el.indL) > 0) && !(Number(el.indR) > 0)) return h;
-  const ps = isHtml ? paraSplit(h) : h.split('\n'), g = Number(el.paraGap) || 0, b = Number(el.pgBefore) || 0, L = Number(el.indL) || 0, R = Number(el.indR) || 0, k = el.list || '', w = listW(el), dc = !k && Number(el.dropCap) > 1 ? Number(el.dropCap) : 0, lh = Number(el.lh) || 1.35;
-  let n = (Number(el.listStart) || 1) - 1, first = true;
-  return ps.map((x, i) => { const empty = !x.replace(/<[^>]*>|&#8203;|​|&nbsp;|\s/g, ''); let st = '', m = '', body = x || '&#8203;';
-    if (g && i < ps.length - 1) st += `margin-bottom:${g}mm;`; if (b && i > 0) st += `padding-top:${b}mm;`; if (L) st += `margin-left:${L}mm;`; if (R) st += `margin-right:${R}mm;`;
-    if (k && !empty) { n++; st += `padding-left:${w}em;text-indent:-${w}em;`; m = `<span class="lim" contenteditable="false" style="display:inline-block;width:${w}em;text-indent:0;font-style:normal">${listMark(k, n)}</span>`; if (isHtml && /^<div[^>]*>/.test(body)) { body = body.replace(/^(<div[^>]*>)/, '$1' + m); m = ''; } }
-    if (dc && first && !empty) body = dropCapHTML(body, dc, lh, isHtml); if (!empty) first = false;
+  const ps = isHtml ? paraSplit(h) : h.split('\n'), dc = Number(el.dropCap) > 1 ? Number(el.dropCap) : 0, lh0 = Number(el.lh) || 1.35, num = listCounter(el);
+  let first = true;
+  return ps.map((x, i) => { const empty = !x.replace(/<[^>]*>|&#8203;|\u200b|&nbsp;|\s/g, ''); let st = '', m = '', body = x;
+    const o = isHtml && /^<div/.test(x) ? paraOvOf(paraUnwrap(x).at) : {}, P = paraProps(el, o), k = P.list;  /* 12/3 문단마다 다른 설정 */
+    if (empty) body = /<\/div>$/.test(x) ? x.replace(/((<\/div>)+)$/, '&#8203;$1') : x + '&#8203;';
+    if (P.pa && i < ps.length - 1) st += `margin-bottom:${P.pa}mm;`; if (P.pb && i > 0) st += `padding-top:${P.pb}mm;`; if (P.il) st += `margin-left:${P.il}mm;`; if (P.ir) st += `margin-right:${P.ir}mm;`; if (P.lh != null) st += `line-height:${P.lh};`;
+    if (k && !empty) { const w = lwOf(el, k); st += `padding-left:${w}em;text-indent:-${w}em;`; m = `<span class="lim" contenteditable="false" style="display:inline-block;width:${w}em;text-indent:0;font-style:normal">${listMark(k, num(k))}</span>`; if (isHtml && /^<div[^>]*>/.test(body)) { body = body.replace(/^((<div[^>]*>)+)/, '$1' + m); m = ''; } }
+    else if (P.ti != null) st += `text-indent:${P.ti}em;`;
+    if (dc && first && !empty && !k) body = dropCapHTML(body, dc, P.lh || lh0, isHtml); if (!empty) first = false;
     return `<div class="pgp" style="${st}">${m}${body}</div>`; }).join('');
 }
 function nobrPhone(h) { return /\d-\d/.test(h) ? h.replace(/(\d{2,4}-\d{3,4}-\d{4})/g, '<span class="nobr">$1</span>') : h; }
@@ -1379,12 +1395,16 @@ function startEdit(dom, ev) {
   { const el0 = find(dom.dataset.id); if (el0 && (/\{(쪽|전체쪽|디데이:|남은날:)/.test(el0.text || '') || MM_TEST.test(el0.text || ''))) dom.innerHTML = el0.html && el0.htmlFor === el0.text ? el0.html : esc(el0.text); } /* 쪽 번호·D-day 자리는 원문으로 편집 */
   editing = dom; dom.contentEditable = 'true'; dom.classList.add('editing'); dom.focus(); try { document.execCommand('styleWithCSS', false, true); } catch (e) {}
   // 누른 자리에 커서 (새 글 상자처럼 위치가 없으면 전체 선택)
+  const el1 = find(dom.dataset.id), pon = !!(el1 && el1.type === 'text' && paraOn(el1) && !el1.vertical); const pfl = () => { try { paraFlat(dom); paraLive(dom, el1); } catch (e) { console.warn(e); } };  /* 12/3 글머리표·여백·간격도 고치는 동안 그대로 보임 */
+  if (pon && !preset) pfl();  /* 문단 모양을 먼저 그려야 누른 자리에 커서가 정확히 */
   let r = preset || (ev && document.caretRangeFromPoint ? document.caretRangeFromPoint(ev.clientX, ev.clientY) : null);  /* 단락 칸을 풀었으면 미리 계산한 자리 */
   if (!r || !dom.contains(r.startContainer)) { r = document.createRange(); r.selectNodeContents(dom); }
-  const s = getSelection(); s.removeAllRanges(); s.addRange(r); renderOverlay(); showTextBar();
+  const s = getSelection(); s.removeAllRanges(); s.addRange(r); savedRange = r.cloneRange();
+  if (pon && preset) pfl();
+  renderOverlay(); showTextBar(); paraModeUI();
 }
 function endEdit() {
-  if (!editing) return; selSpans = null; savedRange = null; selModeOff(); const dom = editing; editing = null; hideTextBar(); const el = find(dom.dataset.id); dom.querySelectorAll('.wrapf').forEach(n => n.remove());
+  if (!editing) return; selSpans = null; savedRange = null; selModeOff(); { const i9 = $('#inspector'); if (i9) i9.classList.remove('paramode'); } const dom = editing; dom._pf = false; editing = null; hideTextBar(); const el = find(dom.dataset.id); dom.querySelectorAll('.wrapf').forEach(n => n.remove());
   const t = domText(dom); const html = richHTML(dom); dom.contentEditable = 'false'; dom.classList.remove('editing');
   const fresh = el && freshText === el.id; freshText = null; // 방금 만든 글 상자: 넣은 글자까지 한 번의 실행 취소로
   if (el && !t.trim()) { page().els = page().els.filter(x => x !== el); sel = sel.filter(id => id !== el.id); if (fresh && hptr > 0) { hist.length = hptr; histMeta.length = hptr; hptr--; markDirty(); } else commit(); rerender(); return; } // 비운 글 상자는 지움 (Figma와 같음)
@@ -1396,7 +1416,7 @@ let freshText = null;
 // 편집 상자의 실제 글자 (text-transform 대문자 등 화면 변형 없이, 줄바꿈 유지)
 function domText(dom) { let out = '', nl = false; const add = t => { if (nl && out && !out.endsWith('\n')) out += '\n'; nl = false; out += t; }; const walk = (n, first) => { if (n.nodeType === 3) { if (n.nodeValue) add(n.nodeValue); return; } if (n.nodeType !== 1) return; if (n.tagName === 'BR') { nl = false; out += '\n'; return; } const block = /^(DIV|P|LI|H[1-6]|TR)$/.test(n.tagName); if (block) { if (out && !out.endsWith('\n')) out += '\n'; nl = false; } n.childNodes.forEach(c => walk(c)); if (block) nl = true; }; dom.childNodes.forEach(c => walk(c)); return out.replace(/\n+$/, ''); }  /* 12/3: 「줄 블록 뒤에 이어지는 글」도 새 줄로 (줄만 정렬하면 생김) */
 // 편집 상자 내용을 안전한 최소 마크업으로: b·i·u·s·br + span(색·크기·굵기·기울임·밑줄·취소선). 서식이 없으면 '' 반환
-function richHTML(dom) {
+function richHTML(dom, always) {
   const out = []; let formatted = false;
   const styleOf = n => { const st = n.style || {}, o = []; const tag = n.tagName;
     const fw = st.fontWeight; if (fw && /^[1-9]00$/.test(fw)) o.push('font-weight:' + fw); else if (tag === 'B' || tag === 'STRONG' || (fw && (fw === 'bold' || fw === 'bolder'))) o.push('font-weight:700'); else if (fw && (fw === 'normal' || fw === 'lighter')) o.push('font-weight:400');  /* 12/3 고른 글자 굵기(100~900) 그대로 */
@@ -1422,7 +1442,8 @@ function richHTML(dom) {
     const tag = n.tagName; if (tag === 'BR') { pend = false; out.push('<br>'); return; }
     const block = /^(DIV|P|LI|H[1-6]|TR|UL|OL)$/.test(tag);
     const al = block ? String((n.style && n.style.textAlign) || n.getAttribute('align') || '').toLowerCase().replace('start', 'left').replace('end', 'right') : '';
-    if (block && /^(left|center|right|justify)$/.test(al)) { pend = false; formatted = true; out.push(`<div style="text-align:${al}">`); n.childNodes.forEach(c => walk(c)); pend = false; out.push('</div>'); return; }
+    const pa = tag === 'DIV' ? paraAttrsOf(n) : '', alOk = /^(left|center|right|justify)$/.test(al);  /* 12/3 문단마다 다른 설정(data-p…)도 그 문단 블록에 */
+    if (block && (alOk || pa)) { if (out.length && !/<br>$|<\/div>$/.test(out[out.length - 1])) out.push('<br>'); pend = false; formatted = true; out.push(`<div${alOk ? ` style="text-align:${al}"` : ''}${pa}>`); n.childNodes.forEach(c => walk(c)); pend = false; out.push('</div>'); return; }
     if (block && out.length && !/<br>$|<\/div>$/.test(out[out.length - 1])) out.push('<br>');
     if (block) pend = false;
     const st = block ? '' : styleOf(n); if (st) { formatted = true; put(`<span style="${esc(st)}">`); }
@@ -1431,7 +1452,7 @@ function richHTML(dom) {
     if (block) pend = true;
   };
   dom.childNodes.forEach(c => walk(c, true));
-  let h = out.join('').replace(/(<br>)+$/, ''); return formatted ? h : '';
+  let h = out.join('').replace(/(<br>)+$/, ''); return formatted || always ? h : '';
 }
 // 상자 전체에 켜고 끌 때, 부분 서식 중 같은 속성은 지움
 function stripRich(el, prop) { if (!el.html) return; const d = document.createElement('div'); d.innerHTML = el.html; d.querySelectorAll('span').forEach(sp => { if (prop === 'bold') sp.style.fontWeight = ''; if (prop === 'italic') sp.style.fontStyle = ''; if (prop === 'underline' || prop === 'strike') { const keep = (sp.style.textDecoration || '').split(' ').filter(x => x && x !== (prop === 'underline' ? 'underline' : 'line-through')); sp.style.textDecoration = keep.join(' '); } if (prop === 'color') sp.style.color = ''; if (prop === 'size') sp.style.fontSize = ''; }); const h = richHTML(d); if (h) el.html = h; else { delete el.html; delete el.htmlFor; } }
@@ -1472,7 +1493,7 @@ function hideTextBar() { const b = $('#textBar'); if (b) b.hidden = true; }
 function placeTextBar() { const b = $('#textBar'); if (!b || !editing) return; const r = editing.getBoundingClientRect(); b.style.left = Math.max(8, Math.min(r.left, innerWidth - b.offsetWidth - 8)) + 'px'; const tb = $('#stage .toolbar'), minTop = tb ? tb.getBoundingClientRect().bottom + 6 : 60, want = r.top - b.offsetHeight - 10; b.style.top = (want >= minTop ? want : Math.min(innerHeight - b.offsetHeight - 8, r.bottom + 10)) + 'px'; } /* 위 도구 막대와 겹치면 글 상자 아래로 */
 function updTextBar() { const b = $('#textBar'); if (!b || !editing) return; try { const s0 = getSelection(), an = s0.rangeCount && editing.contains(s0.anchorNode) ? (s0.anchorNode.nodeType === 1 ? s0.anchorNode : s0.anchorNode.parentElement) : editing, cs = getComputedStyle(an), fam = cs.fontFamily.split(',')[0].replace(/["']/g, '').trim(), fb = b.querySelector('.tb-font'); if (fb) { fb.dataset.cur = fam; fb.querySelector('span').textContent = fontLabel(fam); fb.style.fontFamily = `'${fam}'`; } let bl = an; while (bl && bl !== editing && !(bl.style && bl.style.textAlign)) bl = bl.parentElement; const al = (bl && bl !== editing ? bl.style.textAlign : getComputedStyle(editing).textAlign).replace('start', 'left').replace('end', 'right'); b.querySelectorAll('.tb-al').forEach(x => x.classList.toggle('on', x.dataset.tf === 'al:' + al)); } catch (e) {} Object.entries(FMT_CMD).forEach(([k, c]) => { const x = b.querySelector(`[data-tf="${k}"]`); try { x.classList.toggle('on', document.queryCommandState(c)); } catch (e) {} }); $$('#inspector [data-tfi]').forEach(x => { try { x.classList.toggle('on', document.queryCommandState(FMT_CMD[x.dataset.tfi])); } catch (e) {} }); }
 document.addEventListener('selectionchange', () => { if (!editing) return; updTextBar(); const s = getSelection(); if (!(s.rangeCount && editing.contains(s.anchorNode) && document.activeElement === editing)) return;
-  const r = s.getRangeAt(0); if (selSpans && !(selSpans.every(x => x.isConnected) && r.toString() === selSpans.map(x => x.textContent).join(''))) selSpans = null; savedRange = r.cloneRange(); selModeUI(); });
+  const r = s.getRangeAt(0); if (selSpans && !(selSpans.every(x => x.isConnected) && r.toString() === selSpans.map(x => x.textContent).join(''))) selSpans = null; savedRange = r.cloneRange(); selModeUI(); paraModeUI(); });
 /* 12/3 관장님 「팝업과 오른쪽 '글자' 설정이 같은 방식으로」: 글 고치는 중 블럭을 씌웠으면 오른쪽 글자 설정(글꼴·크기·굵기·B I U S·자간·색·정렬)도 고른 글자에만.
    블럭을 풀거나(커서만) 글 고치기를 끝내면 다시 상자 전체에. 패널 칸으로 초점이 옮겨 가도 고른 곳은 파란 칠로 남겨 보여 줌 */
 let selSpans = null;
@@ -1537,6 +1558,66 @@ function sxSel(f) {
   else { sp = document.createElement('span'); sp.appendChild(r.extractContents()); r.insertNode(sp); const k = Math.round(Math.max(0.5, Math.min(2, f)) * 100) / 100; sxFit(sp, k); const nr = document.createRange(); nr.selectNodeContents(sp); sel.removeAllRanges(); sel.addRange(nr); }
   editing.dispatchEvent(new Event('input', { bubbles: true })); toast(`고른 글자 장평 ${sp && sp.isConnected ? Math.round(sxOf(sp) * 100) || 100 : 100}%`);
 }
+/* 12/3 관장님 「문단마다 다르게 설정」 (한글·워드의 문단 모양처럼): 글 고치는 중 커서가 있는 문단(드래그하면 걸친 문단들)에만
+   정렬·줄 간격·문단 위/아래·왼쪽/오른 여백·첫 줄 들여·글머리 기호를 바꿈. 고치는 글을 「한 문단 = 한 블록(div)」으로 펴고(paraFlat),
+   설정은 블록의 data-p…에(저장 글에도 그대로), 화면은 paraLive가 바로 그려 줌. Enter로 새 문단을 만들면 앞 문단 설정을 이어받음 */
+const PARA_BTN = '[data-setv^="list:"], [data-setv^="lh:"], [data-setv^="align:"]', PARA_IN = 'input[data-k="lh"], input[data-k="pgBefore"], input[data-k="paraGap"], input[data-k="indL"], input[data-k="indR"], input[data-k="ti"]';
+const paraDivs = dom => [...dom.children].filter(d => d.tagName === 'DIV' && !d.classList.contains('wrapf'));
+function paraIsFlat(dom) { let any = false; for (const n of dom.childNodes) { if (n.nodeType === 1 && n.classList.contains('wrapf')) continue; if (n.nodeType === 3 && !n.nodeValue) continue; if (n.nodeType !== 1 || n.tagName !== 'DIV' || n.classList.contains('txw') || n.querySelector('div') || /\n/.test(n.textContent)) return false; const brs = n.querySelectorAll('br'); if (brs.length > 1 || (brs.length === 1 && brs[0] !== n.lastChild)) return false; any = true; } return any; }
+function paraFlat(dom) {
+  const s = getSelection(), r0 = s.rangeCount && dom.contains(s.getRangeAt(0).startContainer) && dom.contains(s.getRangeAt(0).endContainer) ? s.getRangeAt(0) : savedRange && dom.contains(savedRange.startContainer) && dom.contains(savedRange.endContainer) ? savedRange : null;
+  let mk = false; if (r0) { try { const b = r0.cloneRange(), a = r0.cloneRange(); b.collapse(false); a.collapse(true); b.insertNode(document.createTextNode('')); a.insertNode(document.createTextNode('')); mk = true; } catch (e) {} }  /* 커서 자리를 보이지 않는 표시 글자로 기억 */
+  const wf = [...dom.querySelectorAll(':scope > .wrapf')]; wf.forEach(n => n.remove());
+  const parts = paraSplit(richHTML(dom, true));
+  dom.innerHTML = parts.map(p => { const u = paraUnwrap(p), at = Object.entries(u.at).map(([a, v]) => ` data-${a}="${esc(v)}"`).join(''); return `<div${u.al ? ` style="text-align:${u.al}"` : ''}${at}>${u.body || '<br>'}</div>`; }).join('') || '<div><br></div>';
+  wf.reverse().forEach(n => dom.prepend(n));
+  const pos = []; if (mk) for (const ch of ['', '']) { const tw = document.createTreeWalker(dom, NodeFilter.SHOW_TEXT); let t; while ((t = tw.nextNode())) { const i = t.nodeValue.indexOf(ch); if (i >= 0) { t.nodeValue = t.nodeValue.slice(0, i) + t.nodeValue.slice(i + 1); pos.push([t, i]); break; } } }
+  paraDivs(dom).forEach(d => { if (!d.textContent.replace(/[​]/g, '') && !d.querySelector('br')) d.appendChild(document.createElement('br')); });
+  dom._pf = true; selSpans = null;
+  if (pos.length === 2) { const nr = document.createRange(); try { nr.setStart(pos[0][0], pos[0][1]); nr.setEnd(pos[1][0], pos[1][1]); savedRange = nr.cloneRange(); if (document.activeElement === dom) { s.removeAllRanges(); s.addRange(nr); } } catch (e) {} }
+}
+function paraTargets(noFlat) {
+  const dom = editing; if (!dom) return []; if (!(dom._pf && paraIsFlat(dom))) { if (noFlat) return []; paraFlat(dom); }
+  const ds = paraDivs(dom), r = savedRange && dom.contains(savedRange.startContainer) ? savedRange : null; if (!r) return ds.slice(0, 1);
+  const out = ds.filter(d => { try { if (!r.intersectsNode(d)) return false; if (!r.collapsed && d.contains(r.endContainer) && !d.contains(r.startContainer)) { const q = document.createRange(); q.setStart(d, 0); q.setEnd(r.endContainer, r.endOffset); if (!q.toString().replace(/​/g, '')) return false; } return true; } catch (e) { return false; } });  /* 다음 문단 맨 앞까지 끌린 블럭은 그 문단 빼고 */
+  if (out.length) return out; const i = r.startContainer === dom ? Math.min(r.startOffset, ds.length - 1) : 0; return ds[i] ? [ds[i]] : [];
+}
+function paraLive(dom, el) {
+  if (!dom || !el || !dom._pf) return; const ds = paraDivs(dom), num = listCounter(el);
+  ds.forEach((d, i) => { const P = paraProps(el, paraOvOf(d.dataset)), st = d.style, empty = !d.textContent.replace(/[\s​]/g, '');
+    st.marginLeft = P.il ? P.il + 'mm' : ''; st.marginRight = P.ir ? P.ir + 'mm' : ''; st.paddingTop = P.pb && i ? P.pb + 'mm' : ''; st.marginBottom = P.pa && i < ds.length - 1 ? P.pa + 'mm' : ''; st.lineHeight = P.lh != null ? String(P.lh) : '';
+    if (P.list && !empty) { const w = lwOf(el, P.list); d.setAttribute('data-m', listMark(P.list, num(P.list))); st.setProperty('--lw', w + 'em'); st.paddingLeft = w + 'em'; st.textIndent = -w + 'em'; }
+    else { d.removeAttribute('data-m'); st.removeProperty('--lw'); st.paddingLeft = ''; st.textIndent = P.ti != null ? P.ti + 'em' : ''; }
+    if (!d.getAttribute('style')) d.removeAttribute('style'); });
+}
+function paraSet(k, v) {
+  const el = editing && find(editing.dataset.id); if (!el || el.type !== 'text') return false; const ds = paraTargets(); if (!ds.length) return false;
+  ds.forEach(d => { if (k === 'align') { d.style.textAlign = v === (el.align || 'left') ? '' : v; if (!d.getAttribute('style')) d.removeAttribute('style'); return; }
+    const a = PARA_ATTR[k]; let val;
+    if (k === 'list') val = (v || '') === (el.list || '') ? null : (v || 'none');
+    else val = Math.abs(Number(v) - (Number(el[k]) || (k === 'lh' ? 1.35 : 0))) < 1e-6 ? null : Math.round(Number(v) * 1000) / 1000;  /* 상자 값과 같으면 문단 설정을 지움(상자를 따름) */
+    if (val == null) d.removeAttribute('data-' + a); else d.setAttribute('data-' + a, String(val)); });
+  editing.dispatchEvent(new Event('input', { bubbles: true })); paraModeUI();
+  if (!editing._ptold) { editing._ptold = 1; toast(ds.length > 1 ? `고른 문단 ${ds.length}개에만 적용했습니다 — 상자 전체는 「상자 전체로」` : '커서가 있는 문단에만 적용했습니다 — 상자 전체는 「상자 전체로」'); }
+  return true;
+}
+function paraModeUI() {
+  const ins = $('#inspector'); if (!ins) return; const el = editing && find(editing.dataset.id), on = !!(el && el.type === 'text' && !el.vertical); ins.classList.toggle('paramode', on); if (!on) return;
+  const ds = paraTargets(true), d = ds[0], P = paraProps(el, d ? paraOvOf(d.dataset) : {});
+  const nt = ins.querySelector('.paranote b'); if (nt) nt.textContent = ds.length > 1 ? `고른 문단 ${ds.length}개에만` : '커서가 있는 문단에만';
+  ins.querySelectorAll('[data-setv^="list:"]').forEach(b => { const x = b.dataset.setv === 'list:' + JSON.stringify(P.list); b.classList.toggle('on', x); b.setAttribute('aria-pressed', x); });
+  const lh = P.lh != null ? P.lh : Number(el.lh) || 1.35; ins.querySelectorAll('[data-setv^="lh:"]').forEach(b => b.classList.toggle('on', Math.abs(Number(b.dataset.setv.slice(3)) - lh) < 0.001));
+  const al = (d && d.style.textAlign) || el.align || 'left'; ins.querySelectorAll('[data-setv^="align:"]').forEach(b => b.classList.toggle('on', b.dataset.setv === 'align:' + JSON.stringify(al)));
+  const vals = { lh, pgBefore: P.pb, paraGap: P.pa, indL: P.il, indR: P.ir, ti: P.ti != null ? P.ti : Number(el.ti) || 0 };
+  Object.entries(vals).forEach(([k, v]) => ins.querySelectorAll(`input[data-k="${k}"]`).forEach(x => { if (document.activeElement !== x) x.value = v; }));
+}
+document.addEventListener('mousedown', e => { if (!editing) return; const t = e.target; if (t.closest && t.closest('#inspector') && t.closest(PARA_BTN)) e.preventDefault(); }, true);  /* 눌러도 글 고치기·커서가 그대로 */
+document.addEventListener('click', e => { if (!editing) return; const b = e.target.closest && e.target.closest(PARA_BTN); if (!b || !b.closest('#inspector')) return; e.preventDefault(); e.stopImmediatePropagation();
+  const sv = b.dataset.setv, i = sv.indexOf(':'), k = sv.slice(0, i); let v; try { v = JSON.parse(sv.slice(i + 1)); } catch (er) { v = sv.slice(i + 1); } paraSet(k, v); }, true);
+document.addEventListener('input', e => { const t = e.target; if (!editing || !t.matches || !t.matches(PARA_IN) || !t.closest('#inspector')) return; e.stopImmediatePropagation(); if (t.value === '' || !isFinite(Number(t.value))) return; const v = Number(t.value); $('#inspector').querySelectorAll(`input[data-k="${t.dataset.k}"]`).forEach(x => { if (x !== t) x.value = v; }); paraSet(t.dataset.k, v); }, true);
+document.addEventListener('change', e => { const t = e.target; if (!editing || !t.matches || !t.matches(PARA_IN) || !t.closest('#inspector')) return; e.stopImmediatePropagation(); if (t.value !== '' && isFinite(Number(t.value))) paraSet(t.dataset.k, Number(t.value)); if (editing) { editing.focus({ preventScroll: true }); restoreSel(); } }, true);
+/* 상자 전체에 문단 설정을 바꾸면(글 고치는 중이 아닐 때) 그 설정의 문단별 값은 지움 — 모든 문단이 같게 */
+function paraStrip(el, a) { if (!el.html || el.htmlFor !== el.text || !el.html.includes('data-' + a + '=')) return; const d = document.createElement('div'); d.innerHTML = el.html; d.querySelectorAll(`div[data-${a}]`).forEach(x => x.removeAttribute('data-' + a)); const h = richHTML(d); if (h) el.html = h; else { delete el.html; delete el.htmlFor; } }
 /* 12/3 팀장님 「블럭 씌운 행만 정렬」: 커서가 있는 줄·드래그한 줄들만 정렬 (상자 전체 정렬은 그대로) */
 function alignSel(a) {
   if (!editing) return; editing.focus({ preventScroll: true }); if (savedRange && !(getSelection().rangeCount && editing.contains(getSelection().anchorNode))) restoreSel();
@@ -1589,11 +1670,12 @@ function snugText(el) {
 }
 // 글 상자 높이 맞추기: 위쪽 정렬이면 내용 높이로(늘고 줄어듦), 중앙·아래 정렬이면 내용보다 작을 때만 늘림
 function fitTextH(d, el, growOnly) { if (el.sizing === 'fixed') return null; const mh = d.style.minHeight; d.style.minHeight = '0'; const ch = r1(d.offsetHeight / MM * (el.sy && Number(el.sy) !== 100 ? Number(el.sy) / 100 : 1)); d.style.minHeight = mh; const top = !el.valign || el.valign === 'top'; if (top && !growOnly ? Math.abs(ch - el.h) > 0.05 : ch > el.h + 0.05) return Math.max(2, ch); return null; }
-$('#canvas').addEventListener('input', e => { if (editing && e.target === editing) { const el = find(editing.dataset.id); if (el) { if (el.sizing === 'autow') { autoWidth(editing, el); renderOverlay(); } const hh = fitTextH(editing, el); if (hh != null) { el.h = hh; editing.style.minHeight = hh + 'mm'; renderOverlay(); placeTextBar(); } } } });
+$('#canvas').addEventListener('input', e => { if (editing && e.target === editing) { const el = find(editing.dataset.id); if (el) { if (editing._pf) paraLive(editing, el); if (el.sizing === 'autow') { autoWidth(editing, el); renderOverlay(); } const hh = fitTextH(editing, el); if (hh != null) { el.h = hh; editing.style.minHeight = hh + 'mm'; renderOverlay(); placeTextBar(); } } } });
 // 붙여넣기는 글자만 (다른 곳 서식·글꼴이 섞여 들어오지 않게)
 $('#canvas').addEventListener('paste', e => { if (!editing || !editing.contains(e.target)) return; e.preventDefault(); const t = (e.clipboardData || window.clipboardData).getData('text/plain'); document.execCommand('insertText', false, t); });
 $('#canvas').addEventListener('blur', e => { if (!(editing && e.target === editing && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('#textBar, #mmKMenu, #fpPop, #ctxMenu, #scPop, #fszPop')))) return;
-  if (e.relatedTarget && e.relatedTarget.matches && e.relatedTarget.matches(SEL_IN) && e.relatedTarget.closest('#inspector') && selActive()) return;  /* 12/3 블럭 글자 서식을 패널 칸에서 */
+  if (e.relatedTarget && e.relatedTarget.matches && e.relatedTarget.matches(SEL_IN) && e.relatedTarget.closest('#inspector') && selActive()) return;
+  if (e.relatedTarget && e.relatedTarget.matches && e.relatedTarget.matches(PARA_IN) && e.relatedTarget.closest('#inspector')) return;  /* 12/3 문단 설정 칸(여백·간격)에 숫자를 넣는 동안도 */  /* 12/3 블럭 글자 서식을 패널 칸에서 */
   /* 11/26 포스터 조: 글 고치는 중 오른쪽 패널 단추를 누르면 blur에서 바로 끝내며 패널을 다시 그려 누른 단추가 사라짐(첫 클릭이 먹히지 않음·innerHTML 오류) → 패널 안이면 그 클릭이 끝난 뒤 끝냄 */
   const rt = e.relatedTarget; if (rt && rt.closest && rt.closest('#inspector, #sidebody')) { let tm = 0; const done = () => { document.removeEventListener('click', done, true); clearTimeout(tm); setTimeout(() => { if (editing) endEdit(); }, 0); }; document.addEventListener('click', done, true); tm = setTimeout(done, 500); return; }
   endEdit(); }, true);
@@ -5447,7 +5529,7 @@ function renderInspector() {
       <div class="grid2">${F('밑줄 두께', 'ulW', Number(el.ulW) || 0, { type: 'slider', min: 0, max: 6, step: 0.25, unit: 'pt', def: 0 })}${F('밑줄 위치', 'ulOff', el.ulOff == null || el.ulOff === '' ? 0.12 : el.ulOff, { type: 'slider', min: -0.1, max: 0.6, step: 0.01, unit: 'em', def: 0.12 })}</div>
       <div class="pk-lb">강조점 (드러냄표) <small>상자 전체 — 일부만은 글자를 골라 위 「강조점」</small></div>${vpick('emph', el.emph || '', EMPH_KINDS.map(([v, t, tip]) => [v, `<span class="emic" style="${v ? `text-emphasis:${v};text-emphasis-position:over right` : ''}">가</span>`, t, tip]), 'sm ems')}
       <p class="hint" style="margin:2px 0 0">기울기는 기울임체가 없는 한글 글꼴을 비스듬히 눕힐 때(가짜 기울임) 씁니다. 세로 비율·기울기는 글 상자 전체에, 밑줄 두께 0은 글꼴 기본입니다.</p></details>
-    <div class="isub">문단 모양 <small>한글·워드처럼 — 상자 안 모든 문단</small></div>
+    <div class="isub">문단 모양 <small class="pn-box">상자 안 모든 문단 · 글을 고치는 중엔 커서가 있는 문단만</small></div><div class="paranote"><span>¶ <b>커서가 있는 문단에만</b> 적용 중 — 정렬·줄 간격·문단 위아래·여백·첫 줄·글머리표</span><button type="button" class="btn sm" data-selall title="글 고치기를 끝내고 글 상자 전체에 적용">상자 전체로</button></div>
     <div class="row pk-row"><div><div class="pk-lb">정렬</div>${vpick('align', el.align, [['left', VIC.al('left'), '', '왼쪽 정렬'], ['center', VIC.al('center'), '', '가운데 정렬'], ['right', VIC.al('right'), '', '오른쪽 정렬'], ['justify', VIC.al('justify'), '', '양쪽 정렬 (줄 끝을 반듯하게)']], 'sm')}</div><div><div class="pk-lb">상자 안 위치</div>${vpick('valign', el.valign || 'top', [['top', VIC.va('top'), '', '위에 붙임'], ['middle', VIC.va('middle'), '', '가운데'], ['bottom', VIC.va('bottom'), '', '아래에 붙임']], 'sm')}</div></div>
     ${F('줄 간격', 'lh', el.lh, { type: 'slider', min: 0.6, max: 3, step: 0.05, def: 1.35 })}<div class="tfq"><span>줄 간격</span>${[1, 1.15, 1.35, 1.5, 1.8, 2].map(v => `<button type="button" data-setv="lh:${v}" class="${Math.abs((Number(el.lh) || 1.35) - v) < 0.001 ? 'on' : ''}" title="줄 간격 ${v}배${v === 1.35 ? ' (기본)' : ''}">${v}</button>`).join('')}</div>
     <div class="grid2">${F('문단 위', 'pgBefore', Number(el.pgBefore) || 0, { type: 'slider', min: 0, max: 10, step: 0.5, unit: 'mm', def: 0 })}${F('문단 아래', 'paraGap', Number(el.paraGap) || 0, { type: 'slider', min: 0, max: 10, step: 0.5, unit: 'mm', def: 0 })}</div>
@@ -5456,7 +5538,7 @@ function renderInspector() {
     <div class="pk-lb">글머리 기호 · 번호 <small>Enter로 나눈 문단마다</small></div><div class="pk lists">${LIST_KINDS.map(([v, t, tip]) => `<button type="button" class="pk-b${(el.list || '') === v ? ' on' : ''}" data-setv="list:${esc(JSON.stringify(v))}" title="${esc(tip)}" aria-pressed="${(el.list || '') === v}"><span class="pk-t">${esc(t)}</span></button>`).join('')}</div>
     ${el.list ? `<div class="grid2">${/num|paren|circle|kor|alpha/.test(el.list) ? F('시작 번호', 'listStart', Number(el.listStart) || 1, { type: 'number', step: 1, min: 1 }) : '<div></div>'}${F('기호 칸', 'listInd', listW(el), { type: 'slider', min: 0.6, max: 4, step: 0.1, unit: 'em', def: listW0(el.list) })}</div>` : ''}
     <div class="pk-lb">첫 글자 크게 <small>소식지·인사말 첫 문단</small></div>${vpick('dropCap', Number(el.dropCap) > 1 ? Number(el.dropCap) : 0, [[0, '', '없음', '첫 글자 크게 없음'], [2, '', '2줄', '첫 글자를 2줄 높이로'], [3, '', '3줄', '첫 글자를 3줄 높이로']], 'sm')}
-    <p class="hint" style="margin:2px 0 8px">글머리표·문단 위아래 간격·여백·첫 글자 크게는 글을 고치는 동안 잠시 숨고, 고치기를 마치면 다시 보입니다. 글머리표를 쓰면 첫 글자 크게는 쉽니다.</p>
+    <p class="hint" style="margin:2px 0 8px"><b>문단마다 다르게</b>: 글자를 두 번 눌러 고치면서 바꿀 문단에 커서를 두고(여러 문단은 드래그) 위 설정을 누르면 그 문단에만 적용됩니다. 글 상자만 고른 채 바꾸면 모든 문단에. Enter로 만든 새 문단은 앞 문단 설정을 이어받습니다. 첫 글자 크게는 상자 전체 설정이고 고치는 동안 잠시 숨습니다.</p>
     ${tboxHTML(el)}
     ${F('혼합 모드', 'blend', el.blend || 'normal', { type: 'select', options: [['normal', '보통'], ['multiply', '곱하기'], ['screen', '스크린'], ['overlay', '오버레이'], ['difference', '차이']] })}
     <h3>채우기</h3>${fillBlock}${(el.fillType || 'solid') === 'solid' ? `${F('글자 색', 'color', el.color, { type: 'color' })}${sw('color', el.color)}` : ''}
@@ -5582,7 +5664,7 @@ function renderInspector() {
     } else h += `<p class="hint">${k === 'anim' ? '고르면 영상에서 이 요소가 그 방식으로 나타납니다.' + (el.type === 'text' ? ' 타자기·한 글자씩·단어씩·한 줄씩은 글자에만 있는 효과예요.' : '') : k === 'animOut' ? '고르면 장면이 끝날 때 이 방식으로 사라집니다.' : k === 'animLoop' ? '고르면 나타난 뒤 계속 움직입니다 (두근두근·둥실둥실 등).' : '고르면 사진이 천천히 확대·이동합니다.'}</p>`;
   }
   h += `<h3>동작</h3><div class="row"><button class="btn sm" id="iDup">복제</button><button class="btn sm" id="iFront">맨 앞</button><button class="btn sm" id="iBack">맨 뒤</button><button class="btn sm danger" id="iDel">삭제</button></div>`;
-  ins.innerHTML = h;
+  ins.innerHTML = h; if (editing) paraModeUI();
   ins.onmousedown = e => { if ((e.target.closest('[data-tfi]') || e.target.closest('[data-setv^="align:"]')) && editing) e.preventDefault(); };
   ins.onclick = async e => {
     const at = e.target.closest('[data-atab]'); if (at) { animTab = at.dataset.atab; renderInspector(); return; }
@@ -5698,7 +5780,7 @@ function tblAct(el, a) {
 function tblCellSet(el, k, v) { if (el.locked) return; tblNorm(el); const rg = tblRange(el); if (!rg) return; for (let i = rg.r0; i <= rg.r1; i++) for (let j = rg.c0; j <= rg.c1; j++) { const key = i + ',' + j, o = Object.assign({}, el.cs[key]); if (k === 'fs') { const f = Number(v); if (isFinite(f) && f >= 3 && f <= 200 && Math.abs(f - Number(el.size)) > 0.01) o.fs = f; else delete o.fs; } else if (v && TBL_HEX(v)) o[k] = v; else delete o[k]; if (Object.keys(o).length) el.cs[key] = o; else delete el.cs[key]; } }
 /* 지금 고른 칸들을 화면에서 표시만 (다시 그리지 않음 — 누르는 중에 화면을 바꾸면 끌기가 끊김) */
 function tblPaintSel(id) { const el = find(id), dom = $('#canvas') && $('#canvas').querySelector(`[data-id="${id}"]`); if (!el || !dom) return; const rg = tblSel && tblSel.id === id ? tblRange(el) : null; dom.querySelectorAll('td').forEach(td => { const r = +td.dataset.r, c = +td.dataset.c; td.classList.toggle('tsel', !!rg && r >= rg.r0 && r <= rg.r1 && c >= rg.c0 && c <= rg.c1); }); }
-function setK(obj, k, v) { if (obj && obj.type === 'tbl' && (k === 'tc.color' || k === 'tc.bg' || k === 'tc.fs')) { tblCellSet(obj, k.slice(3), v); return; } if (obj && obj.type === 'tbl' && (k === 'head' || k === 'tblZebra')) { if (k === 'head') obj.head = v === true || v === 'true' || v === 'on' || v === 1 ? 1 : 0; else obj.zebra = v === true || v === 'true' || v === 'on' ? (obj.zebraC || '#F3F4F7') : ''; return; } if (obj && obj.type === 'tbl' && k === 'zebra') obj.zebraC = v; if (obj && (obj.type === 'cal' || obj.type === 'mini') && /^s\./.test(k)) obj.sUser = Object.assign({}, obj.sUser, { [k.slice(2)]: 1 });  /* 달력 모양 중 사용자가 바꾼 것 — 테마·달을 바꿔도 남김 */ if (k === 'size' && obj && obj.fitText && Number(v) > 0) { obj.fitMax = Number(v); fitCache.delete(obj.id); } /* 자동 맞춤 글자: 고른 크기가 새 최대 */ const ks = k.split('.'); let a = obj; for (let i = 0; i < ks.length - 1; i++) { if (a[ks[i]] == null) a[ks[i]] = ks[i + 1].match(/^\d+$/) ? [] : {}; a = a[ks[i]]; } a[ks[ks.length - 1]] = v; }
+function setK(obj, k, v) { if (obj && obj.type === 'text' && PARA_ATTR[k] && !editing) paraStrip(obj, PARA_ATTR[k]); if (obj && obj.type === 'tbl' && (k === 'tc.color' || k === 'tc.bg' || k === 'tc.fs')) { tblCellSet(obj, k.slice(3), v); return; } if (obj && obj.type === 'tbl' && (k === 'head' || k === 'tblZebra')) { if (k === 'head') obj.head = v === true || v === 'true' || v === 'on' || v === 1 ? 1 : 0; else obj.zebra = v === true || v === 'true' || v === 'on' ? (obj.zebraC || '#F3F4F7') : ''; return; } if (obj && obj.type === 'tbl' && k === 'zebra') obj.zebraC = v; if (obj && (obj.type === 'cal' || obj.type === 'mini') && /^s\./.test(k)) obj.sUser = Object.assign({}, obj.sUser, { [k.slice(2)]: 1 });  /* 달력 모양 중 사용자가 바꾼 것 — 테마·달을 바꿔도 남김 */ if (k === 'size' && obj && obj.fitText && Number(v) > 0) { obj.fitMax = Number(v); fitCache.delete(obj.id); } /* 자동 맞춤 글자: 고른 크기가 새 최대 */ const ks = k.split('.'); let a = obj; for (let i = 0; i < ks.length - 1; i++) { if (a[ks[i]] == null) a[ks[i]] = ks[i + 1].match(/^\d+$/) ? [] : {}; a = a[ks[i]]; } a[ks[ks.length - 1]] = v; }
 $('#inspector').addEventListener('change', e => { const k = e.target.dataset.k; if (k === 'grp.w' || k === 'grp.h') { const ev = new Event('input', { bubbles: true }); ev.__apply = true; e.target.dispatchEvent(ev); } }, true);
 $('#inspector').addEventListener('input', e => {
   const t = e.target, k = t.dataset.k; if (!k) return;
@@ -7801,7 +7883,7 @@ function pptRuns(e) {
     if (tag === 'BR') { if (runs.length && !runs[runs.length - 1].options.breakLine) brk(); else runs.push({ text: '', options: Object.assign({}, st, { breakLine: true }) }); return; }
     const o = Object.assign({}, st), cs = n.style; if (tag === 'B' || tag === 'STRONG') { o.bold = true; o._w = Math.max(700, o._w || 0); } if (tag === 'I' || tag === 'EM') o.italic = true; if (tag === 'U') o.underline = ul; if (tag === 'S' || tag === 'STRIKE' || tag === 'DEL') o.strike = 'sngStrike';
     if (cs) { if (cs.fontWeight) { o.bold = cs.fontWeight === 'bold' || Number(cs.fontWeight) >= 600; o._w = cs.fontWeight === 'bold' ? 700 : cs.fontWeight === 'normal' ? 400 : Number(cs.fontWeight) || o._w; } if (cs.fontStyle === 'italic') o.italic = true; const col = hex6(cs.color); if (col) o.color = col; if (/pt$/.test(cs.fontSize)) o.fontSize = parseFloat(cs.fontSize); if (cs.fontFamily) o.fontFace = cs.fontFamily.split(',')[0].replace(/["']/g, '').trim(); if (/underline/.test(cs.textDecoration || '')) o.underline = ul; }
-    const block = /^(DIV|P|LI|H[1-6])$/.test(tag); if (block && cs && /^(left|center|right|justify)$/.test(cs.textAlign)) o.align = cs.textAlign; if (block) brk(); n.childNodes.forEach(c => walk(c, o)); if (block) brk(); };
+    const block = /^(DIV|P|LI|H[1-6])$/.test(tag); if (block && cs && /^(left|center|right|justify)$/.test(cs.textAlign)) o.align = cs.textAlign; if (block) { const pa = {}; Object.keys(PARA_OK).forEach(a => { const v = n.getAttribute('data-' + a); if (v != null && v !== '') pa[a] = v; }); if (Object.keys(pa).length) o._pp = Object.assign({}, st._pp, pa); }  /* 12/3 문단마다 다른 설정 */ if (block) brk(); n.childNodes.forEach(c => walk(c, o)); if (block) brk(); };
   root.childNodes.forEach(c => walk(c, base)); if (runs.length) runs[runs.length - 1].options.breakLine = false; return runs.length ? runs : [{ text: '', options: base }];
 }
 /* 12/3 문단 모양을 PowerPoint 문단으로: 글머리 기호(buChar)·번호(buAutoNum, 문단마다 시작 번호를 적어 빈 줄이 있어도 이어짐)·매달린 들여쓰기·문단 위/아래 간격(pt).
@@ -7809,12 +7891,12 @@ function pptRuns(e) {
 function pptParas(e, runs) {
   const PTMM = 72 / 25.4, fs = Number(e.size) || 14, k = e.list || '', paras = []; let cur = [];
   runs.forEach(r => { cur.push(r); if (r.options.breakLine) { paras.push(cur); cur = []; } }); if (cur.length) paras.push(cur);
-  const w = Math.round(listW(e) * fs * 10) / 10, B = { dot: '2022', square: '25AA', diamond: '25C6', check: '2713', arrow: '2192', dash: '2013' }, N = { num: 'arabicPeriod', paren: 'arabicParenBoth', circle: 'circleNumDbPlain', alpha: 'alphaUcPeriod' };
-  let n = (Number(e.listStart) || 1) - 1;
-  paras.forEach((p, i) => { const empty = !p.some(r => String(r.text || '').trim()), o = {};
-    if (i > 0 && Number(e.pgBefore) > 0) o.paraSpaceBefore = Math.round(Number(e.pgBefore) * PTMM * 10) / 10;
-    if (i < paras.length - 1 && Number(e.paraGap) > 0) o.paraSpaceAfter = Math.round(Number(e.paraGap) * PTMM * 10) / 10;
-    if (k && !empty) { n++; if (B[k]) o.bullet = { characterCode: B[k], indent: w }; else if (N[k]) o.bullet = { type: 'number', style: N[k], startAt: n, indent: w }; else if (k === 'kor') o.bullet = { characterCode: LIST_KOR.charCodeAt((n - 1) % 14).toString(16).toUpperCase(), indent: w }; }
+  const B = { dot: '2022', square: '25AA', diamond: '25C6', check: '2713', arrow: '2192', dash: '2013' }, N = { num: 'arabicPeriod', paren: 'arabicParenBoth', circle: 'circleNumDbPlain', alpha: 'alphaUcPeriod' }, num = listCounter(e);
+  paras.forEach((p, i) => { const empty = !p.some(r => String(r.text || '').trim()), o = {}, r0 = p.find(r => r.options._pp), P = paraProps(e, paraOvOf(r0 ? r0.options._pp : null)), k = P.list, w = k ? Math.round(lwOf(e, k) * fs * 10) / 10 : 0;  /* 12/3 문단마다 다른 설정 */
+    p.forEach(r => { delete r.options._pp; if (P.lh != null) r.options._lh = P.lh; });
+    if (i > 0 && P.pb > 0) o.paraSpaceBefore = Math.round(P.pb * PTMM * 10) / 10;
+    if (i < paras.length - 1 && P.pa > 0) o.paraSpaceAfter = Math.round(P.pa * PTMM * 10) / 10;
+    if (k && !empty) { const n = num(k); if (B[k]) o.bullet = { characterCode: B[k], indent: w }; else if (N[k]) o.bullet = { type: 'number', style: N[k], startAt: n, indent: w }; else if (k === 'kor') o.bullet = { characterCode: LIST_KOR.charCodeAt((n - 1) % 14).toString(16).toUpperCase(), indent: w }; }
     p.forEach(r => Object.assign(r.options, o)); });
   return runs; }
 /* pptxgenjs는 한 문단 안 글 조각마다 <a:pPr>를 되풀이해 씀(서식이 섞인 줄) → 첫 것만 남겨 바른 파일로 (PowerPoint·한쇼·구글 슬라이드 모두 같은 모양) */
@@ -7830,7 +7912,7 @@ function pptTextOpts(e) { const PT = 72 / 25.4, o = { x: e.x / 25.4, y: e.y / 25
 /* 공방 글꼴은 대부분 웹 글꼴이라 다른 PC의 PowerPoint에 없음 → 기본은 어느 PC(Windows·Mac Office)에나 있는 맑은 고딕(명조 계열은 바탕)으로 */
 /* 줄 간격은 정확한 pt로(11/24 실제 PowerPoint 점검): 배수(115%)로 주면 PowerPoint가 글꼴 기본 줄 높이(맑은 고딕 1.33배)에 또 곱해 줄 사이가 30% 벌어지고 글이 상자를 넘침.
    CSS line-height처럼 「줄 간격 × 그 줄에서 가장 큰 글자」로, 한 줄(문단)마다. 한국어 표시(ko-KR) — en-US면 글자마다 맞춤법 빨간 줄 */
-function pptLineSp(runs, lh) { let line = []; const flush = () => { const mx = Math.max(...line.map(r => Number(r.options.fontSize) || 14)); line.forEach(r => { r.options.lineSpacing = Math.round(lh * mx * 10) / 10; }); line = []; };
+function pptLineSp(runs, lh) { let line = []; const flush = () => { const mx = Math.max(...line.map(r => Number(r.options.fontSize) || 14)); const L = Number(line[0] && line[0].options._lh) || lh; line.forEach(r => { r.options.lineSpacing = Math.round(L * mx * 10) / 10; delete r.options._lh; }); line = []; };
   runs.forEach(r => { r.options.lang = 'ko-KR'; line.push(r); if (r.options.breakLine) flush(); }); if (line.length) flush(); }
 const PPT_SERIF = /Myeongjo|Batang|MaruBuri|Serif|명조|바탕|Song|Gowun Batang|Hahmlet|Cinzel|Playfair/i;
 /* ---- PowerPoint에 글꼴 넣기 (팀장님 11/24 「글꼴까지 포함되어 저장은 안 되고 있는데 개선이 될까?」) ----
