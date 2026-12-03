@@ -5673,6 +5673,23 @@ async function gdSyncNow() {
   } catch (e) { toast(e.message, true); }
   finally { const b = $('#btnSync'); if (b) b.classList.remove('busy'); gdChip(); }
 }
+/* 12/3 팀장님 「프로그램 실행 시 로그인 바로」: 크롬이 저절로 뜨는 로그인 창을 막은 PC — 한 번 누르면 연결 + 다음부터 저절로 되게 하는 방법(팝업 항상 허용) */
+let gdAskAt = 0;
+function gdAskLogin() {
+  if (Date.now() - gdAskAt < 30 * 60e3 || $('#dlgGdAsk')) return; if (document.querySelector('dialog[open]')) { setTimeout(gdAskLogin, 4000); return; }
+  try { const g = NC.gdrive.status(); if (!g.on || !g.need) return; } catch (e) { return; }
+  gdAskAt = Date.now(); const host = location.host || '이 사이트';
+  const d = document.createElement('dialog'); d.id = 'dlgGdAsk'; d.className = 'nw-dlg';
+  d.innerHTML = `<div class="dhead"><h2>🔑 구글 드라이브에 이어서 연결</h2></div><div class="dbody" style="max-width:520px">
+    <p>구글은 보안 때문에 공방 같은 웹 프로그램에 <b>1시간짜리 허락</b>만 줍니다. 그래서 공방을 다시 열면 허락을 새로 받아야 합니다. 작업은 이 PC에 먼저 저장되어 잃지 않습니다.</p>
+    <button class="btn primary full" id="gaGo" style="padding:10px 14px;margin:6px 0 10px">🔑 구글에 이어서 연결 (한 번 누르기)</button>
+    <div class="svtodo"><b>💡 다음부터 저절로 연결되게 (한 번만 해 두기)</b><p>크롬 주소창 오른쪽 끝의 <b>「팝업 차단됨」 아이콘</b>(창에 ✕ 표시)을 누르고 <b>「${esc(host)}의 팝업 및 리디렉션을 항상 허용」</b>을 고른 뒤 <b>완료</b>를 누르세요. 그러면 공방을 열 때마다 구글 창이 잠깐 떴다가 저절로 닫히며 연결되고, 쓰는 중에도 1시간이 끝나기 전에 저절로 이어집니다.</p></div>
+    <div style="text-align:right;margin-top:10px"><button class="btn" id="gaLater">나중에 <small style="font-weight:400;color:var(--ui-muted)">— 위쪽 🔑 단추로 언제든</small></button></div></div>`;
+  document.body.appendChild(d);
+  const done = () => { try { d.close(); } catch (e) {} d.remove(); };
+  d.querySelector('#gaLater').onclick = done; d.addEventListener('cancel', e => { e.preventDefault(); done(); });
+  d.querySelector('#gaGo').onclick = async () => { try { await NC.gdrive.login(); done(); NC.gdrive.run(); setStatus('구글 드라이브에 다시 연결했습니다'); gdChip(); toast('구글 드라이브에 연결했습니다 — 이 PC에 모아 둔 것을 올리고 다른 PC에서 고친 것을 받습니다'); } catch (e) { toast(e.message, true); } };  /* 로그인 창은 누른 순간 바로 */
+  d.showModal(); }
 function gdChip() { clearTimeout(gdChipT); gdChipT = setTimeout(() => { const b = $('#btnSave'); if (!b) return;
   { const on = store.isDrive && store.isDrive(); let sb = $('#btnSync'); const sp = b.closest('.split') || b;
     if (!on) { if (sb) sb.remove(); } else { if (!sb) { sb = document.createElement('button'); sb.className = 'btn'; sb.id = 'btnSync'; sb.onclick = gdSyncNow; sp.after(sb); }
@@ -10503,7 +10520,7 @@ function sameDoc(a, b) { return a && b && (a.docId && b.docId ? a.docId === b.do
       $('#reconnDir').onclick = async () => { try { if (await store.requestFolderPermission()) { await afterFolderReady({ loadCurrent: true }); updateSaveBadge(); toast('동기화 폴더에 연결했습니다'); } } catch (e) { toast(e.message, true); } };
     }
   } catch (e) { console.warn(e); }
-  try { if (store.isDrive()) NC.gdrive.preload(); } catch (e) {}
+  try { if (store.isDrive()) { NC.gdrive.preload(); NC.gdrive.setAsk(gdAskLogin); NC.gdrive.autoStart().then(ok => { if (ok) gdChip(); }).catch(() => {}); } } catch (e) {}  /* 12/3: 열 때 구글 허락이 끝났으면 바로 로그인 */
   updateSaveBadge(); updateToolbarState();
   NC.live.attach({ canSave: () => !!(store.state.handle && !store.state.needPerm), doc: () => doc, state: () => ({ cur, sel, drag: !!drag, dragKind: drag && drag.kind, editing: !!editing || !!$('#cellEd') }), afterRemote: liveAfterRemote, saveSoon: () => { if (store.state.dirty) markDirty(); }, openSettings: openSaveDialog, toast });
   document.fonts && document.fonts.ready.then(() => { fitCache.clear(); renderAll(); });

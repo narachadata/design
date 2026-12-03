@@ -97,7 +97,7 @@ NC.gdrive = (function () {
     if (logging) return logging;
     const open = () => new Promise((res, rej) => {
       const tc = google.accounts.oauth2.initTokenClient({ client_id: CID, scope: SCOPE, hint: hint(), login_hint: hint(), prompt: '', callback: r => { if (r && r.access_token) { S.token = r.access_token; S.exp = now() + ((Number(r.expires_in) || 3600) - 60) * 1000; saveTok(); S.need = false; S.err = ''; S.autoTries = 0; emit(); res(true); kick(); } else rej(new Error('구글 로그인이 취소되었습니다')); },
-        error_callback: e => rej(new Error(e && e.type === 'popup_closed' ? '로그인 창이 닫혔습니다' : e && e.type === 'popup_failed_to_open' ? '로그인 창이 막혔습니다 — 주소창 오른쪽의 팝업 차단을 풀어 주세요' : '구글 로그인이 되지 않았습니다')) });
+        error_callback: e => { const er = new Error(e && e.type === 'popup_closed' ? '로그인 창이 닫혔습니다' : e && e.type === 'popup_failed_to_open' ? '로그인 창이 막혔습니다 — 주소창 오른쪽의 팝업 차단을 풀어 주세요' : '구글 로그인이 되지 않았습니다'); er.kind = e && e.type === 'popup_failed_to_open' ? 'blocked' : e && e.type === 'popup_closed' ? 'closed' : 'other'; rej(er); } });
       tc.requestAccessToken();
     });
     const ready = window.google && google.accounts && google.accounts.oauth2;
@@ -113,6 +113,18 @@ NC.gdrive = (function () {
   const gdClick = e => { try { return !!(e && e.target && e.target.closest && e.target.closest(GD_CLICK)); } catch (x) { return false; } };
   document.addEventListener('pointerdown', e => { if (!gdClick(e) || !S.rootK || S.fake || logging || !S.token || !tokOK() || S.exp - now() > 15 * 60e3) return; if (now() - (S.lastRenew || 0) < 5 * 60e3) return; S.lastRenew = now(); login().catch(() => {}); }, true);
   document.addEventListener('pointerdown', e => { if (!gdClick(e) || !S.rootK || tokOK() || S.fake || logging || S.autoTries >= 2 || !(S.queue.length || now() - S.listedAt > FRESH)) return; if (now() - (S.lastAuto || 0) < 120000) return; S.lastAuto = now(); S.autoTries++; login().catch(() => { S.need = true; emit(); }); }, true);
+
+  /* 12/3 팀장님 「한 번 연결해 두면 계속 연결 · 안 되어 있으면 실행할 때 로그인 바로」: 구글은 서버 없는 웹 프로그램에 1시간 허락만 줌(새로 받으려면 구글 창이 떠야 함).
+     → ① 공방을 열 때 허락이 끝났으면(또는 15분 안에 끝나면) 누르지 않아도 바로 로그인 창을 엶 — 크롬에서 이 사이트 팝업을 「항상 허용」해 두면 창이 잠깐 떴다 저절로 닫히며 연결
+     ② 쓰는 동안 끝나기 10분 전에 같은 방법으로 미리 새 허락 ③ 크롬이 창을 막으면(S.blocked) 공방 쪽 안내 창(askFn)으로 「한 번 누르기」 + 팝업 항상 허용 방법 */
+  let autoAt = 0, askFn = null;
+  function auto(gap) {
+    if (!S.rootK || S.fake || logging || now() - autoAt < (gap || 60000)) return Promise.resolve(false);
+    autoAt = now();
+    return login().then(() => { S.blocked = false; emit(); return true; }).catch(e => { if (e && e.kind === 'blocked') { S.blocked = true; if (!tokOK() && askFn) { try { askFn(); } catch (x) {} } } S.need = !tokOK(); emit(); return false; });
+  }
+  async function autoStart() { await load(); if (!S.rootK || S.fake) return false; if (tokOK() && S.exp - now() > 15 * 60e3) return true; return auto(1); }
+  setInterval(() => { if (!S.rootK || S.fake || document.hidden || logging) return; if (tokOK() && S.exp - now() > 10 * 60e3) return; if (S.blocked && !tokOK()) return; auto(5 * 60e3); }, 60000);  /* 막힌 PC는 끝난 뒤엔 안내 창·🔑 단추로 (같은 창을 되풀이해 띄우지 않음) */
 
   /* ---------- 드라이브 요청 ---------- */
   async function call(url, opt, raw) {
@@ -438,7 +450,7 @@ NC.gdrive = (function () {
   }
   /* 다른 계정으로: 이 PC의 로그인·공방 곳 기억을 지우고(드라이브 파일은 그대로) 다시 로그인 */
   function forget() { const t = S.token; S.token = ''; S.exp = 0; saveTok(); try { if (t && !S.fake && window.google && google.accounts && google.accounts.oauth2) google.accounts.oauth2.revoke(t, () => {}); } catch (e) {} S.reset = true; S.forgot = true; S.gen = (S.gen || 0) + 1; S.ids = []; S.rootId = ''; S.rootK = ''; S.email = ''; S.found = undefined; S.nodes.clear(); cache.clear(); S.queue = []; S.listedAt = 0; S.err = ''; saveQ(); persist(); emit(); }
-  function status() { const qk = queueKinds(); return { on: !!S.rootK, pendDocs: qk.docs, pendOther: qk.other, created: S.found === false, failed: S.queue.filter(o => o.tries).length, email: S.email, root: ROOT_NAME, pending: S.queue.length, busy: S.busy, need: S.need || (!!S.rootK && !tokOK() && !S.fake), err: S.err, done: S.done, conflicts: S.conflicts, listedAt: S.listedAt, local: [...S.nodes.values()].filter(n => n.local).length }; }
+  function status() { const qk = queueKinds(); return { on: !!S.rootK, pendDocs: qk.docs, pendOther: qk.other, created: S.found === false, failed: S.queue.filter(o => o.tries).length, email: S.email, root: ROOT_NAME, pending: S.queue.length, busy: S.busy, blocked: !!S.blocked, need: S.need || (!!S.rootK && !tokOK() && !S.fake), err: S.err, done: S.done, conflicts: S.conflicts, listedAt: S.listedAt, local: [...S.nodes.values()].filter(n => n.local).length }; }
   function onChange(f) { S.listeners.add(f); return () => S.listeners.delete(f); }
   async function flush(ms) { const t0 = now(); kick(0); while (S.queue.length && now() - t0 < (ms || 20000)) { if (!tokOK()) break; await new Promise(r => setTimeout(r, 200)); if (!S.busy) kick(0); } return S.queue.length; }
   window.addEventListener('online', () => kick(500));
@@ -477,5 +489,5 @@ NC.gdrive = (function () {
 
   /* 로그인 창은 누른 순간에 열어야 크롬이 막지 않음 → 저장 설정·안내 창을 열 때 미리 불러 둠 */
   function preload() { if (S.fake) return; loadGIS().catch(() => {}); }
-  return { connect, login, preload, diag, forget, pushAll, revive, reviveAsync, disconnect, status, onChange, flush, fresh: () => fresh(true), quick: () => { forceChk = true; }, run: () => run(), load, ROOT_NAME, tokOK, _fake: fake, _S: S };
+  return { connect, login, autoStart, setAsk: f => { askFn = f; }, preload, diag, forget, pushAll, revive, reviveAsync, disconnect, status, onChange, flush, fresh: () => fresh(true), quick: () => { forceChk = true; }, run: () => run(), load, ROOT_NAME, tokOK, _fake: fake, _S: S };
 })();
