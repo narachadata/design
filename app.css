@@ -2466,3 +2466,16 @@ table.dvinfo th{font-weight:700}
 .dlimgf{display:flex;gap:6px;margin-top:6px}.dlimgf button{flex:1;display:flex;flex-direction:column;align-items:center;padding:6px 8px;font-weight:700}.dlimgf button small{font-weight:400;font-size:11px;color:var(--ui-muted,#6b7280)}
 .dlimgf button.on{background:#fff;color:var(--ui-fg);box-shadow:var(--sh)}
 #dlGo.dlstop{background:#fff;color:#c0392b;border:1.5px solid #e8a79d;box-shadow:none}#dlGo.dlstop:hover{background:#fdecea}#dlGo.dlstop small{font-weight:400;opacity:.8;margin-left:4px}
+.textbar>button.tb-font{display:flex;align-items:center;gap:4px;max-width:120px;padding:0 8px}.textbar>button.tb-font span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.textbar>button.tb-font i{font-style:normal;font-size:10px;opacity:.7}
+.textbar>button.tb-al{min-width:28px;padding:0 4px;display:flex;align-items:center;justify-content:center}.textbar>button.tb-al svg{width:18px;height:14px;stroke:#fff}
+.el-text div[style*="text-align"]{min-height:1em}
+.textbar>button.tb-col{font-size:12.5px;padding:0 7px}
+.scpop{position:fixed;z-index:200;width:248px;padding:8px 10px 10px}
+.scpop .sc-sw{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin:4px 0 6px}.scpop .sc-sw button{aspect-ratio:1;border-radius:50%;border:1.5px solid rgba(0,0,0,.15);cursor:pointer;padding:0}.scpop .sc-sw button:hover{transform:scale(1.12)}
+.scpop .sc-pick{position:relative;aspect-ratio:1;border-radius:50%;border:1.5px dashed #9aa3b5;display:flex;align-items:center;justify-content:center;font-size:13px;color:#5b6475;cursor:pointer}.scpop .sc-pick input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.scpop .sc-gr{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 8px}.scpop .sc-gr button{height:22px;border-radius:6px;border:1px solid rgba(0,0,0,.12);cursor:pointer}.scpop .sc-gr button:hover{outline:2px solid #2f5bea}
+.scpop .sc-cus{display:flex;align-items:center;gap:6px}.scpop .sc-cus input{width:30px;height:30px;padding:0;border:1px solid #d5dae3;border-radius:6px;background:#fff;cursor:pointer}
+.scpop .sc-prev{flex:1;height:30px;border-radius:6px;display:flex;align-items:center;justify-content:center;position:relative;background-clip:padding-box}.scpop .sc-prev b{background-color:#fff!important;font-size:15px;font-weight:800;padding:2px 8px;border-radius:4px}
+.scpop .sc-ang{display:flex;gap:4px;align-items:center;margin-top:6px}.scpop .sc-ang>button:not(.btn){width:28px;height:26px;border:1px solid #d5dae3;border-radius:6px;background:#fff;cursor:pointer}.scpop .sc-ang>button.on{background:#2f5bea;color:#fff;border-color:#2f5bea}.scpop .sc-ang .btn{margin-left:auto}
+.scpop .sc-clear{display:block;width:100%;margin-top:8px;padding:6px;border:1px solid #e2e5eb;border-radius:7px;background:#f7f8fa;cursor:pointer;font:inherit;font-size:12.5px}
+
