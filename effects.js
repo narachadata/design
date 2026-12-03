@@ -25,6 +25,11 @@ NC.fx = (function () {
     s += textShadows(el, grad);
     const deco = [el.underline ? 'underline' : '', el.strike ? 'line-through' : ''].filter(Boolean).join(' ');
     if (deco) s += `text-decoration:${deco};text-decoration-color:${grad ? el.g1 : el.color};`;
+    /* 12/3 글자 모양 고도화: 밑줄 모양(이 상자의 모든 밑줄 — 고른 글자 밑줄도, CSS 변수로 물려줌)·밑줄 위치·강조점(드러냄표)·줄 바꿈 단위 */
+    if (el.ulStyle || Number(el.ulW) > 0) s += `--uls:${el.ulStyle || 'solid'};--ulw:${Number(el.ulW) > 0 ? el.ulW + 'pt' : 'auto'};`;
+    if (el.ulOff != null && el.ulOff !== '') s += `text-underline-offset:${Number(el.ulOff)}em;`;
+    if (el.emph) s += `text-emphasis:${el.emph};text-emphasis-position:over right;`;
+    if (el.wbreak === 'char') s += 'word-break:break-all;line-break:anywhere;';
     if (el.upper) s += 'text-transform:uppercase;';
     if (el.smallcaps) s += 'font-variant-caps:small-caps;'; /* 작은 대문자 (영문) */
     if (el.ws) s += `word-spacing:${el.ws}em;`; /* 낱말 간격 (인디자인 '단어 간격') */

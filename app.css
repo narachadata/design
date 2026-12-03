@@ -2542,3 +2542,16 @@ table.dvinfo th{font-weight:700}
 .ftag{white-space:nowrap}
 .fontrow{grid-template-columns:190px 1fr auto}
 #dlgFonts .seg button{white-space:nowrap}
+/* 12/3 글자 설정 고도화 — 밑줄 모양·문단 모양·글머리표·첫 글자 크게 */
+.el-text,.el-text *{text-decoration-style:var(--uls,solid)!important;text-decoration-thickness:var(--ulw,auto)!important} /* 인라인 text-decoration 줄임 표기가 모양을 실선으로 되돌리지 않게 */
+.el-text .lim{user-select:none}
+.el-text .dcap{font-weight:inherit}
+.isub{margin:14px 0 6px;padding-top:10px;border-top:1px dashed var(--ui-line2,#d5d9e0);font-size:12.5px;font-weight:700;color:var(--ui-fg)}
+.isub small{font-weight:500;color:var(--ui-muted);margin-left:4px}
+#inspector .pk.lists{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+#inspector .pk.lists .pk-b{min-width:0;padding:5px 0}
+#inspector .pk.lists .pk-t{font-size:13px}
+#inspector .pk.lists .pk-b:first-child .pk-t{font-size:11px}
+#inspector .pk.uls .ulic{font-size:13px;text-underline-offset:0.18em}
+#inspector .pk.ems .emic{font-size:15px;display:inline-block;padding-top:4px}
+.tfsel .tfem{font-size:11.5px;padding:0 6px}
