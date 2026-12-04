@@ -238,6 +238,8 @@ Ctrl+Z 실행 취소(그 쪽으로 돌아가 되돌림) · Ctrl+Shift+Z 다시 �
 - `book.js` 도서 편집 (인디자인·쿽 방식 책 만들기: 새 책 마법사·원고 자동 흘리기·단락 스타일·머리글/쪽 번호·차례·점검) — app.js가 `BK()`로 연결, 조사는 `도서편집_조사보고.md`
 - `import.js` 다른 프로그램 파일 가져오기 (포토샵 PSD · 인디자인 IDML · 일러스트 AI/PDF, INDD·쿽은 내보내기 안내) — app.js가 `IMP()`로 연결
 - `templates6.js` 라차 장면 그림 템플릿 (행사 SNS·포스터·생일 카드·이달의 라차 스포츠)
+- `templates9.js` 어른(성인) 수련생 연말·감사 엽서 10종 (148×100 가로 9종 + 100×148 세로 1종, {이름} 메일머지 편지, 그림은 elements2.js 요소를 그대로 씀)
+- `elements2.js` 어른 카드 요소 46종 (겨울 선화·미니멀 태권도 심볼·테두리·리본·문구) — elements.js 다음에 읽혀 NC.elems.items에 더함, 2단 메뉴 「어른 카드 · …」
 - `live.js` 실시간 같이 편집: 같은 문서를 연 PC끼리 요소 단위 변경을 주고받음(BroadcastChannel + Firebase Realtime Database, 설정은 저장·동기화 창)
 - `lib.js` 나라차 자료실(동기화 폴더의 디자인자료) 읽기, 내 그림(AI 그림) 보관함
 - `ai.js` Claude·Gemini 연동(API 방식)과 채팅창 방식 지시문·답 읽기, 흰 배경 제거
