@@ -4168,7 +4168,7 @@ function renderManual() {
 function manZoom(im) { let z = $('#manZoom'); if (z) z.remove(); z = document.createElement('div'); z.id = 'manZoom'; z.innerHTML = `<div class="mzwrap">${im.innerHTML.replace('<span class="mzoom">🔍 크게</span>', '')}</div><button class="btn" data-mzc>닫기 (Esc)</button>`; $('#dlgManual').appendChild(z); const close = () => { z.remove(); document.removeEventListener('keydown', key, true); }; const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } }; document.addEventListener('keydown', key, true); z.onclick = close; }
 /* 매뉴얼의 '바로 해 보기' */
 function manualGo(g) { if (g === 'keys') { openManual('keys'); return; } const rail = k => { const b = $(`#rail [data-tab="${k}"]`); if (b) { b._fromCode = true; b.click(); } };
-  ({ tpl: () => rail('tpl'), aitools: () => rail('ai'), virtueTpl: () => { tplCat = 'all'; tplQ = ''; tplF = { format: '', season: '', age: '', occasion: '인성', biz: '' }; rail('tpl'); }, photo: () => rail('photo'), nara: () => rail('naracha'), elems: () => rail('elems'), video: () => rail('video'), settings: () => openSettings(), cert: () => naraGo('cert'), att: () => naraGo('att'), attPick: () => { naraGo('att'); openAttPick(); }, news: () => naraGo('news'), calendar: () => naraGo('calendar'), pages: () => rail('pages'), book: () => { rail('pages'); openBook(); }, bookedit: () => rail('book'), drive: () => openDrive(), import: () => openImport(), resize: () => openResize(), print: () => openPrint(), qr: () => openQr(), dday: () => openDday(), dojang: () => openDojang(), wizard: () => openWizard(doc.calendar.year || 2027), rules: () => openRules(), download: () => openDownload(), vkeys: () => tlKeysHelp(), aichat: () => { if (NC.aichat) NC.aichat.show(true); }, filemenu: () => $('#btnFileMenu').click() }[g] || (() => {}))(); }
+  ({ tpl: () => rail('tpl'), aitools: () => rail('ai'), virtueTpl: () => { tplReset(); tplCat = 'virtue'; rail('tpl'); }, photo: () => rail('photo'), nara: () => rail('naracha'), elems: () => rail('elems'), video: () => rail('video'), settings: () => openSettings(), cert: () => naraGo('cert'), att: () => naraGo('att'), attPick: () => { naraGo('att'); openAttPick(); }, news: () => naraGo('news'), calendar: () => naraGo('calendar'), pages: () => rail('pages'), book: () => { rail('pages'); openBook(); }, bookedit: () => rail('book'), drive: () => openDrive(), import: () => openImport(), resize: () => openResize(), print: () => openPrint(), qr: () => openQr(), dday: () => openDday(), dojang: () => openDojang(), wizard: () => openWizard(doc.calendar.year || 2027), rules: () => openRules(), download: () => openDownload(), vkeys: () => tlKeysHelp(), aichat: () => { if (NC.aichat) NC.aichat.show(true); }, filemenu: () => $('#btnFileMenu').click() }[g] || (() => {}))(); }
 /* ---- 설정 (세로 메뉴 맨 아래 ⚙): 여러 곳에 흩어져 있던 설정을 한곳에. 바꾸면 바로 적용되고 이 PC에 기억(일부는 동기화 폴더로 두 PC 같이) ---- */
 let setTab = (() => { try { return localStorage.getItem('naracal-settab') || 'view'; } catch (e) { return 'view'; } })(); /* 마지막으로 본 설정 칸 기억 */
 function openSettings(tab) {
@@ -4326,19 +4326,19 @@ function renderSide0() {
   } else if (sideTab === 'tpl') {
     const filt = tplFiltered();
     body.innerHTML = `${filt ? tplNavHTML() : ''}
-    <h3 ${filt ? 'hidden' : ''}>템플릿 갤러리 <small id="tcount"></small></h3>
-    <label class="f"><input type="text" id="tplSearch" placeholder="템플릿 검색 (예: 가을 모집 포스터, 유아, 카페 오픈)" value="${esc(tplQ)}"></label>
-    <div class="facets">${[['format', '제작 형태'], ['season', '계절'], ['age', '연령'], ['occasion', '상황'], ['biz', '직종']].map(([k, t]) => `<select data-facet="${k}"><option value="">${t}: 전체</option>${NC.tpl.facets[k].map(v => `<option value="${esc(v)}" ${tplF[k] === v ? 'selected' : ''}>${k === 'age' && v === '전체' ? '전 연령용' : esc(v)}</option>`).join('')}</select>`).join('')}</div><div class="tcats" id="tplcats">${NC.tpl.cats.map(([k, t]) => `<button data-tcat="${k}" class="${tplCat === k ? 'on' : ''}">${t}</button>`).join('')}<button data-tcat="holiday" class="${tplCat === 'holiday' ? 'on' : ''}">명절·휴일 휴관</button></div>${tplCat === 'pres' && NC.tpl.presThemeNames ? `<div class="tcats tmood" id="tplmood"><b>분위기</b><button data-tmood="" class="${tplMood ? '' : 'on'}">전체</button>${Object.entries(NC.tpl.presThemeNames).map(([k, t]) => `<button data-tmood="${k}" class="${tplMood === k ? 'on' : ''}"><i style="background:${NC.tpl.presThemes[k].cbg}"></i><i style="background:${NC.tpl.presThemes[k].ac}"></i>${esc(t)}</button>`).join('')}</div>` : ''}
+    <h3 ${filt ? 'hidden' : ''}>템플릿 <small id="tcount"></small></h3>
+    <label class="f tsearch"><input type="text" id="tplSearch" placeholder="무엇을 만들까요? (예: 휴관, 모집 포스터, 연하장)" value="${esc(tplQ)}"></label>
+    ${filt ? '' : `<div class="tcats tsug" id="tplSug"><b>이달 많이 찾는 말</b>${(TPL_SUGG[tplMonth()] || []).map(w => `<button data-tq="${esc(w)}">${esc(w)}</button>`).join('')}</div>`}
+    <div id="tplRefine"></div>
     <div class="tgal" id="tgal"></div>
-    <h3>문서 크기</h3>
+    <details class="tdoc" id="tplDoc" ${tplDocOpen ? 'open' : ''}><summary>문서 크기 바꾸기 <small>지금 ${esc(docSizeLabel())}</small></summary>
     <label class="f"><select id="docSize">${SIZES.map(s => `<option value="${s[0]}" ${s[2] === doc.w && s[3] === doc.h ? 'selected' : ''}>${s[1]}</option>`).join('')}<option value="custom">직접 입력</option></select></label>
     <div class="grid2"><label class="f"><span>가로(mm)</span><input type="number" id="docW" value="${doc.w}" step="0.5"></label><label class="f"><span>세로(mm)</span><input type="number" id="docH" value="${doc.h}" step="0.5"></label></div>
-    <button class="btn full" id="docSizeApply">크기 적용 (모든 페이지)</button><button class="btn full" id="docResize" style="margin-top:6px">크기 조정… (내용 맞춰 배치 · 다른 크기로 사본)</button>`;
+    <button class="btn full" id="docSizeApply">크기 적용 (모든 페이지)</button><button class="btn full" id="docResize" style="margin-top:6px">크기 조정… (내용 맞춰 배치 · 다른 크기로 사본)</button></details>`;
     renderGallery();
-    body.querySelectorAll('[data-facet]').forEach(sl => sl.onchange = () => tplGo(() => { tplF[sl.dataset.facet] = sl.value; }));
-    { const md = $('#tplmood'); if (md) md.onclick = e => { const b = e.target.closest('[data-tmood]'); if (!b || b.dataset.tmood === tplMood) return; tplMood = b.dataset.tmood; renderGallery(); md.querySelectorAll('[data-tmood]').forEach(x => x.classList.toggle('on', x === b)); }; }
-    $('#tplcats').onclick = e => { const b = e.target.closest('[data-tcat]'); if (!b || b.dataset.tcat === tplCat) return; tplGo(() => { tplCat = b.dataset.tcat; }); };
-    const nav = $('#tplNav'); if (nav) nav.onclick = e => { if (e.target.closest('#tplBack')) { tplBackBtn(); return; } if (e.target.closest('#tplHome')) { tplGo(() => { tplCat = 'all'; tplQ = ''; tplF = { format: '', season: '', age: '', occasion: '', biz: '' }; }); return; } const x = e.target.closest('[data-tx]'); if (x) tplGo(() => { const k = x.dataset.tx; if (k === 'cat') tplCat = 'all'; else if (k === 'q') tplQ = ''; else tplF[k] = ''; }); };
+    { const sg = $('#tplSug'); if (sg) sg.onclick = e => { const b = e.target.closest('[data-tq]'); if (b) tplGo(() => { tplQ = b.dataset.tq; }); }; }
+    $('#tplDoc').ontoggle = e => { tplDocOpen = e.target.open; };
+    const nav = $('#tplNav'); if (nav) nav.onclick = e => { if (e.target.closest('#tplBack')) { tplBackBtn(); return; } if (e.target.closest('#tplHome')) { tplGo(tplReset); return; } const x = e.target.closest('[data-tx]'); if (x) tplGo(() => { const k = x.dataset.tx; if (k === 'cat') { tplCat = 'all'; tplSub = ''; } else if (k === 'q') tplQ = ''; else if (k === 'sub') tplSub = ''; else if (k === 'shape') tplShape = ''; else tplF[k] = ''; }); };
     let tq; imeSafe($('#tplSearch'), e => { if (!tplQ.trim() && e.target.value.trim()) tplPush(); tplQ = e.target.value; clearTimeout(tq); tq = setTimeout(() => { if ($('#tplSearch') && $('#tplSearch')._comp) return; if (!!tplQ.trim() !== !!$('#tplNav')) { const pos = e.target.selectionStart; renderSide(); const n = $('#tplSearch'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } } else renderGallery(); }, 250); });
     $('#docSize').onchange = e => { const s = SIZES.find(x => x[0] === e.target.value); if (s) { $('#docW').value = s[2]; $('#docH').value = s[3]; } };
     $('#docSizeApply').onclick = () => { const w = Number($('#docW').value), h = Number($('#docH').value); if (!(w > 10 && h > 10)) return; const nd = resizedDoc({ w: doc.w, h: doc.h, pages: doc.pages }, w, h, 'fit'); doc.pages = nd.pages; doc.w = w; doc.h = h; doc.fmt = (SIZES.find(x => x[2] === w && x[3] === h) || [''])[0] === 'desk' ? 'desk-cal' : ''; commit(); zoom = 0; renderAll(); toast('문서 크기를 바꾸고 내용을 맞춰 배치했습니다 (Ctrl+Z로 되돌리기)'); };
@@ -4726,26 +4726,75 @@ function brandize(pages, W, H, t) {
 }
 
 /* ---- 템플릿 패널 이동 기록: 들어갈 때마다 남기고 '‹ 뒤로'·브라우저 뒤로로 한 단계씩 돌아감 ---- */
-let tplHist = [];
+let tplHist = [], tplSub = '', tplShape = '', tplDocOpen = false;
 const TPLF0 = () => ({ format: '', season: '', age: '', occasion: '', biz: '' });
-/* 11/26 자료실 조: 템플릿 검색 — 흔한 말 동의어 · 크기 말(정사각·세로 4:5·스토리·가로) */
-const TPL_SYN = { 새해: ['신정', '설날', '연하'], 신년: ['신정', '설날'], 한가위: ['추석'], 표창장: ['상장'], 표창: ['상장'], 위촉장: ['상장', '임명'], 임명장: ['상장'], 수료증: ['상장', '수료'], 승단: ['승급', '심사', '승품'], 승품: ['승급', '심사'], 단증: ['승급', '심사'], 벨트: ['띠'], 띠: ['벨트'], 도복: ['태권도'], 겨루기: ['대회', '시합'], 시합: ['대회'], 줄넘기: ['향상왕', '체력'], 개강: ['모집', '입관', '개학'], 입관: ['모집'], 상담: ['체험', '모집', '문의'], 개관: ['오픈', '모집', '개업'], 방과후: ['모집', '방학'], 셔틀: ['차량', '운행', '버스'], 차량: ['운행', '버스'], 출석부: ['출석'], 접수: ['모집', '신청'], 마감: ['모집'], 우승: ['대회', '축하', '수상'], 트로피: ['대회', '상장', '수상'], 후원: ['감사'], 봉사: ['감사', '행사'], 응원: ['대회', '축하'], 휴원: ['휴관'], 임시휴관: ['휴관'], 어버이날: ['가정의달', '어버이', '감사'], 스승의날: ['스승', '감사'], 크리스마스: ['성탄'], 성탄절: ['성탄'], 할로윈: ['핼러윈'], 운동회: ['가족', '행사', '체육'], 공지: ['안내'], 안내: ['공지'] };
+/* 11/26 자료실 조: 템플릿 검색 — 흔한 말 동의어 · 크기 말(정사각·세로 4:5·스토리·가로) · 12/04 UX 전문가: 연하장·우리 명절·흔히 쓰는 다른 말 */
+const TPL_SYN = { 새해: ['신정', '설날', '연하'], 신년: ['신정', '설날', '연하', '새해'], 연하장: ['연하', '새해'], 신년카드: ['연하', '새해'], 새해카드: ['연하', '새해'], 근하신년: ['연하', '새해'], 구정: ['설날'], 설: ['설날'], 세배: ['설날'], 떡국: ['설날'], 한가위: ['추석'], 송편: ['추석'], 대보름: ['정월 대보름'], 정월대보름: ['정월 대보름'], 보름달: ['대보름', '추석'], 수릿날: ['단오'], 팥죽: ['동지'], 명절: ['설날', '추석', '대보름', '단오', '명절'], 표창장: ['상장'], 표창: ['상장'], 위촉장: ['상장', '임명'], 임명장: ['상장'], 수료증: ['상장', '수료'], 승단: ['승급', '심사', '승품'], 승품: ['승급', '심사'], 단증: ['승급', '심사'], 벨트: ['띠'], 띠: ['벨트'], 도복: ['태권도'], 겨루기: ['대회', '시합'], 시합: ['대회'], 품세: ['품새'], 줄넘기: ['향상왕', '체력'], 개강: ['모집', '입관', '개학'], 입관: ['모집'], 상담: ['체험', '모집', '문의'], 개관: ['오픈', '모집', '개업'], 방과후: ['모집', '방학'], 셔틀: ['차량', '운행', '버스'], 차량: ['운행', '버스'], 출석부: ['출석'], 접수: ['모집', '신청'], 마감: ['모집'], 우승: ['대회', '축하', '수상'], 트로피: ['대회', '상장', '수상'], 후원: ['감사'], 봉사: ['감사', '행사'], 응원: ['대회', '축하'], 휴원: ['휴관'], 휴무: ['휴관'], 임시휴관: ['휴관'], 어버이날: ['가정의달', '어버이', '감사'], 스승의날: ['스승', '감사'], 크리스마스: ['성탄'], 성탄절: ['성탄'], 할로윈: ['핼러윈'], 운동회: ['가족', '행사', '체육'], 공지: ['안내'], 안내: ['공지'], 통신문: ['가정통신문'], 알림장: ['가정통신문', '알림'], 공문: ['가정통신문', '안내문'], 이름표: ['명찰'], 체험권: ['쿠폰', '체험'], 플래카드: ['현수막'], 플랜카드: ['현수막'], 찌라시: ['전단'], 전단: ['전단지'], 인스타: ['SNS'], 피드: ['SNS'], 카톡: ['SNS'], 입학: ['축하', '모집'], 졸업: ['축하', '수료'], PPT: ['발표'], ppt: ['발표'], 슬라이드: ['발표'], 엽서: ['카드'], 활동지: ['활동학습지'], 학습지: ['활동학습지'] };
 function tplShapeWords(t) { const w = Number(t.w) || 0, h = Number(t.h) || 0; if (!w || !h) return ''; const r = w / h; return Math.abs(r - 1) < 0.03 ? '정사각 1:1 1080' : Math.abs(r - 0.8) < 0.03 ? '세로 4:5 피드' : Math.abs(r - 0.5625) < 0.03 ? '스토리 세로 9:16 릴스 숏츠' : Math.abs(r - 1.7778) < 0.03 ? '가로 16:9 와이드' : r < 1 ? '세로' : '가로'; }
-function tplFiltered() { return tplCat !== 'all' || !!tplQ.trim() || Object.values(tplF).some(Boolean); }
-function tplPush() { tplHist.push({ c: tplCat, f: Object.assign({}, tplF), q: tplQ, sc: ($('#sidebody') || {}).scrollTop || 0 }); if (tplHist.length > 40) tplHist.shift(); try { history.pushState({ ncPanel: tplHist.length }, ''); } catch (e) {} }
+/* ---- 12/04 팀장님 「템플릿 검색·분류가 너무 복잡하고 많아 오히려 효율이 떨어짐」 — UX 전문가 안:
+   드롭다운 5개 + 종류 단추 17개 + 홈 줄 15개 → 「무엇을 하려는지」 큰 분류 9칸 · 그 안에서만 보이는 작은 분류 · 형태 한 줄.
+   템플릿마다 손으로 다시 꼬리표를 달지 않고, 위에서부터 처음 맞는 규칙 하나로 큰 분류를 정함(이름·종류·상황 꼬리표). 새 템플릿도 이름만 맞으면 저절로 들어감 */
+const TPL_TILES = [['closed', '휴관·공지', '📢', '휴일 휴관·공지 SNS'], ['recruit', '모집·홍보', '📣', '모집·체험·오픈'], ['event', '심사·대회·행사', '🏅', '승급심사·대회·캠프'], ['greet', '명절·인사 카드', '✉️', '연하장·설·추석·성탄'], ['praise', '상장·축하·칭찬', '🏆', '상장·생일·칭찬'], ['virtue', '인성덕목', '🌱', '달마다 덕목 카드'], ['paper', '통신문·서식·명함', '📄', '가정통신문·활동지'], ['cal', '달력', '📅', '달력 테마·낱장'], ['pres', '발표 자료', '🖥️', 'PPT·설명회']];
+const TPL_P = Object.fromEntries(TPL_TILES.map(x => [x[0], x[1]]).concat([['other', '다른 직종']]));
+const TPL_RULES = [
+  ['other', (t, n, o) => !!(t.tags && t.tags.biz && t.tags.biz !== '태권도장')],
+  ['pres', t => t.cat === 'pres'],
+  ['cal', t => /^cal/.test(t.cat) || !!t.theme],
+  ['paper', (t, n) => t.cat === 'device' || /가정통신문|알림 레터지|명함|명찰|라벨|썸네일/.test(n)],
+  ['closed', (t, n, o) => /휴관|휴원|휴무/.test(n) || o === '휴관' || /공지|안내 SNS|안내 카드뉴스|안내 포스터|명언/.test(n)],
+  ['virtue', (t, n, o) => o === '인성' || /인성/.test(n)],
+  ['praise', t => t.cat === 'cert'],
+  ['greet', (t, n) => !!t.holiday || /명절|설날|추석|한가위|성탄|크리스마스|연하|새해|절기|인사|어른 카드|지인 카드|감사|대보름|단오|동지/.test(n)],
+  ['praise', (t, n, o) => /축하|칭찬|생일|출석|개근|입상|격려|스티커/.test(n) || o === '축하' || o === '칭찬'],
+  ['recruit', (t, n) => /모집|입관|체험/.test(n)],
+  ['event', (t, n, o) => /심사|대회|시합|발표회|캠프|특강|행사|운동회|송년|소풍|초대장|입장권|물놀이|피구|설명회|오리엔테이션|스포츠|프레임|설문/.test(n) || ['행사', '심사·대회', '캠프·특강', '심사', '대회'].includes(o)],
+  ['recruit', (t, n, o) => /오픈|이벤트|할인|환영|리플렛|웹 배너|수강/.test(n) || ['모집', '오픈', '할인·이벤트'].includes(o)],
+  ['paper', () => true]];
+const tplPurpose = t => { if (t._pu) return t._pu; const n = t.name || '', o = t.tags && t.tags.occasion; return (t._pu = TPL_RULES.find(([, f]) => f(t, n, o))[0]); };
+/* 형태 한 줄: 크기로 계산 */
+const TPL_SHAPES = [['sns', 'SNS·화면'], ['card', '카드·엽서'], ['paper', 'A4·A3 종이'], ['banner', '현수막·배너']];
+const tplShapeOf = t => { const w = Number(t.w) || 0, h = Number(t.h) || 0, L = Math.max(w, h); return isScreenSize(w, h) ? 'sns' : L <= 160 ? 'card' : L <= 460 ? 'paper' : 'banner'; };
+/* 다가오는 휴일 → 그 휴일 인사 카드 이름 */
+const TPL_HOL_RX = { 신정: /연하|새해|신정|근하신년/, 설날: /설날|설 인사|설 카드|구정/, 추석: /추석|한가위/, 크리스마스: /성탄|크리스마스/, 어린이날: /어린이날/, 삼일절: /삼일절/, 광복절: /광복절/, 현충일: /현충일/, 한글날: /한글날/, 개천절: /개천절/, 부처님오신날: /부처님/, 제헌절: /제헌절/ };
+const tplMonth = () => new Date().getMonth() + 1;
+/* 큰 분류 안의 작은 분류(칩) — 칩끼리 겹쳐도 됨(예: 「절기 인사 · 설날」은 설날과 공휴일 인사 둘 다) */
+function tplSubsFor(p) {
+  const N = rx => t => rx.test(t.name + ' ' + (t.kw || '')), NN = rx => t => rx.test(t.name), m = tplMonth(), hol = k => k === '크리스마스' ? '성탄절' : k;
+  if (p === 'closed') { const order = NC.tpl.nextHolidays ? NC.tpl.nextHolidays() : [], top = order.slice(0, 4); return top.map(k => [k, hol(k) + ' 휴관', t => t.holiday === k]).concat([['more', '그 밖의 휴일', t => !!t.holiday && !top.includes(t.holiday)], ['notice', '휴관 안내문·공지', t => !t.holiday]]); }
+  const S = {
+    greet: [['xmas', '성탄', NN(/성탄|크리스마스/), [11, 12]], ['newyear', '연하장·새해', NN(/연하|새해|신정|신년|근하신년/), [11, 12, 1]], ['seol', '설날', NN(/설날|구정|(^|\s)설(\s|$)/), [12, 1, 2]], ['folk', '우리 명절', NN(/대보름|단오|동지|정월|한식|칠석|수릿날/), [12, 1, 2, 5, 6]], ['chuseok', '추석', NN(/추석|한가위/), [8, 9]], ['holi', '공휴일 인사', t => /절기 인사/.test(t.name)], ['thanks', '감사·어른·지인 카드', NN(/감사|어른 카드|지인 카드/)], ['season', '계절 인사', t => /(봄|여름|가을|겨울) (인사|명절)/.test(t.name)]],
+    recruit: [['rec', '수련생 모집', N(/모집|입관|개강/)], ['trial', '체험·쿠폰', N(/체험|쿠폰/)], ['open', '오픈·이벤트', N(/오픈|이벤트|할인|환영/)], ['kid', '유아부', t => /유아|어린이|키즈/.test(t.name) || (t.tags && t.tags.age === '유아')], ['adult', '성인반', t => /성인|어른/.test(t.name) || (t.tags && t.tags.age === '성인')]],
+    event: [['exam', '승급심사', N(/심사|승급|승품|승단/)], ['match', '대회', N(/대회|시합|겨루기/)], ['camp', '캠프·특강', N(/캠프|특강|방학/)], ['show', '발표회·송년회', N(/발표회|송년|시범|공연/)], ['play', '운동회·나들이', N(/운동회|소풍|나들이|물놀이|피구|스포츠/)], ['invite', '초대·설명회', N(/초대|설명회|오리엔테이션|입장권/)]],
+    praise: [['cert', '상장·증서', t => t.cat === 'cert' || /상장|증서|수료증|임명장/.test(t.name)], ['congrats', '승급·입상 축하', N(/축하|입상|우승|승급/)], ['bday', '생일', N(/생일/)], ['good', '칭찬·출석', N(/칭찬|출석|개근|격려/)], ['sticker', '스티커', N(/스티커/)]],
+    virtue: [['ggk', '극기', N(/극기/)], ['hik', '홍익', N(/홍익/)]],
+    paper: [['notice', '가정통신문·안내문', t => t.cat === 'notice' || /가정통신문|안내문|레터지/.test(t.name)], ['sheet', '서식·활동지', t => t.cat === 'sheet'], ['name', '명함·명찰·라벨', N(/명함|명찰|라벨|이름표/)], ['device', '결제 단말기 화면', t => t.cat === 'device'], ['web', '웹·영상', t => t.cat === 'web' || /썸네일|웹/.test(t.name)]],
+    cal: [['theme', '달력 테마', t => !!t.theme], ['page', '달력 낱장', t => t.cat === 'calpage']],
+    pres: [['set', '완성 발표', t => !/^발표 쪽/.test(t.name)], ['piece', '쪽 모양', t => /^발표 쪽/.test(t.name)]],
+    other: [...new Set(['학원', '유치원·어린이집', '교회·단체', '카페·식당', '미용실·뷰티', '헬스·필라테스', '병원·약국', '부동산', '꽃집·소상공인', '학교·기관'])].map(b => [b, b, t => t.tags && t.tags.biz === b])}[p] || [];
+  /* 지금 때에 맞는 칩을 앞으로 (12월이면 연하장·성탄·설날) */
+  return S.map((s, i) => [s, i]).sort((a, b) => ((b[0][3] || []).includes(m) ? 1 : 0) - ((a[0][3] || []).includes(m) ? 1 : 0) || a[1] - b[1]).map(x => x[0]);
+}
+/* 달마다 추천 검색어 칩 · 이번 달 추천 줄 */
+const TPL_SUGG = { 1: ['설날 휴관', '연하장', '승급심사', '겨울방학 특강', '새해 인사'], 2: ['설날', '정월 대보름', '새 학기 모집', '승급심사', '가정통신문'], 3: ['신입 모집', '체험 쿠폰', '새 학기', '삼일절 휴관', '가정통신문'], 4: ['모집 포스터', '체험', '봄', '나들이', '승급심사'], 5: ['어린이날', '어버이날', '스승의날', '감사', '부처님오신날 휴관'], 6: ['현충일 휴관', '여름 캠프', '단오', '모집', '승급심사'], 7: ['여름 캠프', '방학 특강', '제헌절', '물놀이', '모집'], 8: ['광복절 휴관', '캠프', '추석', '방학', '모집'], 9: ['추석 휴관', '한가위 인사', '대회', '가을 모집', '가정통신문'], 10: ['개천절 휴관', '한글날 휴관', '대회', '운동회', '가을'], 11: ['승급심사', '대회', '송년회', '연말 감사', '겨울방학 특강'], 12: ['성탄 휴관', '연하장', '성탄 카드', '송년회', '겨울방학 특강', '가정통신문'] };
+const TPL_MONTH_RX = { 1: /연하|새해|설날|승급|심사|겨울방학|특강/, 2: /설날|대보름|모집|새 학기|입관|개강|승급/, 3: /모집|입관|체험|새 학기|개강|봄/, 4: /모집|체험|봄|소풍|나들이/, 5: /어린이날|가정의 ?달|어버이|스승|감사/, 6: /여름|캠프|단오|현충일|물놀이/, 7: /여름|캠프|방학|특강|물놀이/, 8: /캠프|광복절|추석|방학/, 9: /추석|한가위|가을|대회|모집/, 10: /대회|가을|핼러윈|할로윈|운동회|한글날/, 11: /대회|승급|심사|송년|연말|수능/, 12: /성탄|크리스마스|송년|연말|연하|새해|겨울방학|특강|동지/ };
+function tplFiltered() { return tplCat !== 'all' || !!tplQ.trim() || !!tplSub || !!tplShape || Object.values(tplF).some(Boolean); }
+function tplPush() { tplHist.push({ c: tplCat, f: Object.assign({}, tplF), q: tplQ, s: tplSub, sh: tplShape, sc: ($('#sidebody') || {}).scrollTop || 0 }); if (tplHist.length > 40) tplHist.shift(); try { history.pushState({ ncPanel: tplHist.length }, ''); } catch (e) {} }
 function tplGo(mut) { tplPush(); mut(); renderSide(); const b = $('#sidebody'); if (b) b.scrollTop = 0; }
-function tplBack() { const h = tplHist.pop(); if (!h) { if (tplFiltered()) { tplCat = 'all'; tplQ = ''; tplF = TPLF0(); if (sideTab === 'tpl') renderSide(); } return; } tplCat = h.c; tplF = h.f; tplQ = h.q; if (sideTab === 'tpl') { renderSide(); requestAnimationFrame(() => { const b = $('#sidebody'); if (b) b.scrollTop = h.sc; }); } }
+function tplReset() { tplCat = 'all'; tplQ = ''; tplF = TPLF0(); tplSub = ''; tplShape = ''; }
+function tplBack() { const h = tplHist.pop(); if (!h) { if (tplFiltered()) { tplReset(); if (sideTab === 'tpl') renderSide(); } return; } tplCat = h.c; tplF = h.f; tplQ = h.q; tplSub = h.s || ''; tplShape = h.sh || ''; if (sideTab === 'tpl') { renderSide(); requestAnimationFrame(() => { const b = $('#sidebody'); if (b) b.scrollTop = h.sc; }); } }
 function tplBackBtn() { if (tplHist.length && history.state && history.state.ncPanel) history.back(); else tplBack(); } // 기록이 있으면 브라우저 기록과 함께 한 단계
 window.addEventListener('popstate', () => { if (tplHist.length) tplBack(); });
 document.addEventListener('keydown', e => { if (e.altKey && e.key === 'ArrowLeft' && sideTab === 'tpl' && tplFiltered() && !editing && !(e.target.matches && e.target.matches('input,textarea,select,[contenteditable="true"]'))) { e.preventDefault(); tplBackBtn(); } });
 function tplNavHTML() {
-  const cats = Object.fromEntries(NC.tpl.cats.concat([['holiday', '명절·휴일 휴관']]));
-  const chips = []; if (tplCat !== 'all') chips.push(['cat', cats[tplCat] || tplCat]); if (tplQ.trim()) chips.push(['q', `"${tplQ.trim()}"`]); Object.entries(tplF).forEach(([k, v]) => { if (v) chips.push([k, v]); });
+  const cats = Object.assign(Object.fromEntries(NC.tpl.cats.concat([['holiday', '명절·휴일 휴관']])), TPL_P);
+  const sub = tplSub && (tplSubsFor(tplCat).find(s => s[0] === tplSub) || [])[1], shp = tplShape && (TPL_SHAPES.find(s => s[0] === tplShape) || [])[1];
+  const chips = []; if (tplCat !== 'all') chips.push(['cat', cats[tplCat] || tplCat]); if (sub) chips.push(['sub', sub]); if (shp) chips.push(['shape', shp]); if (tplQ.trim()) chips.push(['q', `"${tplQ.trim()}"`]); Object.entries(tplF).forEach(([k, v]) => { if (v) chips.push([k, v]); });
   const title = chips.length ? chips.map(c => c[1]).join(' · ') : '전체';
   return `<div class="tnav" id="tplNav"><div class="tnav-top"><button class="btn sm" id="tplBack" title="이전 화면으로 (Alt+← · 마우스 뒤로 단추)">‹ 뒤로</button><b class="tnav-t">${esc(title)}</b><button class="lnk" id="tplHome">템플릿 홈</button></div>${chips.length > 1 ? `<div class="tchips">${chips.map(([k, t]) => `<button data-tx="${k}" title="이 조건 지우기">${esc(t)} ×</button>`).join('')}</div>` : ''}</div>`;
 }
 /* ---- 템플릿 갤러리 ---- */
-function tplItems() {
+let tplAllCache = null;
+function tplAll() {
   const y = doc.calendar.year || 2027;
   const themeItems = CAL.THEMES.map(th => ({ id: 'theme-' + th.id, cat: 'calendar', theme: th, name: th.name + ' 캘린더', desc: `[${th.cat || '인성'}] ${th.desc}`, kw: `${th.name} ${th.cat || ''} ${th.desc} 캘린더 테마 이미지면`, w: 224, h: 154, build: () => { const saved = doc; const tmp = Object.assign({}, doc, { calendar: Object.assign(clone(doc.calendar), { theme: clone(th) }) }); doc = tmp; try { return CAL.buildPages(tmp, uid, { year: y, kind: 'virtue', month: 1 }).concat(CAL.buildPages(tmp, uid, { year: y, kind: 'cal', month: 1 })); } finally { doc = saved; } } }));
   const calItems = [['cal-cover', '캘린더 표지', () => CAL.buildPages(doc, uid, { year: y, kind: 'cover' })], ['cal-virtue', '이미지면 (1월)', () => CAL.buildPages(doc, uid, { year: y, kind: 'virtue', month: 1 })], ['cal-month', '달력면 (1월)', () => CAL.buildPages(doc, uid, { year: y, kind: 'cal', month: 1 })], ['cal-back', '캘린더 뒷표지', () => CAL.buildPages(doc, uid, { year: y, kind: 'back' })]].map(([id, name, build]) => ({ id, cat: 'calpage', name, w: 224, h: 154, build }));
@@ -4754,9 +4803,22 @@ function tplItems() {
   const fresh = pg => Object.assign(clone(pg), { id: uid(), els: pg.els.map(e => Object.assign(clone(e), { id: uid() })) });
   NC.lib.templates().forEach(t => items.unshift({ id: t.id, cat: t.cat, name: t.name, w: t.w, h: t.h, tags: t.tags, kw: t.kw, lib: true, build: () => t.pages.map(fresh) }));
   themeItems.concat(calItems).forEach(t => { t.tags = { format: '달력', season: '사계절', age: '전체', occasion: '안내', biz: '태권도장' }; t.kw = t.name + ' 달력 캘린더 ' + (t.desc || ''); });
-  const q = (tplQ || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  /* 검색 바탕글: 자동으로 붙던 흔한 말(태권도장·사계절·전체·안내)은 빼서 「안내」「태권도」 검색이 다 걸리지 않게, 큰 분류 이름은 더해 「명절」로도 찾게 */
+  items.forEach(t => { const pu = tplPurpose(t); t._hay = t.name + ' ' + String(t.kw || '').replace(/(^|\s)(태권도장|사계절|전체|안내)(?=\s|$)/g, ' ').replace(/활동지/g, '활동학습지') + ' ' + tplShapeWords(t) + ' ' + (TPL_P[pu] || ''); });
+  return items;
+}
+/* 검색어 하나가 맞는지: 이름에 있으면 3점, 바탕글(꼬리표·비슷한 말)에 있으면 1점, 없으면 0 */
+function tplWordScore(t, w) { if (koHas(t.name, w)) return 3; if (koHas(t._hay, w)) return 2; return (TPL_SYN[w] || []).some(x => koHas(t._hay, x)) ? 1 : 0; }  /* 이름 3 · 꼬리표 2 · 비슷한 말 1 */
+function tplSearchWords() { return (tplQ || '').trim().split(/\s+/).filter(Boolean).map(w => /^[A-Za-z]+$/.test(w) && !TPL_SYN[w] ? w.toLowerCase() : w); }
+/* 검색·큰 분류·(옛 꼬리표)로 거른 목록 — 작은 분류·형태는 renderGallery에서 칩 개수를 세며 거름 */
+function tplItems(all) {
+  const items = all || tplAll(), q = tplSearchWords(), presQ = q.some(w => /발표|ppt|슬라이드|프레젠/i.test(w));
   if (tplCat === 'holiday') { const order = NC.tpl.nextHolidays ? NC.tpl.nextHolidays() : []; const rank = t => { const i = order.indexOf(t.holiday); return i < 0 ? 99 : i; }; items.sort((a, b) => (a.holiday ? 0 : 1) - (b.holiday ? 0 : 1) || rank(a) - rank(b)); }
-  return items.filter(t => (tplCat === 'all' || (tplCat === 'holiday' ? !!t.holiday : t.cat === tplCat)) && (tplCat !== 'pres' || !tplMood || t.mood === tplMood) && Object.keys(tplF).every(k => !tplF[k] || (t.tags && t.tags[k] === tplF[k])) && (!q.length || q.every(w => { const hay = t.name + ' ' + (t.kw || '') + ' ' + tplShapeWords(t); return koHas(hay, w) || (TPL_SYN[w] || []).some(x => koHas(hay, x)); })));
+  if (tplCat === 'closed') { const order = NC.tpl.nextHolidays ? NC.tpl.nextHolidays() : []; const rank = t => { const i = order.indexOf(t.holiday); return i < 0 ? 99 : i; }; items.sort((a, b) => rank(a) - rank(b)); }
+  const inCat = t => tplCat === 'all' || (TPL_P[tplCat] ? tplPurpose(t) === tplCat : tplCat === 'holiday' ? !!t.holiday : t.cat === tplCat);
+  let out = items.filter(t => inCat(t) && (tplCat !== 'pres' || !tplMood || t.mood === tplMood) && Object.keys(tplF).every(k => !tplF[k] || (t.tags && t.tags[k] === tplF[k])));
+  if (q.length) { out = out.map((t, i) => { let s = 0; for (const w of q) { const v = tplWordScore(t, w); if (!v) return null; s += v; } if (!presQ && /^발표 쪽/.test(t.name)) s -= 50; return [t, s, i]; }).filter(Boolean).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0]); }
+  return out;
 }
 function tplSheet(t, pages) { const tmp = Object.assign({}, doc, { w: t.w, h: t.h, bleed: 0, cropMarks: false }); const saved = doc; doc = tmp; try { return sheetHTML(pages[0], 'thumb'); } finally { doc = saved; } }
 function recentTpls() { try { return JSON.parse(localStorage.getItem('naracal-recent-tpls') || '[]'); } catch (e) { return []; } }
@@ -4769,28 +4831,58 @@ function fillCard(card, t) { if (!card.classList.contains('lazy')) return; card.
 function tplFitThen(pages, again) { pages.forEach(p => (p.els || []).forEach(e => { if (e.type === 'text') for (const k in TEXT_DEF) if (e[k] === undefined) e[k] = TEXT_DEF[k]; }));  /* 막 만든 템플릿 글에는 기본값(sizing 등)이 아직 없음 — 문서를 열 때처럼 채움 */
   const fe = pages.flatMap(p => p.els || []).filter(e => e.type === 'text' && e.fitText && e.sizing === 'fixed'); if (!fe.length) return; fitTextOffscreen(fe).then(again).catch(() => {}); }
 function renderGallery() {
-  const g = $('#tgal'); if (!g) return; const items = tplItems(); const tc = $('#tcount'); if (tc) tc.textContent = `${items.length}개`;
-  const filtered = tplCat !== 'all' || tplQ.trim() || Object.values(tplF).some(Boolean);
-  const byId = {}; items.forEach(t => byId[t.id] = t);
-  let h = '';
-  if (!filtered) {
-    const rec = recentTpls().map(id => byId[id]).filter(Boolean);
-    const sNow = NC.tpl.seasonNow(); const seasonal = items.filter(t => t.tags.season === sNow).slice(0, 6);
-    const nextH = (NC.tpl.nextHolidays ? NC.tpl.nextHolidays() : []).slice(0, 2); const holOrder = NC.tpl.nextHolidays ? NC.tpl.nextHolidays() : [];
-    /* 11/26: 맨 위에 「이 문서 크기에 맞는 템플릿」 — 같은 비율(3% 안) + 크기에 맞춰 다시 그려지는(반응형) 같은 종류 (세로 명함처럼 새로 고른 방향에서도 찾기 쉽게) */
-    const TPL_OF_FMT = { namecard: 'card', postcard: 'card', coupon: 'sticker', nametag: 'sticker', sticker: 'sticker', flyer: 'flyer', a5p: 'flyer', a4p: 'poster', a3p: 'poster', a2p: 'poster', cert: 'cert', leaflet: 'leaflet' };
-    const dR = doc.w / doc.h, fc = TPL_OF_FMT[doc.fmt], scr = isPxDoc(), fit = items.filter(t => !t.theme && t.w && t.h && !!isScreenSize(t.w, t.h) === !!scr && (Math.abs(t.w / t.h - dR) / dR < 0.03 || (t.responsive && fc && t.cat === fc))).sort((a, b) => (Math.abs(a.w / a.h - dR) < 0.03 * dR ? 0 : 1) - (Math.abs(b.w / b.h - dR) < 0.03 * dR ? 0 : 1)).slice(0, 12);
-    const rows = [[`이 문서 크기에 맞는 템플릿 <span style="text-transform:none">(${docSizeLabel()})</span>`, fit, null, null, true], ['최근 사용', rec, null], [`다가오는 휴일 휴관 카드${nextH.length ? ' · ' + nextH.map(k => k === '크리스마스' ? '성탄절' : k).join('·') : ''}`, items.filter(t => t.holiday && nextH.includes(t.holiday)).sort((a, b) => nextH.indexOf(a.holiday) - nextH.indexOf(b.holiday)), { occasion: '휴관' }], ['나라차 브랜드', items.filter(t => t.lib), null], ['결제 단말기 화면 (800×1280)', items.filter(t => t.cat === 'device'), null, 'device'], (() => { const d = new Date(), y = d.getFullYear() + (d.getMonth() === 11 ? 1 : 0), tr = virtueTrackOf(y); /* 12월부터는 새해 덕목을 먼저 */ return [`인성덕목 · ${y}년 ${tr}`, items.filter(t => t.tags && t.tags.occasion === '인성').sort((a, b) => (b.name.includes(tr) ? 1 : 0) - (a.name.includes(tr) ? 1 : 0)), { occasion: '인성' }]; })(), [`${sNow} 추천`, seasonal, { season: sNow }], ['달력 테마', items.filter(t => t.theme), null, 'calendar'], ['모집·홍보', items.filter(t => t.tags.occasion === '모집').slice(0, 6), { occasion: '모집' }], ['행사·축하', items.filter(t => ['행사', '축하', '심사·대회'].includes(t.tags.occasion)).slice(0, 6), { occasion: '행사' }], ['명절·인사·감사', items.filter(t => ['명절·인사', '감사'].includes(t.tags.occasion)).slice(0, 6), { occasion: '명절·인사' }], ['다른 직종', items.filter(t => t.tags.biz !== '태권도장').slice(0, 6), { biz: '학원' }], ['SNS·카드뉴스', items.filter(t => ['SNS', '카드뉴스'].includes(t.tags.format)).slice(0, 6), { format: 'SNS' }], ['포스터', items.filter(t => t.tags.format === '포스터').slice(0, 6), { format: '포스터' }], ['안내문·서식', items.filter(t => ['안내문', '서식·활동지'].includes(t.tags.format)).slice(0, 6), { format: '안내문' }]];
-    rows.forEach(([title, list, facet, cat, fitDoc]) => { if (!list.length) return; h += `<div class="esec"><h3>${title} <small>${list.length}</small></h3><button class="more" ${facet ? `data-more='${JSON.stringify(facet)}'` : cat ? `data-morecat="${cat}"` : ''}>${facet || cat ? '더보기 ›' : ''}</button></div><div class="tgal-row">${list.map(t => fitDoc && t.responsive ? tplCard(t).replace('class="tcard lazy', 'data-fitdoc="1" class="tcard lazy').replace(`data-w="${t.w}" data-h="${t.h}"`, `data-w="${doc.w}" data-h="${doc.h}"`).replace(/<small>[^<]*<\/small><\/button>$/, `<small>${docSizeLabel()}에 맞춤</small></button>`) : tplCard(t)).join('')}</div>`; });
-    g.innerHTML = h;
+  const g = $('#tgal'); if (!g) return; const all = tplAll(), byId = {}; all.forEach(t => byId[t.id] = t);
+  const base = tplItems(all.slice()), filtered = tplFiltered(), rf = $('#tplRefine');
+  let h = '', items = base, refine = '';
+  if (filtered) {
+    /* 작은 분류 칩(큰 분류 안에서만) — 개수 0은 숨김 */
+    const subs = TPL_P[tplCat] ? tplSubsFor(tplCat).map(s => [s, base.filter(s[2]).length]).filter(x => x[1]) : [];
+    const sub = subs.find(x => x[0][0] === tplSub); if (sub) items = base.filter(sub[0][2]);
+    /* 큰 분류만 골랐을 때(검색어 없이): 지금 때에 맞는 작은 분류(앞쪽 칩)의 템플릿을 먼저 */
+    else if (subs.length > 1 && !tplQ.trim() && tplCat !== 'pres') { const rank = t => { const i = subs.findIndex(x => x[0][2](t)); return i < 0 ? 99 : i; }; items = base.map((t, i) => [t, rank(t), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]); }
+    if (subs.length > 1) refine += `<div class="tcats tsub" id="tplSubs"><button data-tsub="" class="${sub ? '' : 'on'}">전체 <small>${base.length}</small></button>${subs.map(([s, n]) => `<button data-tsub="${esc(s[0])}" class="${sub && sub[0][0] === s[0] ? 'on' : ''}">${esc(s[1])} <small>${n}</small></button>`).join('')}</div>`;
+    /* 형태 한 줄 — 둘 이상일 때만 */
+    const shapes = TPL_SHAPES.map(s => [s, items.filter(t => tplShapeOf(t) === s[0]).length]).filter(x => x[1]);
+    if (tplShape && shapes.some(x => x[0][0] === tplShape)) items = items.filter(t => tplShapeOf(t) === tplShape);
+    if (shapes.length > 1 || tplShape) refine += `<div class="tcats tshape" id="tplShapes"><b>형태</b><button data-tshape="" class="${tplShape ? '' : 'on'}">모두</button>${shapes.map(([s, n]) => `<button data-tshape="${s[0]}" class="${tplShape === s[0] ? 'on' : ''}">${s[1]} <small>${n}</small></button>`).join('')}</div>`;
+    if (tplCat === 'pres' && NC.tpl.presThemeNames) refine += `<div class="tcats tmood" id="tplmood"><b>분위기</b><button data-tmood="" class="${tplMood ? '' : 'on'}">전체</button>${Object.entries(NC.tpl.presThemeNames).map(([k, t]) => `<button data-tmood="${k}" class="${tplMood === k ? 'on' : ''}"><i style="background:${NC.tpl.presThemes[k].cbg}"></i><i style="background:${NC.tpl.presThemes[k].ac}"></i>${esc(t)}</button>`).join('')}</div>`;
+    /* 검색했을 때: 어느 분류에서 찾았는지 — 눌러서 바로 좁힘 */
+    if (tplQ.trim() && tplCat === 'all' && items.length > 6) { const cnt = {}; items.forEach(t => { const p = tplPurpose(t); cnt[p] = (cnt[p] || 0) + 1; }); const ks = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]); if (ks.length > 1) refine += `<div class="tcats tsub" id="tplWhere"><b>찾은 곳</b>${ks.map(k => `<button data-tcat="${k}">${esc(TPL_P[k] || k)} <small>${cnt[k]}</small></button>`).join('')}</div>`; }
+    if (items.length) h = `<div class="tgal-grid">${items.map(tplCard).join('')}</div>`;
+    else {
+      /* 0개: 빈 화면 대신 낱말을 하나씩 빼 본 결과와 큰 분류 */
+      const q = tplSearchWords(), saveQ = tplQ, alts = [];
+      if (q.length > 1) q.forEach((w, i) => { const qq = q.filter((_, j) => j !== i).join(' '); tplQ = qq; const n = tplItems(all.slice()).length; tplQ = saveQ; if (n) alts.push([qq, n]); });
+      h = `<div class="tempty"><p class="hint">${tplQ.trim() ? `「${esc(tplQ.trim())}」에 맞는 템플릿이 없습니다.` : '이 조건에 맞는 템플릿이 없습니다.'}</p>${alts.length ? `<div class="tcats">${alts.map(([qq, n]) => `<button data-tq="${esc(qq)}">「${esc(qq)}」 검색: ${n}개</button>`).join('')}</div>` : ''}<p class="hint">아래 분류에서 골라 보세요.</p>${tplTilesHTML(all)}</div>`;
+    }
   } else {
-    g.innerHTML = `<div class="tgal-grid">${items.map(tplCard).join('') || '<p class="hint">맞는 템플릿이 없습니다. 검색어를 줄이거나 필터를 초기화해 보세요.</p>'}</div>`;
+    items = all;
+    const rec = recentTpls().map(id => byId[id]).filter(Boolean), m = tplMonth();
+    const nextH = (NC.tpl.nextHolidays ? NC.tpl.nextHolidays() : []).slice(0, 2), hn = k => k === '크리스마스' ? '성탄절' : k;
+    /* 곧 필요한 것: 다가오는 휴일 2개의 휴관 카드 + 그 휴일 인사 카드 */
+    /* 곧 필요한 것: 다가오는 휴일마다 휴관 카드 4개 + 그 휴일 인사 카드 4개 (성탄 → 신정 순서) */
+    const soon = nextH.flatMap(k => all.filter(t => t.holiday === k).slice(0, 4).concat(all.filter(t => !t.holiday && tplPurpose(t) === 'greet' && TPL_HOL_RX[k] && TPL_HOL_RX[k].test(t.name)).slice(0, 4)));
+    const monthly = all.filter(t => !t.theme && tplPurpose(t) !== 'pres' && tplPurpose(t) !== 'other' && !soon.includes(t) && TPL_MONTH_RX[m].test(t.name)).slice(0, 12);
+    /* 이 문서 크기에 맞는 템플릿 — 같은 비율(3% 안) + 크기에 맞춰 다시 그려지는(반응형) 같은 종류 */
+    const TPL_OF_FMT = { namecard: 'card', postcard: 'card', coupon: 'sticker', nametag: 'sticker', sticker: 'sticker', flyer: 'flyer', a5p: 'flyer', a4p: 'poster', a3p: 'poster', a2p: 'poster', cert: 'cert', leaflet: 'leaflet' };
+    const dR = doc.w / doc.h, fc = TPL_OF_FMT[doc.fmt], scr = isPxDoc(), fit = all.filter(t => !t.theme && t.w && t.h && tplPurpose(t) !== 'pres' && !!isScreenSize(t.w, t.h) === !!scr && (Math.abs(t.w / t.h - dR) / dR < 0.03 || (t.responsive && fc && t.cat === fc))).sort((a, b) => (Math.abs(a.w / a.h - dR) < 0.03 * dR ? 0 : 1) - (Math.abs(b.w / b.h - dR) < 0.03 * dR ? 0 : 1)).slice(0, 12);
+    h = tplTilesHTML(all);
+    const rows = [[`곧 필요한 것${nextH.length ? ' · ' + nextH.map(hn).join('·') : ''}`, soon, 'closed'], ['최근 사용', rec], [`${m}월 추천`, monthly], ['나라차 자료실', all.filter(t => t.lib)], [`이 문서 크기에 맞는 템플릿 <span style="text-transform:none">(${docSizeLabel()})</span>`, fit, null, true]];
+    rows.forEach(([title, list, cat, fitDoc]) => { if (!list.length) return; h += `<div class="esec"><h3>${title} <small>${list.length}</small></h3><button class="more" ${cat ? `data-tcat="${cat}"` : ''}>${cat ? '더보기 ›' : ''}</button></div><div class="tgal-row">${list.map(t => fitDoc && t.responsive ? tplCard(t).replace('class="tcard lazy', 'data-fitdoc="1" class="tcard lazy').replace(`data-w="${t.w}" data-h="${t.h}"`, `data-w="${doc.w}" data-h="${doc.h}"`).replace(/<small>[^<]*<\/small><\/button>$/, `<small>${docSizeLabel()}에 맞춤</small></button>`) : tplCard(t)).join('')}</div>`; });
   }
+  const tc = $('#tcount'); if (tc) tc.textContent = `${all.length}개`;
+  if (rf) rf.innerHTML = refine;
+  g.innerHTML = h;
   if (galObs) galObs.disconnect();
   galObs = new IntersectionObserver(ents => { ents.forEach(en => { if (en.isIntersecting) { const t = byId[en.target.dataset.tid]; if (t) fillCard(en.target, t); galObs.unobserve(en.target); } }); }, { root: $('#sidebody'), rootMargin: '200px' });
   g.querySelectorAll('.tcard.lazy').forEach(c => galObs.observe(c));
-  g.onclick = e => { const m = e.target.closest('[data-more]'); if (m) { const f = JSON.parse(m.dataset.more); tplGo(() => { if (f.occasion === '휴관') tplCat = 'holiday'; else Object.assign(tplF, f); }); return; } const mc = e.target.closest('[data-morecat]'); if (mc) { tplGo(() => { tplCat = mc.dataset.morecat; }); return; } const b = e.target.closest('[data-tid]'); if (b) openTplPreview(byId[b.dataset.tid]); };
+  const clicks = e => { const c = e.target.closest('[data-tcat]'); if (c) { const k = c.dataset.tcat, clr = !!c.closest('.tempty'); tplGo(() => { tplCat = k; tplSub = ''; tplShape = ''; if (clr) tplQ = ''; }); return true; } const q = e.target.closest('[data-tq]'); if (q) { tplGo(() => { tplQ = q.dataset.tq; tplSub = ''; tplShape = ''; }); return true; } const s = e.target.closest('[data-tsub]'); if (s) { tplGo(() => { tplSub = s.dataset.tsub; tplShape = ''; }); return true; } const sp = e.target.closest('[data-tshape]'); if (sp) { tplGo(() => { tplShape = sp.dataset.tshape; }); return true; } return false; };
+  g.onclick = e => { if (clicks(e)) return; const b = e.target.closest('[data-tid]'); if (b) openTplPreview(byId[b.dataset.tid]); };
+  if (rf) rf.onclick = e => { if (clicks(e)) return; const b = e.target.closest('[data-tmood]'); if (!b || b.dataset.tmood === tplMood) return; tplMood = b.dataset.tmood; renderGallery(); };
 }
+/* 큰 분류 9칸 (+ 다른 직종 작은 링크) */
+function tplTilesHTML(all) { const cnt = {}; all.forEach(t => { const p = tplPurpose(t); cnt[p] = (cnt[p] || 0) + 1; });
+  return `<div class="ttiles">${TPL_TILES.map(([k, t, ic, d]) => `<button data-tcat="${k}" title="${esc(d)}"><i>${ic}</i><b>${esc(t)}</b><small>${cnt[k] || 0}</small></button>`).join('')}</div>${cnt.other ? `<button class="lnk tother" data-tcat="other">다른 직종 템플릿 (학원·카페·병원 등 ${cnt.other}개) ›</button>` : ''}`; }
 // 템플릿을 원하는 크기로: 반응형 템플릿(자동 생성·명절 카드)은 그 크기로 새로 짜고, 나머지는 크기 조정 규칙으로 맞춤
 const isScreenSize = (w, h, fmt) => { const f = FORMATS.find(x => x[0] === fmt); if (f) return f[5] === 'px'; return w > 150 && Math.abs(w * 96 / 25.4 - Math.round(w * 96 / 25.4)) < 0.05 && Math.abs(h * 96 / 25.4 - Math.round(h * 96 / 25.4)) < 0.05; };
 function tplPagesFor(t, S) {
@@ -6318,7 +6410,7 @@ async function createDesign(w, h, name, fmtId) {
   if (into && into.length) { try { await store.saveIntoFolder(doc, into); rememberLoc(into); setStatus(`${into.length ? into.join(' › ') + ' 폴더' : '동기화 폴더'}에 저장됨 · ${store.state.fileName}`); } catch (e) { toast('폴더에 저장하지 못했습니다: ' + e.message, true); } }
   else if (inDir) setStatus('아직 저장 위치를 고르지 않았습니다 · 저장(Ctrl+S)을 누르면 위치를 고릅니다 (그 전까지는 이 브라우저에 임시 저장)');
   else setStatus('브라우저에 저장됩니다 · 파일로 저장하려면 저장(Ctrl+S)');
-  tplQ = ''; tplCat = 'all'; Object.keys(tplF).forEach(k => { tplF[k] = ''; });
+  tplReset();
   renderAll(); updateSaveBadge(); sideTab = 'tpl'; renderRail(); renderSide(); fitCanvas && fitCanvas();
   { const Fm = FORMATS.find(x => x[0] === fmtId), lab = Fm ? fmtLabel(Fm) : fmtLabel(['', '', '', w, h, 'mm']); toast(name === '새 문서' ? `새 문서(${lab})을 만들었습니다` : `${name}(${lab}) 새 문서를 만들었습니다`); }
 }

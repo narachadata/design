@@ -2561,3 +2561,21 @@ table.dvinfo th{font-weight:700}
 #inspector.paramode .paranote{display:flex;align-items:center;gap:8px;justify-content:space-between;background:#effaf3;border:1px solid #bfe5cc;color:#14532d;border-radius:8px;padding:7px 9px;margin:4px 0 8px;font-size:12px;line-height:1.35}
 #inspector.paramode .paranote .btn{flex:none}
 #inspector.paramode .pn-box{display:none}
+/* 12/04 템플릿 찾기 단순화: 큰 분류 9칸 · 작은 분류 칩 · 형태 한 줄 · 이달 많이 찾는 말 · 문서 크기 접기 */
+.ttiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:2px 0 6px}
+.ttiles button{display:flex;flex-direction:column;align-items:center;gap:1px;border:1px solid var(--ui-line2);background:#fff;border-radius:10px;padding:9px 4px 7px;cursor:pointer;color:var(--ui-fg,#222);min-width:0}
+.ttiles button:hover{border-color:var(--ui-accent);background:#f7f9ff}
+.ttiles i{font-style:normal;font-size:19px;line-height:1.1}
+.ttiles b{font-size:12px;font-weight:700;line-height:1.25;text-align:center;word-break:keep-all}
+.ttiles small{font-size:10.5px;color:var(--ui-fg2)}
+.tother{display:block;margin:0 0 10px;font-size:12px}
+.tsug{align-items:center}.tsug b,.tshape b,#tplWhere b{font-size:11.5px;color:var(--ui-fg2);margin-right:2px;font-weight:600}
+.tsug button{font-weight:500}
+.tsub button small,.tshape button small{font-weight:500;opacity:.65;margin-left:1px}
+.tshape{align-items:center}.tshape button{padding:2px 8px;font-size:11.5px}
+.tempty .ttiles{margin-top:6px}
+.tdoc{margin-top:14px;border-top:1px solid #eceef2;padding-top:8px}
+.tdoc summary{cursor:pointer;font-size:12.5px;font-weight:700;color:var(--ui-fg2);padding:4px 0}
+.tdoc summary small{font-weight:500;margin-left:4px}
+.tdoc[open] summary{margin-bottom:6px}
+.tgal>.ttiles,.tgal>.tother,.tgal>.tempty{grid-column:1/-1}
