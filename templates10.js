@@ -241,6 +241,129 @@ window.NC = window.NC || {};
     I(LOGO, 38, 140, 24, 4.6, { name: '로고' }),
   ], '동지')]; });
 
+
+  /* ═══ 기념일·축하 카드 10종 (12/04 전문가 3인 — 기획·전통 디자인·카피: 1년 동안 관장이 실제로 보낼 일인데 품위판이 없던 것) ═══
+     ○ 자리(심사 달·대회 이름·개관 연수·날짜)는 보내기 전에 꼭 고침 — 내려받기 전 「아직 고칠 자리」 알림에 걸림 */
+  const KWGC = '카드 엽서 편지 메일머지 이름 품위 고급 클래식 성인 학부모 지인 ';
+  const GADD = (id, name, w, h, season, occasion, kw, build) => list.push({ id, cat: 'card', name, w, h, tags: { format: w > 200 ? 'SNS' : '명함·카드', season, age: '성인', occasion, biz: '태권도장' }, kw: KWGC + kw, build });
+  const GL = {
+    dan: '흰 띠를 처음 매던 날부터\n오늘 검은 띠에 이르기까지\n넘어지고 다시 선 모든 순간을\n곁에서 지켜볼 수 있어 기뻤습니다.\n띠는 끝이 아니라 새 시작입니다.',
+    parents: '도장에서 아이가 배우는 첫 예절은\n고개 숙여 인사하는 일입니다.\n그 마음을 집에서 먼저\n길러 주신 어머님, 아버님께\n깊이 감사드립니다.\n늘 건강하고 평안하시기를 빕니다.',
+    teacher: '스승의 날을 맞아 문안 올립니다.\n처음 띠를 매어 주시던 손길을\n아이들 띠를 매어 줄 때마다\n떠올립니다. 배운 그대로\n아이들에게 건네겠습니다.\n늘 강건하시기를 빕니다.',
+    welcome: '나라차태권도에 오신 것을\n환영합니다. 처음 입는 도복은\n조금 어색해도 한 달이면\n몸에 꼭 맞게 됩니다.\n서두르지 않고, 한 동작씩\n함께 차근차근 익혀 가겠습니다.',
+    graduate: '졸업과 진학을 진심으로\n축하합니다. 추운 날에도\n도장에 나와 기합을 넣던\n모습을 기억합니다. 새 교실에서도\n그 씩씩함으로 첫날을\n힘차게 여시기 바랍니다.',
+    sponsor: '보내 주신 후원 덕분에 아이들이 ○○ 대회를 무사히 마쳤습니다.\n땀 흘린 무대 뒤에 늘 계셨던 그 마음을 오래 기억하겠습니다.\n귀 기관의 발전과 모든 분의 건강을 빕니다.',
+    getwell: '다치셨다는 소식에\n마음이 쓰였습니다.\n지금은 서두르지 마시고\n몸이 하는 말을 먼저 들어 주세요.\n자리는 비워 두고 기다리겠습니다.\n하루빨리 쾌차하시기를 빕니다.',
+    wedding: '두 분의 결혼을 축하드립니다.\n동심결 매듭처럼 두 마음이\n한 번 묶여 풀리지 않기를,\n매트 위에서 보여 주신 성실함으로\n서로의 든든한 짝이 되기를 빕니다.',
+    anniv: '나라차태권도가 문을 연 지\n어느덧 ○년이 되었습니다.\n매트 위를 지나간 수많은 기합이\n오늘의 도장을 만들었습니다.\n함께해 주셔서 고맙습니다.\n앞으로도 한결같이 곁에 있겠습니다.',
+  };
+  const title = (T, txt, x, y, w, st) => T(txt, x, y, w, 7.5, Object.assign({ font: 'Nanum Myeongjo', size: 14, weight: 800, color: INK, lh: 1, name: '제목' }, st));
+  const sub = (T, txt, x, y, w, st) => T(txt, x, y, w, 4.5, Object.assign({ font: 'Gowun Batang', size: 7, color: INK2, ls: 0.2, lh: 1, name: '부제' }, st));
+
+  /* 21. 승단 — 세로, 검은 띠 매듭 (1품·1단 수련생) */
+  GADD('gc-dan', '승단 축하 카드 · 검은 띠 매듭 (세로)', 100, 148, '사계절', '축하', '승단 승품 1단 1품 초단 검은 띠 검은띠 심사 합격 축하 수련생', uid => { const h = H(uid), { T, I, P, E } = h; return [P('#F7F2E7', [
+    ...E('ad-beltknot', 22, 12, 56, 34),
+    title(T, '첫 단을 축하합니다', 10, 52, 80),
+    sub(T, '初段 · 2027', 10, 61.5, 80, { font: 'Noto Serif KR', size: 6.8, ls: 0.3 }),
+    ...E('ad-div-diamond', 30, 68, 40, 4),
+    ...E('ad-seal', 72, 51, 4.6, 7.7),
+    ...letter(h, 12, 76, 76, 30, GL.dan, { sig: '2027년 ○월 승품·승단 심사를 마치고\n관장 임미화와 지도진 드림', align: 'center', size: 8.3 }),
+    I(LOGO, 38, 136, 24, 4.6, { name: '로고' }),
+  ], '승단 축하')]; });
+
+  /* 22. 어버이날 — 카네이션 한 송이 (수련생 가정) */
+  GADD('gc-parents-day', '어버이날 카드 · 카네이션 한 송이', 148, 100, '봄', '감사', '어버이날 카네이션 부모님 어머님 아버님 5월 8일 감사 학부모 가정', uid => { const h = H(uid), { T, I, S, P, E } = h; return [P('#FAF6EE', [
+    ...E('mj-carnation', 27, 9, 24, 36),
+    title(T, '늘 고맙습니다', 8, 51, 62),
+    sub(T, '5월 8일 어버이날', 8, 61, 62),
+    I(LOGO, 19, 81, 40, 7.7, { name: '로고' }), vline(S, 73.5),
+    ...letter(h, 80, 12, 60, 54, GL.parents, { sig: '2027년 5월 8일 어버이날\n관장 임미화와 지도진 드림' }),
+  ], '어버이날')]; });
+
+  /* 23. 스승의 날 — 소나무와 壽 낙관 (관장의 은사·원로 사범께) */
+  GADD('gc-teacher-day', '스승의 날 카드 · 소나무와 壽 (은사께)', 148, 100, '봄', '감사', '스승의 날 스승의날 은사 사범님 관장님 원로 5월 15일 소나무 감사 문안', uid => { const h = H(uid), { T, I, S, P, E } = h; return [P('#F4EFE4', [
+    ...E('ny-pine', 13, 8, 52, 39),
+    title(T, '가르침을 잇습니다', 8, 51, 62),
+    sub(T, '師恩 · 2027. 5. 15', 8, 61, 62, { font: 'Noto Serif KR', size: 6.8, ls: 0.25 }),
+    ...E('ny-seal-su', 60, 51.2, 6.8, 6.8),
+    I(LOGO, 19, 81, 40, 7.7, { name: '로고' }), vline(S, 73.5),
+    ...letter(h, 80, 12, 60, 54, GL.teacher, { sig: '2027년 5월 15일 스승의 날\n나라차태권도 관장 임미화 드림' }),
+  ], '스승의 날')]; });
+
+  /* 24. 첫 수련 환영 — 개어 둔 흰 도복 (새 성인 수련생·학부모) */
+  GADD('gc-welcome', '첫 수련 환영 카드 · 흰 도복 첫걸음 (성인·학부모)', 148, 100, '사계절', '환영', '환영 입관 신규 새 수련생 첫 수련 첫걸음 도복 성인반 학부모 웰컴', uid => { const h = H(uid), { T, I, S, P, E } = h; return [P('#FAFAF7', [
+    ...E('ad-dobok-folded', 17, 8, 44, 38.7),
+    title(T, '첫걸음을 환영합니다', 8, 51, 62, { size: 13.5 }),
+    T('WELCOME TO NARACHA', 8, 61, 62, 4, { font: 'Cinzel', size: 6.5, weight: 700, color: GOLD, ls: 0.35, lh: 1, name: '부제' }),
+    ...E('ad-div-diamond', 24, 68, 30, 3),
+    I(LOGO, 19, 81, 40, 7.7, { name: '로고' }), vline(S, 73.5),
+    ...letter(h, 80, 12, 60, 54, GL.welcome, { sig: '2027년 ○월 ○일 첫 수련 날\n관장 임미화와 지도진 드림' }),
+  ], '첫 수련 환영')]; });
+
+  /* 25. 졸업·진학 — 매화 가지 (졸업하는 수련생) */
+  GADD('gc-graduate', '졸업·진학 축하 카드 · 매화 가지', 148, 100, '겨울', '축하', '졸업 진학 입학 초등학교 중학교 고등학교 새 학교 축하 매화 2월 수련생', uid => { const h = H(uid), { T, I, S, P, E } = h; return [P('#F7F2E7', [
+    ...E('ny-plum', 11, 10, 56, 37.3),
+    title(T, '새 교문 앞에서', 8, 51, 62),
+    sub(T, '졸업과 진학을 축하합니다', 8, 61, 62),
+    I(LOGO, 19, 81, 40, 7.7, { name: '로고' }), vline(S, 73.5),
+    ...letter(h, 80, 12, 60, 54, GL.graduate, { sig: '2027년 2월\n관장 임미화와 지도진 드림' }),
+  ], '졸업·진학')]; });
+
+  /* 26. 후원·협찬 감사 — 문살 액자, 가운데 정렬 격식 */
+  GADD('gc-sponsor-thanks', '감사 카드 · 문살 액자 (후원·협찬 기관)', 148, 100, '사계절', '감사', '후원 협찬 기관 업체 대회 감사 감사인사 관계자 문살 격식', uid => { const h = H(uid), { T, I, P, E } = h; return [P('#F4EFE4', [
+    ...E('ny-frame-munsal', 4, 4, 140, 92),
+    T('感謝', 24, 16.5, 100, 5, { font: 'Noto Serif KR', size: 8, color: GOLD, ls: 0.5, lh: 1, name: '부제' }),
+    title(T, '깊이 감사드립니다', 24, 23.5, 100, { size: 15 }),
+    T('{이름} 님께', 24, 35.5, 100, 6, { font: 'Nanum Myeongjo', size: 11, weight: 800, color: INK, lh: 1.15, name: '받는 분' }),
+    T(GL.sponsor, 16, 44, 116, 15, { font: 'Gowun Batang', size: 8.3, lh: 1.6, color: INK, name: '편지글' }),
+    T('2027년 ○월 ○일 · 나라차태권도 관장 임미화 드림', 16, 64.5, 116, 4.5, { font: 'Nanum Myeongjo', size: 7.6, weight: 700, color: SIGN, lh: 1, name: '서명' }),
+    ...E('ad-seal', 108, 62.6, 4.4, 7.3),
+    I(LOGO, 61, 81, 26, 5, { name: '로고' }),
+  ], '후원 감사')]; });
+
+  /* 27. 쾌유 기원 — 찻잔과 솔가지 (다친 수련생·학부모·지인) */
+  GADD('gc-get-well', '쾌유 카드 · 차 한 잔', 148, 100, '사계절', '위로', '쾌유 쾌차 회복 부상 다침 병문안 위로 안부 찻잔 차 지인 학부모', uid => { const h = H(uid), { T, I, S, P, E } = h; return [P('#F3F1EA', [
+    ...E('ad-tea', 23, 11, 32, 32),
+    title(T, '편히 쉬고 오세요', 8, 51, 62, { color: '#5E7A5A' }),
+    sub(T, '쾌유를 빕니다', 8, 61, 62),
+    ...E('ad-div-sprig', 24, 68, 30, 3),
+    I(LOGO, 19, 81, 40, 7.7, { name: '로고' }), vline(S, 73.5),
+    ...letter(h, 80, 12, 60, 54, GL.getwell, { sig: '2027년 ○월\n관장 임미화와 지도진 드림' }),
+  ], '쾌유')]; });
+
+  /* 28. 현충일 SNS — 먹 소나무, 빨강·금 없이 (6/6 일요일이라 휴관 공지 대신 추모) */
+  GADD('gc-memorial-day', '현충일 SNS · 소나무와 묵념', 285.75, 285.75, '여름', '기념', '현충일 추모 묵념 사이렌 6월 6일 호국 보훈 소나무 SNS 인스타 밴드', uid => { const h = H(uid), { T, I, S, P, E } = h; const W = 285.75; return [P('#ECEAE4', [
+    ...E('ny-pine', 88, 20, 110, 82.5),
+    T('기억합니다', 20, 108, W - 40, 15, { font: 'Nanum Myeongjo', size: 36, weight: 800, color: INK, lh: 1, ls: 0.1, name: '제목' }),
+    T('6. 6 현충일', 20, 127, W - 40, 8, { font: 'Gowun Batang', size: 18, color: INK2, ls: 0.3, lh: 1, name: '부제' }),
+    S('rect', W / 2 - 15, 140, 30, 0.5, { fill: '#B9B4AA', name: '가는 선' }),
+    T('나라를 지킨 분들의 희생을\n오늘 다시 마음에 새깁니다.', 20, 149, W - 40, 22, { font: 'Gowun Batang', size: 19, color: INK, lh: 1.6, name: '본문 1' }),
+    T('오전 10시, 사이렌이 울리면', 20, 171.5, W - 40, 11, { font: 'Gowun Batang', size: 19, weight: 700, color: NAVY, lh: 1.6, name: '본문 · 시각' }),
+    T('나라차 가족 모두 1분간\n고개 숙여 함께합니다.', 20, 182.5, W - 40, 22, { font: 'Gowun Batang', size: 19, color: INK, lh: 1.6, name: '본문 2' }),
+    T('2027년 6월 6일\n나라차태권도 관장 임미화와 지도진', 20, 214, W - 40, 17, { font: 'Nanum Myeongjo', size: 18, weight: 700, color: INK2, lh: 1.45, name: '서명' }),
+    I(LOGO, W / 2 - 34, 250, 68, 13.1, { name: '로고' }),
+  ], '현충일')]; });
+
+  /* 29. 결혼 축하 — 세로, 동심결 (사범·제자) */
+  GADD('gc-wedding', '결혼 축하 카드 · 동심결 (세로)', 100, 148, '사계절', '축하', '결혼 결혼식 웨딩 축하 사범 제자 동심결 매듭 노리개 부부', uid => { const h = H(uid), { T, I, P, E } = h; return [P('#F7F2E7', [
+    ...E('mj-knot', 40, 8, 20, 45),
+    title(T, '한마음으로', 10, 58, 80),
+    sub(T, '同心結', 10, 67.5, 80, { font: 'Noto Serif KR', size: 7, ls: 0.5 }),
+    ...letter(h, 10, 76, 80, 32, GL.wedding, { sig: '2027년 ○월 ○일\n나라차태권도 관장 임미화 드림', align: 'center', size: 8.2 }),
+    I(LOGO, 38, 139, 24, 4.6, { name: '로고' }),
+  ], '결혼 축하')]; });
+
+  /* 30. 개관 기념 — 남색과 오방 띠, 금색 숫자 (수련생 가정) */
+  GADD('gc-anniversary', '개관 기념 카드 · 남색과 오방 띠', 148, 100, '사계절', '감사', '개관 기념 기념일 주년 창립 오픈 기념 감사 학부모 수련생 가정 남색', uid => { const h = H(uid), { T, I, S, P, E } = h; return [P(NAVY, [
+    T('10', 8, 10, 62, 24, { font: 'Song Myung', size: 58, color: GOLD_T, lh: 1, name: '연수 (숫자로 고치기)' }),
+    T('주년, 고맙습니다', 8, 38, 62, 7, { font: 'Gowun Batang', size: 13, weight: 700, color: GOLD_T, lh: 1, name: '제목' }),
+    T('SINCE 20○○', 8, 49, 62, 4, { font: 'Cinzel', size: 6.8, weight: 700, color: '#C9A96E', ls: 0.35, lh: 1, name: '부제' }),
+    ...E('mj-obang', 21, 60, 36, 1.5),
+    I(LOGO_W, 19, 81, 40, 7.7, { name: '로고' }), vline(S, 73.5, '#3A4A7E'),
+    ...letter(h, 80, 12, 60, 54, GL.anniv, { sig: '2027년 ○월 ○일 개관 ○주년\n관장 임미화와 지도진 드림', color: LT, nameColor: '#FFFFFF', sigColor: GOLD_T }),
+  ], '개관 기념')]; });
+  NC.tpl.occasionLetters = GL;
+
   list.forEach(t => NC.tpl.list.push(t));
   NC.tpl.holidayLetters = LN;
 })();

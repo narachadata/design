@@ -193,6 +193,16 @@ window.NC = window.NC || {};
 
   /* 2단 메뉴: 각 칸 맨 앞에 「새해·명절」 */
   const S = E.subs || (E.subs = {}); const put = (cat, k, t) => { S[cat] = S[cat] || []; if (!S[cat].some(x => x[0] === k)) S[cat].unshift([k, t]); };
+  /* ── 카네이션 한 송이 (어버이날·스승의 날) ── 먹선, 꽃잎 면만 홍색 — 12/04 전문가 안 */
+  const frill = (cx, cy, rx, ry, a0, a1, n) => { const pts = []; for (let i = 0; i <= n; i++) { const t = (a0 + (a1 - a0) * i / n) * Math.PI / 180; pts.push([cx + Math.cos(t) * rx, cy - Math.sin(t) * ry]); }
+    let d = `M${r2(pts[0][0])} ${r2(pts[0][1])}`; for (let i = 1; i <= n; i++) { const a = pts[i - 1], b = pts[i], ch = Math.hypot(b[0] - a[0], b[1] - a[1]); d += `A${r2(ch * 0.58)} ${r2(ch * 0.58)} 0 0 0 ${r2(b[0])} ${r2(b[1])}`; } return { d, s: pts[0], e: pts[n] }; };
+  const CARN = (() => { const RED = '#A8343A', RED_D = '#7E2228', SAGE = '#5E7A5A', o = frill(30, 25, 17, 15, -8, 188, 11), m = frill(30, 26, 12, 9.5, 4, 176, 8), i = frill(30, 26.5, 6.5, 5, 12, 168, 5);
+    return `<path d="${o.d}L23.5 37.5L36.5 37.5Z" fill="${RED}" stroke="${INK}" stroke-width="0.75" stroke-linejoin="round"/>` +
+      `<path d="${m.d}" fill="none" stroke="${RED_D}" stroke-width="0.7" stroke-linecap="round"/><path d="${i.d}" fill="none" stroke="${RED_D}" stroke-width="0.6" stroke-linecap="round"/>` +
+      `<path d="M23.5 37.5L26 47.5Q30 49 34 47.5L36.5 37.5Z" fill="${SAGE}" stroke="${INK}" stroke-width="0.7" stroke-linejoin="round"/><path d="M27.5 38.5L28.6 46M32.5 38.5L31.4 46" stroke="${INK}" stroke-width="0.45" opacity="0.6"/>` +
+      `<path d="M30 48Q31.4 66 30 88" fill="none" stroke="${INK}" stroke-width="1" stroke-linecap="round"/>` +
+      lens(30.4, 63, -146, 17, 2.1, SAGE) + lens(30.6, 71, -34, 15, 1.9, SAGE); })();
+  pic('illust', 'mj', 'mj-carnation', '카네이션 한 송이 (어버이날·스승의 날)', 30, 45, 60, 90, CARN, '카네이션 어버이날 스승의날 스승의 날 감사 꽃 5월 부모님 은사', { transp: true });
   put('illust', 'mj', '명절 · 전통 선화 (설·추석·단오·동지)'); put('illust', 'ny', '새해 연하장 · 양·매화·소나무·학');
   put('deco', 'nyframe', '새해·명절 · 테두리·띠'); put('deco', 'nytype', '새해·명절 · 문구·낙관');
 })();
