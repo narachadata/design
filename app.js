@@ -108,7 +108,7 @@ function gcAssets() { const used = new Set(); const walk = v => { if (typeof v =
 
 /* ---------- 실행 취소 ---------- */
 // 기록에는 내용만: 그림·올린 글꼴(수 MB)·이름·문서 번호·저장 시각은 빼고, 되돌릴 때 지금 값을 그대로 둠
-const HIST_LIVE = ['assets', 'fonts', 'name', 'docId', 'updatedAt', 'newsIssue', 'newsThumb', 'newsDesign'];  /* newsIssue: 소식지 작업 파일의 내용 칸 — 되돌리기로 바뀌지 않게 */
+const HIST_LIVE = ['assets', 'fonts', 'name', 'docId', 'updatedAt', 'newsIssue', 'newsThumb', 'newsDesign', 'newsApplied'];  /* newsApplied(반영 시각)도 되돌리기로 바뀌지 않게 — 12/7 점검 */  /* newsIssue: 소식지 작업 파일의 내용 칸 — 되돌리기로 바뀌지 않게 */
 function snapshot() { const keep = {}; HIST_LIVE.forEach(k => { keep[k] = doc[k]; delete doc[k]; }); const s = JSON.stringify(doc); Object.assign(doc, keep); return s; }
 let histMeta = [], histShift = 0;  // 기록마다 그때 보던 쪽·선택 · histShift: 앞에서 버린 기록 수
 function commit() { tlTimingSnap = null; if (BKm && doc && doc.book && doc.book.bookMode) { try { BKm.afterCommit(); } catch (e) { console.warn(e); } } /* 도서 편집: 쪽에서 사진 크기를 바꾸거나 지우면 다시 흘림 */ if (!certTplBusy && doc && doc.cert && doc.pages.some(p => p.certTpl)) { certTplBusy = true; try { certTplCommit(); } catch (e) { console.warn('상장 양식 반영 실패', e); } finally { certTplBusy = false; } } const s_ = snapshot(); if (hist[hptr] === s_) return; hist = hist.slice(0, hptr + 1); histMeta = histMeta.slice(0, hptr + 1); hist.push(s_); histMeta.push({ cur, sel: sel.slice(), rn: NC.live.rn }); if (hist.length > 120) { hist.shift(); histMeta.shift(); histShift++; } { let tot = 0; for (const h of hist) tot += h.length; while (hist.length > 15 && tot > 4e7) { tot -= hist[0].length; hist.shift(); histMeta.shift(); histShift++; } }  /* 11/26 성능 조: 큰 문서(출석부 193쪽 등)는 기록 전체가 4천만 글자를 넘지 않게 — 최소 15번은 되돌림 */ hptr = hist.length - 1; markDirty(); if (tl.open && !tl.playing) pgmSoon(); }
@@ -1593,8 +1593,9 @@ function paraLive(dom, el) {
     else { d.removeAttribute('data-m'); st.removeProperty('--lw'); st.paddingLeft = ''; st.textIndent = P.ti != null ? P.ti + 'em' : ''; }
     if (!d.getAttribute('style')) d.removeAttribute('style'); });
 }
+const paraOK = () => { const el = editing && find(editing.dataset.id); return !!(el && el.type === 'text' && !el.vertical); };  /* 세로 글은 문단별 설정 없이 상자 전체로 (12/7 점검) */
 function paraSet(k, v) {
-  const el = editing && find(editing.dataset.id); if (!el || el.type !== 'text') return false; const ds = paraTargets(); if (!ds.length) return false;
+  const el = editing && find(editing.dataset.id); if (!el || el.type !== 'text' || el.vertical) return false; const ds = paraTargets(); if (!ds.length) return false;
   ds.forEach(d => { if (k === 'align') { d.style.textAlign = v === (el.align || 'left') ? '' : v; if (!d.getAttribute('style')) d.removeAttribute('style'); return; }
     const a = PARA_ATTR[k]; let val;
     if (k === 'list') val = (v || '') === (el.list || '') ? null : (v || 'none');
@@ -1616,9 +1617,10 @@ function paraModeUI() {
 }
 document.addEventListener('mousedown', e => { if (!editing) return; const t = e.target; if (t.closest && t.closest('#inspector') && t.closest(PARA_BTN)) e.preventDefault(); }, true);  /* 눌러도 글 고치기·커서가 그대로 */
 document.addEventListener('click', e => { if (!editing) return; const b = e.target.closest && e.target.closest(PARA_BTN); if (!b || !b.closest('#inspector')) return; e.preventDefault(); e.stopImmediatePropagation();
+  if (!paraOK()) { const sv0 = b.dataset.setv; endEdit(); setTimeout(() => { const nb = [...document.querySelectorAll('#inspector [data-setv]')].find(x => x.dataset.setv === sv0); if (nb) nb.click(); }, 0); return; }  /* 세로 글: 고치기를 먼저 끝내고 상자 전체에 (12/7 점검) */
   const sv = b.dataset.setv, i = sv.indexOf(':'), k = sv.slice(0, i); let v; try { v = JSON.parse(sv.slice(i + 1)); } catch (er) { v = sv.slice(i + 1); } paraSet(k, v); }, true);
-document.addEventListener('input', e => { const t = e.target; if (!editing || !t.matches || !t.matches(PARA_IN) || !t.closest('#inspector')) return; e.stopImmediatePropagation(); if (t.value === '' || !isFinite(Number(t.value))) return; const v = Number(t.value); $('#inspector').querySelectorAll(`input[data-k="${t.dataset.k}"]`).forEach(x => { if (x !== t) x.value = v; }); paraSet(t.dataset.k, v); }, true);
-document.addEventListener('change', e => { const t = e.target; if (!editing || !t.matches || !t.matches(PARA_IN) || !t.closest('#inspector')) return; e.stopImmediatePropagation(); if (t.value !== '' && isFinite(Number(t.value))) paraSet(t.dataset.k, Number(t.value)); if (editing) { editing.focus({ preventScroll: true }); restoreSel(); } }, true);
+document.addEventListener('input', e => { const t = e.target; if (!editing || !paraOK() || !t.matches || !t.matches(PARA_IN) || !t.closest('#inspector')) return; e.stopImmediatePropagation(); if (t.value === '' || !isFinite(Number(t.value))) return; const v = Number(t.value); $('#inspector').querySelectorAll(`input[data-k="${t.dataset.k}"]`).forEach(x => { if (x !== t) x.value = v; }); paraSet(t.dataset.k, v); }, true);
+document.addEventListener('change', e => { const t = e.target; if (!editing || !paraOK() || !t.matches || !t.matches(PARA_IN) || !t.closest('#inspector')) return; e.stopImmediatePropagation(); if (t.value !== '' && isFinite(Number(t.value))) paraSet(t.dataset.k, Number(t.value)); if (editing) { editing.focus({ preventScroll: true }); restoreSel(); } }, true);
 /* 상자 전체에 문단 설정을 바꾸면(글 고치는 중이 아닐 때) 그 설정의 문단별 값은 지움 — 모든 문단이 같게 */
 function paraStrip(el, a) { if (!el.html || el.htmlFor !== el.text || !el.html.includes('data-' + a + '=')) return; const d = document.createElement('div'); d.innerHTML = el.html; d.querySelectorAll(`div[data-${a}]`).forEach(x => x.removeAttribute('data-' + a)); const h = richHTML(d); if (h) el.html = h; else { delete el.html; delete el.htmlFor; } }
 /* 12/3 팀장님 「블럭 씌운 행만 정렬」: 커서가 있는 줄·드래그한 줄들만 정렬 (상자 전체 정렬은 그대로) */
@@ -2107,7 +2109,7 @@ async function nwfFind(ym) {
   if (!(await store.folderReady())) return null;
   const drv = !!(store.isDrive && store.isDrive());
   if (drv && NC.gdrive && NC.gdrive.tokOK && !NC.gdrive.tokOK()) return { unknown: true };   /* 12/1 점검: 로그인이 끊겨 옛 목록만 보이면 같은 호 파일을 하나 더 만들던 것 */
-  try { if (drv && NC.gdrive && NC.gdrive.fresh) await NC.gdrive.fresh(true); } catch (e) { return { unknown: true }; }
+  try { if (drv && NC.gdrive && NC.gdrive.freshOK) { if (!(await NC.gdrive.freshOK())) return { unknown: true }; } else if (drv && NC.gdrive && NC.gdrive.fresh) await NC.gdrive.fresh(true); } catch (e) { return { unknown: true }; }  /* 목록 받기가 실패했으면 「모름」 — 옛 목록만 보고 같은 호 파일을 하나 더 만들지 않게 (12/7 점검) */
   const name = nwfName(ym); let docs = []; try { docs = await store.walkDocs(); } catch (e) { return { unknown: true }; }
   const cand = []; let readErr = false;
   for (const d of docs) { const nm = String(d.name || '').replace(/\.design\.json$/i, '').replace(/ \(\d+\)$/, ''); if (nm !== name) continue;
@@ -7954,7 +7956,7 @@ async function runDownload() {
       if (SC > 1) dlTenth = true;
     }
     prog.textContent = lastSaveName ? `다운로드했습니다 — ${lastSaveName}` : '다운로드했습니다'; if (dlTenth) { dlTenth = false; toast('5.08m가 넘어 PDF를 1/10 크기로 만들었습니다 — 인쇄소에 "1000% 확대 출력"이라고 꼭 알려 주세요'); } else toast(dlFallback ? `다운로드했습니다. ${dlFallback}쪽은 대체 방식으로 그려 일부 효과가 화면과 다를 수 있습니다 (Chrome·Edge 최신 버전 권장)` : '다운로드했습니다', !!dlFallback);
-  } catch (e) { if (e && e.cancel) { prog.textContent = '취소했습니다 — 아무것도 저장하지 않았습니다'; toast('다운로드를 취소했습니다 (저장한 파일 없음)'); } else { prog.textContent = ''; toast('다운로드 실패: ' + e.message, true); } } finally { dlBusy = false; dlStop = false; go.disabled = false; go.classList.remove('dlstop'); go.innerHTML = go0; }
+  } catch (e) { if (e && e.cancel) { prog.textContent = '취소했습니다 — 아무것도 저장하지 않았습니다'; toast('다운로드를 취소했습니다 (저장한 파일 없음)'); } else { prog.textContent = ''; toast('다운로드 실패: ' + e.message, true); } } finally { dlBusy = false; dlStop = false; new Set([go, $('#dlGo')]).forEach(g => { if (!g) return; g.disabled = false; g.classList.remove('dlstop'); g.innerHTML = go0; }); }  /* 12/7 점검: 다운로드 중 창을 다시 그리면 새 단추가 「멈추는 중…」에 머물던 것 */
 }
 // 여러 쪽을 한 장으로 합칠 때 브라우저 한계(한 변 32,000px·1억 화소) 안의 해상도
 function dlMergeDpi(n, bl) { const W = (doc.w + 2 * bl) / 25.4, H = (doc.h + 2 * bl) / 25.4 * n; return Math.max(24, Math.min(30000 / H, 30000 / W, Math.sqrt(100e6 / (W * H)))); }

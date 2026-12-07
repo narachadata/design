@@ -89,14 +89,15 @@ NC.gdrive = (function () {
 
   /* ---------- 구글 로그인 ---------- */
   function loadGIS() { return new Promise((res, rej) => { if (window.google && google.accounts && google.accounts.oauth2) return res(); const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = () => res(); s.onerror = () => rej(new Error('구글 로그인을 불러오지 못했습니다 — 인터넷 연결을 확인하세요')); document.head.appendChild(s); }); }
-  function hint() { try { const o = JSON.parse(localStorage.getItem('naracal-acct') || 'null'); return (o && o.email) || S.email || ''; } catch (e) { return S.email || ''; } }
+  function hint() { if (S.email && S.rootK) return S.email; try { const o = JSON.parse(localStorage.getItem('naracal-acct') || 'null'); return (o && o.email) || ''; } catch (e) { return ''; } }  /* 12/7 점검: 연결한 계정을 먼저 (예전 드라이브 앱 계정이 다르면 다른 계정으로 자동 로그인되던 것) */
   const tokOK = () => !!S.token && S.exp > now() + 30000;
   let logging = null;
   function login() {
     if (S.fake) { S.token = 'fake'; S.exp = now() + 3600e3; S.need = false; emit(); return Promise.resolve(true); }
     if (logging) return logging;
     const open = () => new Promise((res, rej) => {
-      const tc = google.accounts.oauth2.initTokenClient({ client_id: CID, scope: SCOPE, hint: hint(), login_hint: hint(), prompt: '', callback: r => { if (r && r.access_token) { S.token = r.access_token; S.exp = now() + ((Number(r.expires_in) || 3600) - 60) * 1000; saveTok(); S.need = false; S.err = ''; S.autoTries = 0; emit(); res(true); kick(); } else rej(new Error('구글 로그인이 취소되었습니다')); },
+      const tc = google.accounts.oauth2.initTokenClient({ client_id: CID, scope: SCOPE, hint: hint(), login_hint: hint(), prompt: '', callback: async r => { if (r && r.access_token && S.email && S.rootK) { /* 12/7 점검: 받은 토큰이 연결한 계정 것인지 확인 — 다른 계정이면 공방 폴더가 안 보여 목록이 「지워진 것」처럼 정리됐음 */ try { const q = await fetch(`${API}/about?fields=user(emailAddress)`, { headers: { Authorization: 'Bearer ' + r.access_token } }); const a = q.ok ? await q.json() : null, em = String((a && a.user && a.user.emailAddress) || ''); if (em && em.toLowerCase() !== String(S.email).toLowerCase()) { S.need = true; S.err = `다른 구글 계정(${em})으로 로그인되었습니다 — 공방에 연결한 계정(${S.email})으로 로그인해 주세요`; emit(); const er = new Error(S.err); er.kind = 'acct'; rej(er); return; } } catch (e) {} }
+        if (r && r.access_token) { S.token = r.access_token; S.exp = now() + ((Number(r.expires_in) || 3600) - 60) * 1000; saveTok(); S.need = false; S.err = ''; S.autoTries = 0; emit(); res(true); kick(); } else rej(new Error('구글 로그인이 취소되었습니다')); },
         error_callback: e => { const er = new Error(e && e.type === 'popup_closed' ? '로그인 창이 닫혔습니다' : e && e.type === 'popup_failed_to_open' ? '로그인 창이 막혔습니다 — 주소창 오른쪽의 팝업 차단을 풀어 주세요' : '구글 로그인이 되지 않았습니다'); er.kind = e && e.type === 'popup_failed_to_open' ? 'blocked' : e && e.type === 'popup_closed' ? 'closed' : 'other'; rej(er); } });
       tc.requestAccessToken();
     });
@@ -489,5 +490,5 @@ NC.gdrive = (function () {
 
   /* 로그인 창은 누른 순간에 열어야 크롬이 막지 않음 → 저장 설정·안내 창을 열 때 미리 불러 둠 */
   function preload() { if (S.fake) return; loadGIS().catch(() => {}); }
-  return { connect, login, autoStart, setAsk: f => { askFn = f; }, preload, diag, forget, pushAll, revive, reviveAsync, disconnect, status, onChange, flush, fresh: () => fresh(true), quick: () => { forceChk = true; }, run: () => run(), load, ROOT_NAME, tokOK, _fake: fake, _S: S };
+  return { connect, login, autoStart, setAsk: f => { askFn = f; }, preload, diag, forget, pushAll, revive, reviveAsync, disconnect, status, onChange, flush, fresh: () => fresh(true), freshOK: async () => { const t0 = S.listedAt; await fresh(true); return S.listedAt > t0; },  /* 목록을 정말 새로 받았는지 (12/7 점검: 실패해도 조용히 끝나 소식지 파일을 하나 더 만들던 것) */ quick: () => { forceChk = true; }, run: () => run(), load, ROOT_NAME, tokOK, _fake: fake, _S: S };
 })();
