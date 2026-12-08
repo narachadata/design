@@ -676,7 +676,7 @@ NC.cal = (function () {
           mini(m, 173, 5, 42, 23),
           mo.mascot ? I_(mo.mascot, 12, 34, 16, 16, { name: '마스코트', role: 'mascot', month: m }) : null,
           calEl(m, { x: 10, y: 50, w: 204, h: 96 }),
-          I_(C.dojang.footer, 97, 147, 30, 4.4, { name: '하단 로고' }),
+          I_(C.dojang.footer, 97, 146, 30, 4.4, { name: '하단 로고' }),
         ].filter(Boolean), `${m}월 달력`, 'cal');
       }
       if (L2 === 'minimal') {
@@ -702,7 +702,7 @@ NC.cal = (function () {
           T_(mo.meaning, 38, 19, 120, 12, { size: 8.5, lh: 1.4, color: '#444', name: '사자성어 뜻', role: 'meaning', month: m }),
           mini(m, 172, 8, 42, 24),
           calEl(m, { x: 38, y: 36, w: 176, h: 108 }),
-          I_(C.dojang.footer, 97, 147, 30, 4.4, { name: '하단 로고' }),
+          I_(C.dojang.footer, 97, 146, 30, 4.4, { name: '하단 로고' }),
         ].filter(Boolean), `${m}월 달력`, 'cal');
       }
       if (L2 === 'card') {
@@ -717,7 +717,7 @@ NC.cal = (function () {
           S_('rect', 170, 10.5, 41, 26, { fill: '#ffffff', radius: 3, name: '미니 바탕' }),
           mini(m, 171.5, 12, 38, 23),
           calEl(m, { x: 10, y: 43, w: 204, h: 102, s: { lineW: 0.25 } }),
-          I_(C.dojang.footer, 97, 147.5, 30, 4.4, { name: '하단 로고' }),
+          I_(C.dojang.footer, 97, 146.5, 30, 4.4, { name: '하단 로고' }),
         ].filter(Boolean), `${m}월 달력`, 'cal');
       }
       if (L2 === 'split') {
@@ -731,7 +731,7 @@ NC.cal = (function () {
           mini(m, 8, 92, 40, 24, { color: T.titleColor, sunColor: T.accent }),
           mo.mascot ? I_(mo.mascot, 8, 126, 18, 18, { name: '마스코트', role: 'mascot', month: m }) : null,
           calEl(m, { x: 62, y: 10, w: 152, h: 134 }),
-          I_(C.dojang.footer, 123, 147.5, 30, 4.4, { name: '하단 로고' }),
+          I_(C.dojang.footer, 123, 146.5, 30, 4.4, { name: '하단 로고' }),
         ].filter(Boolean), `${m}월 달력`, 'cal');
       }
       // classic
