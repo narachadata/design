@@ -29,6 +29,14 @@ NC.elems = (function () {
   /* 라차 공식 일러스트 (11/24 팀장님 「우리 도장 캐릭터 '라차' 일러스트 파일」 — AI 원본 4장을 1400px 투명 그림으로) */
   [['logo', '라차 · NARACHA 로고', 1225, 1400], ['sidekick', '라차 · 옆차기', 1400, 1225], ['guard', '라차 · 겨루기 준비', 1022, 1400], ['highkick', '라차 · 높이 차기', 1216, 1400]].forEach(([k, n, pw, ph]) => { const w = pw >= ph ? 60 : Math.round(60 * pw / ph * 10) / 10, h = pw >= ph ? Math.round(60 * ph / pw * 10) / 10 : 60; add('naracha', 'racha-' + k, n + ' (원본)', w, h, (uid) => { const { I } = H(uid); return [I(`assets/racha/racha-${k}${k === 'highkick' || k === 'sidekick' ? '-solid' : ''}.webp`, 0, 0, w, h, { name: n })]; }, '라차 펭귄 마스코트 캐릭터 공식 원본 고화질 태권도 도복 ' + n); });
 
+  /* 12/08 시범단 라차 (팀장님 「날렵하고 멋진 시범단 라차」 — 팀장님이 제미나이로 만든 그림 20장: 마젠타 배경 지움, 왼팔 소매 「시범단」, 왼쪽 가슴 깃 끝 사각 오른쪽에 시범단 육각 패치(주먹·팔에 가려진 가슴은 생략)) — 나라차로고 → 「라차 캐릭터」 칸 */
+  [['boy-attention', '시범단 라차 · 차렷', 1046, 2000], ['boy-bow', '시범단 라차 · 인사', 1085, 2000], ['boy-guard', '시범단 라차 · 겨루기 준비', 1151, 2000], ['boy-sidekick', '시범단 라차 · 옆차기', 1615, 1960], ['boy-jumpkick', '시범단 라차 · 뛰어 차기', 1546, 1861],
+   ['girl-guard', '시범단 여자 라차 · 겨루기 준비', 995, 2000], ['girl-crane', '시범단 여자 라차 · 학다리서기', 1240, 2000], ['girl-frontkick', '시범단 여자 라차 · 앞차기', 1118, 2000], ['girl-punch', '시범단 여자 라차 · 지르기', 1259, 2000],
+   ['pair-guard', '시범단 남녀 라차 · 겨루기 준비', 1598, 1468], ['pair-attention', '시범단 남녀 라차 · 나란히 차렷', 1116, 1310], ['pair-bow', '시범단 남녀 라차 · 함께 인사', 1115, 1261], ['pair-sidekick', '시범단 남녀 라차 · 양쪽 옆차기', 2000, 1323], ['pair-break-girl', '시범단 남녀 라차 · 송판 격파 (여자 라차가 참)', 1748, 1408], ['pair-break-boy', '시범단 남녀 라차 · 송판 격파 (라차가 참)', 1721, 1457], ['pair-stunt', '시범단 남녀 라차 · 어깨 딛고 차기', 1193, 1598], ['pair-spar', '시범단 남녀 라차 · 겨루기', 1592, 1446], ['pair-jumpkick', '시범단 남녀 라차 · 뛰어 차기', 1654, 1480], ['pair-highfive', '시범단 남녀 라차 · 하이파이브', 1561, 1470]].forEach(([k, n, pw, ph]) => {
+    const L = /^pair-/.test(k) ? 80 : 60, w = pw >= ph ? L : Math.round(L * pw / ph * 10) / 10, h = pw >= ph ? Math.round(L * ph / pw * 10) / 10 : L;
+    add('naracha', 'demo-racha-' + k, n, w, h, (uid) => { const { I } = H(uid); return [I(`assets/racha/demo-${k}.webp`, 0, 0, w, h, { name: n })]; }, '시범단 라차 펭귄 마스코트 캐릭터 태권도 도복 시범 시범단원 날렵 멋진 배경 없음 투명 ' + (/^girl-/.test(k) ? '여자 여학생 소녀 ' : /^pair-/.test(k) ? '남녀 두 마리 둘 함께 짝 커플 ' : '남자 ') + n);
+    items[items.length - 1].transp = true; });
+
   /* 나라차 원본 로고·장식 (11/24 팀장님 「패턴디자인」 일러스트 원본) */
   [['assets/logo/naracha-square.webp', '사각 로고 (원본)', 50, 60.5, '사각 로고 액자 NARACHA'], ['assets/logo/demo-team-square.webp', '시범단 로고 · 사각 (원본)', 37, 60.7, '시범단 로고 사각 액자'], ['assets/logo/demo-team-hex-white.webp', '시범단 육각', 52, 60, '시범단 로고 육각 엠블럼 흰 바탕 흰색 배경', 'white'], ['assets/logo/demo-team-hex.webp', '시범단 육각', 52, 60, '시범단 로고 육각 엠블럼 투명 배경 없음', 'transp'], ['assets/patterns/naracha-watermark.svg', '은은한 상징 (워터마크)', 60, 48, '워터마크 배경 상징 연한 레터지'], ['assets/patterns/naracha-line.webp', '라인 패턴 띠 (NARACHA Taekwondo)', 196, 4.25, '라인 패턴 띠 머리 바닥 레터지 구분선 테두리']].forEach(([f, n, w, h, kw, bgk]) => { add('naracha', 'nlogo-' + f.split('/').pop().split('.')[0], n, w, h, (uid) => { const { I } = H(uid); return [I(f, 0, 0, w, h, { name: n + (bgk === 'transp' ? ' (배경 없음)' : bgk === 'white' ? ' (흰 바탕)' : '') })]; }, '나라차 로고 브랜드 ' + kw); if (bgk) items[items.length - 1][bgk === 'transp' ? 'transp' : 'whiteBg'] = true; });
   /* 12/07 팀장님 「나라차 로고·시범단 육각 로고 금색 요소도 (배경 투명)」 — 원본 벡터를 금속 띠 그라데이션으로(SVG mask). 금색은 어두운 바탕용, 짙은 금색은 흰·한지 바탕용 */
@@ -287,6 +295,7 @@ NC.elems = (function () {
     if (/^ms-/.test(it.id)) { it.name = MASCOT[it.id.slice(3)] || it.name; it.kw += ' 라차 마스코트 ' + it.name; }
     if (it.id === 'il-logo' || it.id === 'il-swoosh' || it.id === 'il-illu-backcover-logo' || it.id === 'il-backcover-logo') { it.cat = 'naracha'; it.sub = 'brand'; }
     if (/^nlogo-naracha-(square|gold)/.test(it.id)) it.sub = 'brand';  /* 11/26 사각 로고는 「로고 · 심볼」 칸에 (「그 밖」 아래에 있어 못 찾던 것) */
+    if (/^(racha|demo-racha)-/.test(it.id)) it.sub = 'racha';  /* 12/08 라차 원본·시범단 라차는 나라차로고 → 「라차 캐릭터」 칸 */
     if (/^nlogo-demo-team-/.test(it.id)) it.sub = 'emblem';  /* 시범단 패치(사각·육각 흰 바탕·배경 없음)는 「엠블럼·패치」 칸에 (팀장님 11/26) */
     if (it.id === 'il-target') { it.cat = 'icon'; it.g = '태권도·운동'; }
     if (it.id === 'il-cover-group') it.name = '수련생 단체 · 뒷모습';
