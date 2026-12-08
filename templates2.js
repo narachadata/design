@@ -105,7 +105,7 @@
     T('이번 주 수련 계획', 34, 9, 120, 12, { size: 18, weight: 700, color: NAVY }), T('이름 : ____________    주차 : ____월 ____주', 14, 36, 182, 7, { size: 10.5, color: '#444' }),
   ]; days.forEach((d, i) => { const y = 48 + i * 31; els.push(S('rect', 14, y, 26, 27, { fill: i === 6 ? '#FBE3E0' : i === 5 ? '#E6EDF2' : NAVY, radius: 2 })); els.push(T(d, 14, y + 8, 26, 10, { size: 16, weight: 700, color: i >= 5 ? NAVY : WHITE, align: 'center' })); els.push(S('rect', 42, y, 154, 27, { fill: WHITE, stroke: '#CFD4DD', strokeW: 0.3, radius: 2 })); els.push(T('□ 수련   □ 줄넘기 ____회   □ 품새 연습   □ 독서', 48, y + 4, 142, 6, { size: 9, color: '#555' })); els.push(S('line', 48, y + 19, 142, 0.2, { fill: '#D9DDE5' })); });
     els.push(T('이번 주 목표 : ____________________________________    사범님 확인 : ______', 14, 268, 182, 8, { size: 10.5, color: '#444' }));
-    els.push(I(D.m9, 170, 276, 24, 20, { name: '마스코트' }));
+    els.push(I(D.m9, 170, 272, 24, 20, { name: '마스코트' }));  /* 12/8 점검: 아래 재단선에서 5mm (1mm였음) */
     return [P(WHITE, els, '주간 계획표')]; } });
   add({ id: 'cal-desk-photo', cat: 'calpage', name: '탁상 달력 (사진 위·달력 아래)', w: 224, h: 154, build(uid, c, ctx) { const { T, I, S, P, C, M } = H(uid); const y = ctx.year; return [P(WHITE, [
     I(D.group, 0, 0, 224, 72, { fit: 'cover', name: '사진' }),

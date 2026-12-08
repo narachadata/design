@@ -200,7 +200,7 @@ window.NC = window.NC || {};
     T('이달의 인성 덕목 · 예절', 760, 90, 2000, 90, { size: PT(64), weight: 700, color: '#3E8A6C', lh: 1, name: '머리말' }),
     HL(T, '인사는 마음을 여는 열쇠', 760, 190, 2000, 260, 215, { font: 'Jua', weight: 400, color: '#2E5A4A', name: '제목' }),
     T('먼저 웃으며 인사하는 나라차 친구들', 760, 480, 2000, 80, { size: PT(58), weight: 600, color: '#5A7A6C', lh: 1, name: '한 줄' }),
-    I('asset:brand-horizontal', 1525, 590, 470, 90.6, { name: '로고' }),
+    I('asset:brand-horizontal', 1552, 575, 415, 80, { name: '로고' }),  /* 12/8 점검: 아래 재단선 30mm 안전 여백 안으로 (19mm였음) */
   ], '인성교육 현수막')]; });
 
   /* 14. 핑크·라벤더 — 생일 축하 */
@@ -238,7 +238,7 @@ window.NC = window.NC || {};
     T('WELCOME', 120, 95, 2150, 80, { font: 'Montserrat', size: PT(58), weight: 800, color: '#E39A3B', lh: 1, ls: 0.35, name: '영문 머리말' }),
     HL(T, '새 친구를 환영해요!', 120, 190, 2150, 270, 230, { font: 'Jua', weight: 400, color: '#8A5222', name: '제목' }),
     T('오늘부터 우리는 함께 땀 흘리는 나라차 가족', 120, 480, 2150, 80, { size: PT(60), weight: 600, color: '#9C6B3C', lh: 1, name: '한 줄' }),
-    I('asset:brand-horizontal', 960, 585, 470, 90.6, { name: '로고' }),
+    I('asset:brand-horizontal', 988, 575, 415, 80, { name: '로고' }),  /* 12/8 점검: 안전 여백 30mm 안으로 (24mm였음) */
   ], '새 친구 환영 현수막')]; });
 
   /* 17. 세로 피치 — 바른 인성 */
