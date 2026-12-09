@@ -4348,7 +4348,7 @@ function renderSide0() {
     const nav = $('#tplNav'); if (nav) nav.onclick = e => { if (e.target.closest('#tplBack')) { tplBackBtn(); return; } if (e.target.closest('#tplHome')) { tplGo(tplReset); return; } const x = e.target.closest('[data-tx]'); if (x) tplGo(() => { const k = x.dataset.tx; if (k === 'cat') { tplCat = 'all'; tplSub = ''; } else if (k === 'q') tplQ = ''; else if (k === 'sub') tplSub = ''; else if (k === 'shape') tplShape = ''; else tplF[k] = ''; }); };
     let tq; imeSafe($('#tplSearch'), e => { if (!tplQ.trim() && e.target.value.trim()) tplPush(); tplQ = e.target.value; clearTimeout(tq); tq = setTimeout(() => { if ($('#tplSearch') && $('#tplSearch')._comp) return; if (!!tplQ.trim() !== !!$('#tplNav')) { const pos = e.target.selectionStart; renderSide(); const n = $('#tplSearch'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } } else renderGallery(); }, 250); });
     $('#docSize').onchange = e => { const s = SIZES.find(x => x[0] === e.target.value); if (s) { $('#docW').value = s[2]; $('#docH').value = s[3]; } };
-    $('#docSizeApply').onclick = () => { const w = Number($('#docW').value), h = Number($('#docH').value); if (!(w > 10 && h > 10)) return; const nd = resizedDoc({ w: doc.w, h: doc.h, pages: doc.pages }, w, h, 'fit'); doc.pages = nd.pages; doc.w = w; doc.h = h; doc.fmt = (SIZES.find(x => x[2] === w && x[3] === h) || [''])[0] === 'desk' ? 'desk-cal' : ''; commit(); zoom = 0; renderAll(); toast('문서 크기를 바꾸고 내용을 맞춰 배치했습니다 (Ctrl+Z로 되돌리기)'); };
+    $('#docSizeApply').onclick = () => { const w = Number($('#docW').value), h = Number($('#docH').value); if (!(w > 10 && h > 10)) return; const nd = resizedDoc({ w: doc.w, h: doc.h, pages: doc.pages }, w, h, /^topper/.test(doc.fmt || '') ? 'contain' : 'fit'); doc.pages = nd.pages; doc.w = w; doc.h = h; doc.fmt = (SIZES.find(x => x[2] === w && x[3] === h) || [''])[0] === 'desk' ? 'desk-cal' : ''; commit(); zoom = 0; renderAll(); toast('문서 크기를 바꾸고 내용을 맞춰 배치했습니다 (Ctrl+Z로 되돌리기)'); };
     $('#docResize').onclick = openResize;
   } else if (sideTab === 'elems') {
     renderElems();
@@ -4900,7 +4900,8 @@ function tplPagesFor(t, S) {
   if (t.theme) return t.build();
   if (t.responsive) return t.build({ w: S.w, h: S.h, screen: S.screen });
   const pages = t.build(); if (Math.abs(t.w - S.w) < 0.5 && Math.abs(t.h - S.h) < 0.5) return pages;
-  return resizedDoc({ w: t.w, h: t.h, pages }, S.w, S.h, 'fit').pages;
+  /* 12/09 토퍼는 칼선 한 덩어리 — 가장자리로 흩어 놓는 '알맞게 다시 배치' 대신 통째로 줄이고 가운데 (관장님: 케이크 토퍼 문서에 넣으니 글자 어긋남) */
+  return resizedDoc({ w: t.w, h: t.h, pages }, S.w, S.h, t.cat === 'topper' ? 'contain' : 'fit').pages;
 }
 function openTplPreview(t) {
   noteRecentTpl(t.id);
@@ -10532,7 +10533,7 @@ document.addEventListener('click', e => { if (e.target.closest && e.target.close
 function openResize() {
   endEdit(); let d = $('#dlgResize');
   if (!d) { d = document.createElement('dialog'); d.id = 'dlgResize'; d.className = 'wide'; d.innerHTML = `<div class="dhead"><h2>크기 조정</h2><button class="btn sm" data-close>닫기</button></div><div class="dbody" id="rsBody"></div>`; document.body.appendChild(d); d.querySelector('[data-close]').onclick = () => d.close(); }
-  const f0 = FORMATS.find(x => x[0] === doc.fmt), px_ = f0 && f0[5] === 'px'; rsState = { fmt: '', w: px_ ? f0[3] : doc.w, h: px_ ? f0[4] : doc.h, unit: px_ ? 'px' : 'mm', mode: rsState.mode || 'fit', A: rsState.A || [0.5, 0.5], pi: cur }; renderResize(); d.showModal(); d.querySelectorAll('.dbody').forEach(x => { x.scrollTop = 0; }); d.scrollTop = 0;  /* 다시 열면 늘 맨 위부터 (11/24 검토: 전에 내린 자리 그대로라 엉뚱한 크기를 누름) */
+  const f0 = FORMATS.find(x => x[0] === doc.fmt), px_ = f0 && f0[5] === 'px'; rsState = { fmt: '', w: px_ ? f0[3] : doc.w, h: px_ ? f0[4] : doc.h, unit: px_ ? 'px' : 'mm', mode: /^topper/.test(doc.fmt || '') ? 'contain' : (rsState.mode || 'fit'), A: rsState.A || [0.5, 0.5], pi: cur }; /* 토퍼 문서는 통째로 맞추기가 기본 */ renderResize(); d.showModal(); d.querySelectorAll('.dbody').forEach(x => { x.scrollTop = 0; }); d.scrollTop = 0;  /* 다시 열면 늘 맨 위부터 (11/24 검토: 전에 내린 자리 그대로라 엉뚱한 크기를 누름) */
 }
 function rsMM() { return rsState.unit === 'px' ? [PX(rsState.w), PX(rsState.h)] : [rsState.w, rsState.h]; }
 function renderResize() {
