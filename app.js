@@ -4797,7 +4797,7 @@ function tplBackBtn() { if (tplHist.length && history.state && history.state.ncP
 window.addEventListener('popstate', () => { if (tplHist.length) tplBack(); });
 document.addEventListener('keydown', e => { if (e.altKey && e.key === 'ArrowLeft' && sideTab === 'tpl' && tplFiltered() && !editing && !(e.target.matches && e.target.matches('input,textarea,select,[contenteditable="true"]'))) { e.preventDefault(); tplBackBtn(); } });
 function tplNavHTML() {
-  const cats = Object.assign(Object.fromEntries(NC.tpl.cats.concat([['holiday', '명절·휴일 휴관']])), TPL_P);
+  const cats = Object.assign(Object.fromEntries(NC.tpl.cats.concat([['holiday', '명절·휴일 휴관'], ['fav', '즐겨찾기 ★'], ['hidden', '숨긴 템플릿']])), TPL_P);
   const sub = tplSub && (tplSubsFor(tplCat).find(s => s[0] === tplSub) || [])[1], shp = tplShape && (TPL_SHAPES.find(s => s[0] === tplShape) || [])[1];
   const chips = []; if (tplCat !== 'all') chips.push(['cat', cats[tplCat] || tplCat]); if (sub) chips.push(['sub', sub]); if (shp) chips.push(['shape', shp]); if (tplQ.trim()) chips.push(['q', `"${tplQ.trim()}"`]); Object.entries(tplF).forEach(([k, v]) => { if (v) chips.push([k, v]); });
   const title = chips.length ? chips.map(c => c[1]).join(' · ') : '전체';
@@ -4826,7 +4826,7 @@ function tplItems(all) {
   const items = all || tplAll(), q = tplSearchWords(), presQ = q.some(w => /발표|ppt|슬라이드|프레젠/i.test(w));
   if (tplCat === 'holiday') { const order = NC.tpl.nextHolidays ? NC.tpl.nextHolidays() : []; const rank = t => { const i = order.indexOf(t.holiday); return i < 0 ? 99 : i; }; items.sort((a, b) => (a.holiday ? 0 : 1) - (b.holiday ? 0 : 1) || rank(a) - rank(b)); }
   if (tplCat === 'closed') { const order = NC.tpl.nextHolidays ? NC.tpl.nextHolidays() : []; const rank = t => { const i = order.indexOf(t.holiday); return i < 0 ? 99 : i; }; items.sort((a, b) => rank(a) - rank(b)); }
-  const inCat = t => tplCat === 'all' || (TPL_P[tplCat] ? tplPurpose(t) === tplCat : tplCat === 'holiday' ? !!t.holiday : t.cat === tplCat);
+  const hid = new Set(hiddenTpls()), favs = new Set(favTpls()), inCat = t => tplCat === 'hidden' ? hid.has(t.id) : hid.has(t.id) ? false : tplCat === 'fav' ? favs.has(t.id) : tplCat === 'all' || (TPL_P[tplCat] ? tplPurpose(t) === tplCat : tplCat === 'holiday' ? !!t.holiday : t.cat === tplCat);
   let out = items.filter(t => inCat(t) && (tplCat !== 'pres' || !tplMood || t.mood === tplMood) && Object.keys(tplF).every(k => !tplF[k] || (t.tags && t.tags[k] === tplF[k])));
   if (q.length) { out = out.map((t, i) => { let s = 0; for (const w of q) { const v = tplWordScore(t, w); if (!v) return null; s += v; } if (!presQ && /^발표 쪽/.test(t.name)) s -= 50; return [t, s, i]; }).filter(Boolean).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0]); }
   return out;
@@ -4834,15 +4834,44 @@ function tplItems(all) {
 function tplSheet(t, pages) { const tmp = Object.assign({}, doc, { w: t.w, h: t.h, bleed: 0, cropMarks: false }); const saved = doc; doc = tmp; try { return sheetHTML(pages[0], 'thumb'); } finally { doc = saved; } }
 function recentTpls() { try { return JSON.parse(localStorage.getItem('naracal-recent-tpls') || '[]'); } catch (e) { return []; } }
 function noteRecentTpl(id) { const r = recentTpls().filter(x => x !== id); r.unshift(id); try { localStorage.setItem('naracal-recent-tpls', JSON.stringify(r.slice(0, 8))); } catch (e) {} }
+/* 12/09 템플릿 오른쪽 버튼 메뉴 (관장님 「즐겨찾기·삭제 등 관리」): 즐겨찾기 ★ · 숨기기(목록에서만 빼고 지우지 않음 — 「숨긴 템플릿」에서 다시 보이기) · 최근 사용에서 빼기 · 같은 분류 보기
+   기본 템플릿은 프로그램에 들어 있어 지울 수 없으므로 '삭제' 대신 '숨기기' — 이 PC(브라우저)에만 기억 */
+const tplSet = k => { try { const v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+const tplSetSave = (k, a) => { try { localStorage.setItem(k, JSON.stringify(a)); } catch (e) {} };
+const favTpls = () => tplSet('naracal-fav-tpls'), hiddenTpls = () => tplSet('naracal-hidden-tpls');
+let tplById = {}, tplCtxId = '', favNow = new Set();
+function tplCtx(e, t) { tplCtxId = t.id; const fav = favTpls().includes(t.id), hid = hiddenTpls().includes(t.id), rec = recentTpls().includes(t.id);
+  openCtx(e, [['tpl-open', '미리보기·열기'], ['tpl-new', '새 문서로 바로 만들기', '', !!t.theme], '-', ['tpl-fav', fav ? '★ 즐겨찾기에서 빼기' : '☆ 즐겨찾기에 넣기'], ['tpl-same', `같은 분류 보기 · ${esc(TPL_P[tplPurpose(t)] || '')}`], '-', ['tpl-rec', '최근 사용에서 빼기', '', !rec], hid ? ['tpl-show', '다시 보이기 (숨김 풀기)'] : ['tpl-hide', '숨기기 (목록에서 빼기)']]); }
+const tplHov = { card: null, T: 0 };
+function tplHoverHide() { clearTimeout(tplHov.T); tplHov.card = null; const h = $('#tplHover'); if (h) h.remove(); }
+function tplHoverShow(card, t) { if (!t || !card.isConnected || tplHov.card !== card) return; if (card.classList.contains('lazy')) fillCard(card, t);
+  const src = card.querySelector('.tbox'); if (!src || !src.querySelector('.sheet')) return;
+  const w = Number(src.dataset.w), h = Number(src.dataset.h), n = Number(src.dataset.n) || 1, maxH = Math.min(440, innerHeight - 110), bw = Math.round(Math.min(520, Math.max(220, maxH * w * n / h)));
+  const hv = document.createElement('div'); hv.id = 'tplHover';
+  hv.innerHTML = `<div class="tbox" data-w="${w}" data-h="${h}" data-n="${n}" style="width:${bw}px">${[...src.querySelectorAll(':scope > .sheet')].map(x => x.outerHTML).join('')}</div><b>${esc(t.name)}</b><small>${esc(card.querySelector('small') ? card.querySelector('small').textContent : '')} · 누르면 열기 · 오른쪽 버튼 관리</small>`;
+  document.body.appendChild(hv); fitBox(hv.querySelector('.tbox'), maxH);
+  const r = card.getBoundingClientRect(), W = hv.offsetWidth, H = hv.offsetHeight;
+  let x = r.right + 12; if (x + W > innerWidth - 8) x = Math.max(8, r.left - W - 12);
+  hv.style.left = x + 'px'; hv.style.top = Math.max(8, Math.min(r.top + r.height / 2 - H / 2, innerHeight - H - 8)) + 'px';
+  requestAnimationFrame(() => hv.classList.add('on')); }
+function tplCtxDo(a) { const t = tplById[tplCtxId]; if (!t) return; const nm = `「${t.name}」`;
+  if (a === 'open') { openTplPreview(t); return; }
+  if (a === 'new') { openTplPreview(t); const b = $('#tplNew'); if (b) b.click(); return; }
+  if (a === 'same') { tplGo(() => { tplCat = tplPurpose(t); tplSub = ''; tplShape = ''; tplQ = ''; }); return; }
+  if (a === 'fav') { const f = favTpls(), on = !f.includes(t.id); tplSetSave('naracal-fav-tpls', on ? [t.id].concat(f) : f.filter(x => x !== t.id)); toast(on ? `${nm}을 즐겨찾기에 넣었습니다 — 템플릿 홈 맨 위 「즐겨찾기 ★」` : `${nm}을 즐겨찾기에서 뺐습니다`); }
+  if (a === 'rec') { try { localStorage.setItem('naracal-recent-tpls', JSON.stringify(recentTpls().filter(x => x !== t.id))); } catch (e) {} toast(`${nm}을 최근 사용에서 뺐습니다`); }
+  if (a === 'hide') { tplSetSave('naracal-hidden-tpls', [t.id].concat(hiddenTpls().filter(x => x !== t.id))); toast(`${nm}을 숨겼습니다 — 템플릿 홈 맨 아래 「숨긴 템플릿」에서 다시 보이게 할 수 있습니다`); }
+  if (a === 'show') { tplSetSave('naracal-hidden-tpls', hiddenTpls().filter(x => x !== t.id)); toast(`${nm}을 다시 보이게 했습니다`); }
+  const b = $('#sidebody'), y = b ? b.scrollTop : 0; renderGallery(); if (b) b.scrollTop = y; }
 let galObs = null;
-function tplCard(t) { const two = !!t.theme; return `<button class="tcard lazy ${two ? 'two' : ''}" data-tid="${t.id}" title="${esc(t.name)}"><div class="tbox" data-w="${t.w}" data-h="${t.h}" data-n="${two ? 2 : 1}"></div><span>${esc(t.name)}</span><small>${t.theme ? esc(t.desc) : (t.w >= 1000 ? (t.w / 10) + '×' + (t.h / 10) + 'cm' : isScreenSize(t.w, t.h) ? Math.round(t.w * 96 / 25.4) + '×' + Math.round(t.h * 96 / 25.4) + 'px' : Math.round(t.w) + '×' + Math.round(t.h) + 'mm')}</small></button>`; }
+function tplCard(t) { const two = !!t.theme; return `<button class="tcard lazy ${two ? 'two' : ''}" data-tid="${t.id}" title="${esc(t.name)} · 오른쪽 버튼: 즐겨찾기·숨기기">${favNow.has(t.id) ? '<i class="tfav" title="즐겨찾기">★</i>' : ''}<div class="tbox" data-w="${t.w}" data-h="${t.h}" data-n="${two ? 2 : 1}"></div><span>${esc(t.name)}</span><small>${t.theme ? esc(t.desc) : (t.w >= 1000 ? (t.w / 10) + '×' + (t.h / 10) + 'cm' : isScreenSize(t.w, t.h) ? Math.round(t.w * 96 / 25.4) + '×' + Math.round(t.h * 96 / 25.4) + 'px' : Math.round(t.w) + '×' + Math.round(t.h) + 'mm')}</small></button>`; }
 function fillCard(card, t) { if (!card.classList.contains('lazy')) return; card.classList.remove('lazy'); if (card.dataset.fitdoc && t.responsive) { const S = { w: doc.w, h: doc.h, screen: isPxDoc() }; let pg; try { pg = tplPagesFor(t, S); } catch (e) { pg = null; } if (pg && pg.length) { const bx = card.querySelector('.tbox'); const t2 = Object.assign({}, t, { w: S.w, h: S.h }); const put = () => { bx.innerHTML = tplSheet(t2, pg); fitBoxes(card, '.tbox', 110); }; put(); tplFitThen(pg.slice(0, 1), put); return; } }  /* 11/26 「이 문서 크기」 묶음: 반응형은 지금 문서 크기로 그린 모습 */
   const pages = t.build(); const two = t.theme && pages.length > 1; const bx = card.querySelector('.tbox'); const put = () => { bx.innerHTML = tplSheet(t, pages) + (two ? tplSheet(t, pages.slice(1)) : ''); fitBoxes(card, '.tbox', 110); }; put(); tplFitThen(two ? pages.slice(0, 2) : pages.slice(0, 1), put); }
 /* 11/26 포스터·자료실 조: 썸네일·미리보기는 글 자동 맞춤 없이 그려 제목이 거대하게 넘쳐 보이던 것(65개) — 맞출 글이 있으면 화면 밖에서 맞춘 뒤 다시 그림 */
 function tplFitThen(pages, again) { pages.forEach(p => (p.els || []).forEach(e => { if (e.type === 'text') for (const k in TEXT_DEF) if (e[k] === undefined) e[k] = TEXT_DEF[k]; }));  /* 막 만든 템플릿 글에는 기본값(sizing 등)이 아직 없음 — 문서를 열 때처럼 채움 */
   const fe = pages.flatMap(p => p.els || []).filter(e => e.type === 'text' && e.fitText && e.sizing === 'fixed'); if (!fe.length) return; fitTextOffscreen(fe).then(again).catch(() => {}); }
 function renderGallery() {
-  const g = $('#tgal'); if (!g) return; const all = tplAll(), byId = {}; all.forEach(t => byId[t.id] = t);
+  const g = $('#tgal'); if (!g) return; const all0 = tplAll(), hidS = new Set(hiddenTpls()), all = tplCat === 'hidden' ? all0 : all0.filter(t => !hidS.has(t.id)), byId = {}; all0.forEach(t => byId[t.id] = t); tplById = byId; favNow = new Set(favTpls());
   const base = tplItems(all.slice()), filtered = tplFiltered(), rf = $('#tplRefine');
   let h = '', items = base, refine = '';
   if (filtered) {
@@ -4878,9 +4907,11 @@ function renderGallery() {
     const TPL_OF_FMT = { namecard: 'card', postcard: 'card', coupon: 'sticker', nametag: 'sticker', sticker: 'sticker', flyer: 'flyer', a5p: 'flyer', a4p: 'poster', a3p: 'poster', a2p: 'poster', cert: 'cert', leaflet: 'leaflet' };
     const dR = doc.w / doc.h, fc = TPL_OF_FMT[doc.fmt], scr = isPxDoc(), fit = all.filter(t => !t.theme && t.w && t.h && tplPurpose(t) !== 'pres' && !!isScreenSize(t.w, t.h) === !!scr && (Math.abs(t.w / t.h - dR) / dR < 0.03 || (t.responsive && fc && t.cat === fc))).sort((a, b) => (Math.abs(a.w / a.h - dR) < 0.03 * dR ? 0 : 1) - (Math.abs(b.w / b.h - dR) < 0.03 * dR ? 0 : 1)).slice(0, 12);
     h = tplTilesHTML(all);
-    const rows = [[`곧 필요한 것${nextH.length ? ' · ' + nextH.map(hn).join('·') : ''}`, soon, 'closed'], ['최근 사용', rec], [`${m}월 추천`, monthly], ['나라차 자료실', all.filter(t => t.lib)], [`이 문서 크기에 맞는 템플릿 <span style="text-transform:none">(${docSizeLabel()})</span>`, fit, null, true]];
+    const favs = favTpls().map(id => byId[id]).filter(t => t && !hidS.has(t.id));
+    const rows = [['즐겨찾기 ★', favs, 'fav'], [`곧 필요한 것${nextH.length ? ' · ' + nextH.map(hn).join('·') : ''}`, soon, 'closed'], ['최근 사용', rec], [`${m}월 추천`, monthly], ['나라차 자료실', all.filter(t => t.lib)], [`이 문서 크기에 맞는 템플릿 <span style="text-transform:none">(${docSizeLabel()})</span>`, fit, null, true]];
     rows.forEach(([title, list, cat, fitDoc]) => { if (!list.length) return; h += `<div class="esec"><h3>${title} <small>${list.length}</small></h3><button class="more" ${cat ? `data-tcat="${cat}"` : ''}>${cat ? '더보기 ›' : ''}</button></div><div class="tgal-row">${list.map(t => fitDoc && t.responsive ? tplCard(t).replace('class="tcard lazy', 'data-fitdoc="1" class="tcard lazy').replace(`data-w="${t.w}" data-h="${t.h}"`, `data-w="${doc.w}" data-h="${doc.h}"`).replace(/<small>[^<]*<\/small><\/button>$/, `<small>${docSizeLabel()}에 맞춤</small></button>`) : tplCard(t)).join('')}</div>`; });
   }
+  if (!filtered && hidS.size) h += `<div class="esec"><button class="lnk" data-tcat="hidden" title="오른쪽 버튼 「숨기기」로 뺀 템플릿 — 오른쪽 버튼 「다시 보이기」로 되돌림">숨긴 템플릿 ${hidS.size}개 보기 ›</button></div>`;
   const tc = $('#tcount'); if (tc) tc.textContent = `${all.length}개`;
   if (rf) rf.innerHTML = refine;
   g.innerHTML = h;
@@ -4889,6 +4920,13 @@ function renderGallery() {
   g.querySelectorAll('.tcard.lazy').forEach(c => galObs.observe(c));
   const clicks = e => { const c = e.target.closest('[data-tcat]'); if (c) { const k = c.dataset.tcat, clr = !!c.closest('.tempty'); tplGo(() => { tplCat = k; tplSub = ''; tplShape = ''; if (clr) tplQ = ''; }); return true; } const q = e.target.closest('[data-tq]'); if (q) { tplGo(() => { tplQ = q.dataset.tq; tplSub = ''; tplShape = ''; }); return true; } const s = e.target.closest('[data-tsub]'); if (s) { tplGo(() => { tplSub = s.dataset.tsub; tplShape = ''; }); return true; } const sp = e.target.closest('[data-tshape]'); if (sp) { tplGo(() => { tplShape = sp.dataset.tshape; }); return true; } return false; };
   g.onclick = e => { if (clicks(e)) return; const b = e.target.closest('[data-tid]'); if (b) openTplPreview(byId[b.dataset.tid]); };
+  g.oncontextmenu = e => { const b = e.target.closest('[data-tid]'); if (!b || !byId[b.dataset.tid]) return; e.preventDefault(); tplHoverHide(); tplCtx(e, byId[b.dataset.tid]); };
+  /* 12/09 마우스를 올리면 크게 미리보기 (관장님) — 잠깐(0.35초) 머물면 옆에 큰 그림, 벗어나거나 누르거나 굴리면 닫힘. 터치 화면은 없음 */
+  if (window.matchMedia && matchMedia('(hover: hover)').matches) {
+    g.onmouseover = e => { const c = e.target.closest('.tcard[data-tid]'); if (!c || c === tplHov.card) return; tplHoverHide(); tplHov.card = c; tplHov.T = setTimeout(() => tplHoverShow(c, byId[c.dataset.tid]), 350); };
+    g.onmouseout = e => { const c = e.target.closest('.tcard[data-tid]'); if (c && !(e.relatedTarget && c.contains(e.relatedTarget))) tplHoverHide(); };
+    g.addEventListener('pointerdown', tplHoverHide); const sb = $('#sidebody'); if (sb && !sb._hovOff) { sb._hovOff = true; sb.addEventListener('scroll', tplHoverHide, { passive: true }); }
+  }
   if (rf) rf.onclick = e => { if (clicks(e)) return; const b = e.target.closest('[data-tmood]'); if (!b || b.dataset.tmood === tplMood) return; tplMood = b.dataset.tmood; renderGallery(); };
 }
 /* 큰 분류 9칸 (+ 다른 직종 작은 링크) */
@@ -7716,8 +7754,8 @@ function printIssues(pages) { printOverN = 0;
     if (!inside) continue;
     const big = el.w >= doc.w * 0.6 || el.h >= doc.h * 0.6 || x0 < -0.5 || y0 < -0.5 || x1 > doc.w + 0.5 || y1 > doc.h + 0.5; // 일부러 가장자리까지 깐 배경·띠
     if (el.rot) { const a = el.rot * Math.PI / 180, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, hw = (Math.abs(Math.cos(a)) * (x1 - x0) + Math.abs(Math.sin(a)) * (y1 - y0)) / 2, hh = (Math.abs(Math.sin(a)) * (x1 - x0) + Math.abs(Math.cos(a)) * (y1 - y0)) / 2; x0 = cx - hw; x1 = cx + hw; y0 = cy - hh; y1 = cy + hh; }
-    const SF = safeMM();
-    if (el.type === 'text' || el.type === 'tbl' || ((el.type === 'image' || el.type === 'chart' || el.type === 'mini' || el.type === 'cal') && !big)) {  /* 표는 쪽 너비 가득이어도 바탕이 아니라 글 — 늘 검사 */
+    const SF = safeMM(), TOP = /^topper/.test(doc.fmt || '');  /* 12/09 토퍼는 종이 가장자리가 아니라 회색 칼선을 따라 오림 — 재단 여백·흰 줄 검사 안 함 */
+    if (!TOP && (el.type === 'text' || el.type === 'tbl' || ((el.type === 'image' || el.type === 'chart' || el.type === 'mini' || el.type === 'cal') && !big))) {  /* 표는 쪽 너비 가득이어도 바탕이 아니라 글 — 늘 검사 */
       const m = Math.min(x0, y0, doc.w - x1, doc.h - y1);
       if (m < SF - 0.05) add(`· 재단선에서 ${Math.max(0, Math.round(m * 10) / 10)}mm — 안전 여백(${SF}mm) 안으로 옮기세요 (잘릴 수 있음)`);
     }
@@ -7726,7 +7764,7 @@ function printIssues(pages) { printOverN = 0;
     if (el.type === 'text' && el.size && el.size <= 10 && nearBlack(el.color)) { if (!nb.has(pi)) nb.set(pi, []); nb.get(pi).push(el); }
     if (el.type === 'cal' && el.s) { const small = ['evSize', 'daySize'].filter(k => el.s[k] && el.s[k] < 5); if (small.length) add(`· 달력 글자 ${Math.min(...small.map(k => el.s[k]))}pt — 5pt보다 작으면 인쇄 때 읽기 어렵습니다`); }
     if ((el.type === 'shape' && el.strokeW && el.strokeW < 0.1) || (el.type === 'path' && el.strokeW && (el.d ? el.strokeW / (25.4 / 96) * (el.w / (el.vw || el.w || 1)) : el.strokeW * 0.2646) < 0.1)  /* 11/30: d 경로 실제 굵기 = strokeW ÷ 0.2646 × (폭 ÷ vw) */) add('· 선이 0.1mm보다 가늘어 인쇄 때 끊기거나 안 보일 수 있습니다');
-    if ((el.type === 'shape' || el.type === 'image') && el.kind !== 'line') { const g = Math.min(...[x0, y0, doc.w - x1, doc.h - y1].filter(v => v > 0.3)); if (g < 2 && (el.w >= doc.w * 0.3 || el.h >= doc.h * 0.3)) add(`· 가장자리에서 ${Math.round(g * 10) / 10}mm 떨어져 재단 후 얇은 흰 줄이 남을 수 있습니다 — 가장자리에 붙이거나 3mm 이상 띄우세요`); }
+    if (!TOP && (el.type === 'shape' || el.type === 'image') && el.kind !== 'line') { const g = Math.min(...[x0, y0, doc.w - x1, doc.h - y1].filter(v => v > 0.3)); if (g < 2 && (el.w >= doc.w * 0.3 || el.h >= doc.h * 0.3)) add(`· 가장자리에서 ${Math.round(g * 10) / 10}mm 떨어져 재단 후 얇은 흰 줄이 남을 수 있습니다 — 가장자리에 붙이거나 3mm 이상 띄우세요`); }
     if (b > 0 && (el.type === 'image' || el.type === 'shape')) {
       const auto = (el.type === 'image' && el.fit !== 'contain' && !el.rot && (!el.clip || el.clip === 'none') && !el.radius && !el.borderW) || (el.type === 'shape' && el.kind === 'rect' && !el.radius && !el.strokeW && !el.rot);
       const touch = Math.abs(x0) <= 0.3 || Math.abs(y0) <= 0.3 || Math.abs(x1 - doc.w) <= 0.3 || Math.abs(y1 - doc.h) <= 0.3;
@@ -9938,6 +9976,7 @@ function openCtx(ev, items) {
   setTimeout(() => document.addEventListener('pointerdown', off, true), 0); document.addEventListener('keydown', esc_, true); $('#scroller').addEventListener('scroll', close);
 }
 function ctxDo(k) {
+  if (k.startsWith('tpl-')) { tplCtxDo(k.slice(4)); return; }  /* 템플릿 갤러리 오른쪽 버튼 */
   if (k.startsWith('tx-')) { textCtxDo(k.slice(3)); return; }
   if (k.startsWith('tbx-')) { const els = selEls().filter(x => x.type === 'text' && !x.locked), a = k.slice(4); if (!els.length) return;
     if (a.startsWith('al:')) { els.forEach(x => setK(x, 'align', a.slice(3))); commit(); rerender(); return; }

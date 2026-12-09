@@ -71,10 +71,10 @@ window.NC = window.NC || {};
   /* 1. 유치부 졸업 — 하늘 구름 + 학사모 인사 라차 (12×10.4cm) */
   add('tp-cloud-kinder', 'topper-cake', 120, 104, '유치부 졸업 구름', '축하', '유아', '유치부 졸업 졸업식 졸업 축하 유아 어린이 구름 하늘 파스텔 학사모', uid => { const { T, I, S, P } = H(uid);
     const [rc, rs] = RACHA(I, uid, 'tp-hello-grad', 3, 3, 64);
-    const [pc, pf] = PLATE(I, uid, [{ prims: [['r', 10.6, 50.6, 102.8, 46.8, 21.4], ['c', 46, 50, 14.4], ['c', 72, 40, 18.4], ['c', 97, 50, 13.4]], fill: ['#E4F3FF', '#BFE1FB'],
+    const [pc, pf] = PLATE(I, uid, [BALLOONS(97, 21, 7.4, ['#FF9DC2', '#7CC4F2', '#FFD95E']), { prims: [['r', 10.6, 50.6, 102.8, 46.8, 21.4], ['c', 46, 50, 14.4], ['c', 72, 40, 18.4], ['c', 97, 50, 13.4]], fill: ['#E4F3FF', '#BFE1FB'],
       deco: dots([[58, 30, 1.1, '#FFD36E'], [86, 27, 0.9, '#FF9DB4'], [108, 58, 1.0, '#FFD36E'], [20, 90, 1.0, '#FF9DB4'], [104, 92, 0.8, '#9FD3A9']]) + spark(64, 26.5, 2.2, '#FFFFFF') + spark(101, 41, 1.8, '#FFFFFF') + spark(17, 73, 1.6, '#FFFFFF') }], { name: '구름 판' });
     return [P([rc, pc, pf,
-      FT(T, 'HAPPY GRADUATION', 50, 43, 62, 5, 3, { font: 'Montserrat', weight: 800, color: '#6FA8DC', ls: 0.6, lh: 1, name: '영문 한 줄' }),
+      FT(T, 'HAPPY\u00A0GRADUATION', 50, 41.5, 62, 6.5, 4.4, { font: 'Montserrat', weight: 800, color: '#3B5BA5', ls: 0.6, lh: 1, name: '영문 한 줄' }),
       FT(T, '졸업 축하해!', 50, 49, 62, 17, 12, { font: 'Bagel Fat One', weight: 400, color: '#3B5BA5', name: '제목' }),
       S('pill', 54, 69, 54, 13, { fill: WHITE, name: '이름 알약' }),
       NAME(T, 56, 69, 50, 13, 8, { color: '#3B5BA5' }),
@@ -115,20 +115,20 @@ window.NC = window.NC || {};
   /* 5. 품·단 승급 축하 — 금 「축」 메달 + 빨강 줄 검정 리본(품띠 느낌) + 리본 위에 선 발차기 라차 (12×9cm) */
   add('tp-promo-poom', 'topper-cake', 120, 90, '승품·승단 축하', '축하', '', '승품 승단 축하 품 단 검은띠 검정띠 품띠 유단자 승급 심사 합격 축하 발차기 리본', uid => { const { T, I, P } = H(uid);
     const [rc, rs] = RACHA(I, uid, 'tp-kick', 64, 3, 56);
-    const [pc, pf] = PLATE(I, uid, [{ prims: scallop(29, 31, 18.5, 16, 3.9), fill: ['#F7E3A4', '#D6A84B'], deco: `<circle cx="29" cy="31" r="15.6" fill="none" stroke="#FFF4D2" stroke-width="0.45"/>` },
+    const [pc, pf] = PLATE(I, uid, [{ prims: scallop(29, 31, 18.5, 16, 3.9), fill: ['#F7E3A4', '#D6A84B'], deco: `<circle cx="29" cy="31" r="15.6" fill="none" stroke="#FFF4D2" stroke-width="0.45"/>` }, CROWN(29, -2, 22, 15.5),
       ...ribbon(18, 57, 84, 23, 9, 3, ['#34343F', '#141419'], ['#1D1D24', '#0B0B0E'], `<rect x="0" y="76.4" width="120" height="1.3" fill="#C8323C"/>` + spark(25, 63.5, 1.2, '#E2BE68') + spark(95, 63.5, 1.0, '#E2BE68'), `<rect x="0" y="79.4" width="120" height="1.3" fill="#A0262F"/>`)], { name: '메달·리본 판' });
     return [P([rc, pc, pf,
       FT(T, '축', 14, 16, 30, 30, 19, { font: 'Bagel Fat One', weight: 400, color: '#7A4A12', name: '축' }),
-      FT(T, '승품 축하해!', 22, 59.5, 70, 10.5, 9.4, { font: 'Bagel Fat One', weight: 400, color: WHITE, name: '제목 (승품·승단 고치기)' }),
-      NAME(T, 27, 69.5, 60, 7.8, 6.2, { color: '#F3D98E' }),
+      FT(T, '승품 축하해!', 22, 58.2, 70, 9.5, 8.2, { font: 'Bagel Fat One', weight: 400, color: WHITE, name: '제목 (승품·승단 고치기)' }),
+      NAME(T, 24, 66.6, 66, 11.2, 9.6, { color: '#F3D98E' }),
       rs], '승품 축하 토퍼')]; });
 
   /* 6. 띠 승급 축하 — 이름이 새겨진 띠(매듭) + 트로피 라차 (12×10.4cm) */
   add('tp-belt-trophy', 'topper-cake', 120, 104, '띠 승급 축하', '축하', '', '승급 축하 띠 노란띠 초록띠 파란띠 빨간띠 품띠 승급심사 합격 트로피 이름 띠 매듭', uid => { const { T, I, S, P } = H(uid);
     const [rc, rs] = RACHA(I, uid, 'tp-trophy', 3, 3, 84), g = uid(), BELT = '#F2C230', KNOT = '#DDA915';
-    const [pc, pf] = PLATE(I, uid, [{ prims: [['r', 36.6, 28.6, 76.8, 68.8, 13.4]], fill: ['#FFF8E1', '#FFE9B0'], deco: dots([[46, 35, 1.0, '#F5A0B5'], [106, 36, 1.2, '#8FCBEA'], [110, 92, 0.9, '#F5A0B5'], [44, 92, 1.0, '#8FCBEA']]) + spark(101, 34, 1.7, '#F2C230') + spark(49, 89, 1.3, '#F2C230') }], { name: '네모 판' });
+    const [pc, pf] = PLATE(I, uid, [BALLOONS(97, 12, 6, ['#FF5A5F', '#3A86FF', '#FFD23F']), { prims: [['r', 36.6, 28.6, 76.8, 68.8, 13.4]], fill: ['#FFF8E1', '#FFE9B0'], deco: dots([[46, 35, 1.0, '#F5A0B5'], [106, 36, 1.2, '#8FCBEA'], [110, 92, 0.9, '#F5A0B5'], [44, 92, 1.0, '#8FCBEA']]) + spark(101, 34, 1.7, '#F2C230') + spark(49, 89, 1.3, '#F2C230') }], { name: '네모 판' });
     return [P([rc, pc, pf,
-      FT(T, '노란띠 승급', 40, 31, 72, 11, 7, { font: 'Jua', weight: 400, color: '#B7791F', name: '띠 이름 (고치기)' }),
+      FT(T, '승급을', 40, 31, 72, 11, 7, { font: 'Jua', weight: 400, color: '#B7791F', name: '띠 이름 (고치기)' }),
       FT(T, '축하해!', 40, 42, 72, 18, 13.5, { font: 'Bagel Fat One', weight: 400, color: '#E2536B', name: '제목' }),
       S('rect', 36.6, 64, 76.8, 13, { fill: BELT, name: '띠 (색 바꾸기)', group: g }),
       S('line', 37.5, 64.9, 60, 0.8, { stroke: '#ffffff', strokeW: 0.3, dash: '1 0.8', opacity: 0.75, name: '띠 박음질', group: g }),
@@ -136,7 +136,7 @@ window.NC = window.NC || {};
       S('rect', 99.6, 77.5, 3.8, 11, { fill: BELT, rot: 16, name: '띠 끝 (색 바꾸기)', group: g }),
       S('rect', 104.4, 77.5, 3.8, 11, { fill: BELT, rot: -12, name: '띠 끝 (색 바꾸기)', group: g }),
       S('rect', 98.4, 61.6, 10, 17.8, { fill: KNOT, radius: 1.8, name: '띠 매듭 (색 바꾸기)', group: g }),
-      NAME(T, 40, 64, 56, 13, 7.4, { color: '#5B3A12', name: '이름 — 띠에 새긴 이름 ({이름})' }),
+      NAME(T, 40, 64, 56, 13, 10, { color: '#5B3A12', name: '이름 — 띠에 새긴 이름 ({이름})' }),
       LOGO(I, 70, 85.5, 4),
       rs], '띠 승급 토퍼')]; });
 
@@ -201,15 +201,11 @@ window.NC = window.NC || {};
   /* 줄 띠 판: 줄마다 [x, y, w, h] → 흰 둥근 띠 */
   const LINES = (R, rows) => ({ prims: rows.map(([x, y, w, h]) => RR(R, x, y, w, h, h * 0.42)), fill: WHITE });
   const INK = '#1B1B1F', CREDIT = '나라차태권도장 지도진 일동';
-  /* 글자 토퍼는 모양이 들쭉날쭉해 — 한 번 미리 만들어 판·라차 둘레를 재고, 둘레 3mm 여백으로 종이 크기를 정해 가운데로 옮김 */
-  const addFit = (id, fmt, name, occasion, age, kw, build) => { let k = 0; const pg = build(() => 'm' + (++k)); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-    pg[0].els.forEach(e => { if (e.type !== 'image') return; const pad = /판/.test(e.name || '') ? 0.3 : 0; x0 = Math.min(x0, e.x + pad); y0 = Math.min(y0, e.y + pad); x1 = Math.max(x1, e.x + e.w - pad); y1 = Math.max(y1, e.y + e.h - pad); });
-    const W = Math.ceil(x1 - x0 + 6), H2 = Math.ceil(y1 - y0 + 6), dx = (W - (x1 - x0)) / 2 - x0, dy = (H2 - (y1 - y0)) / 2 - y0;
-    add(id, fmt, W, H2, name, occasion, age, kw, uid => { const p = build(uid); p[0].els.forEach(e => { e.x = f2(e.x + dx); e.y = f2(e.y + dy); }); return p; }); };
-
+  /* 12/09 관장님 「배경 여백이 너무 커 보여 — 글자·그림이 꽉 차게」: 모든 토퍼는 판·라차(그림·도형) 바깥 둘레 + 1.5mm로 종이 크기를 맞춤(아래 TIGHT) */
+  const addFit = (id, fmt, name, occasion, age, kw, build) => add(id, fmt, 100, 100, name, occasion, age, kw, build);
   /* 11. 글자 토퍼 — 「나라차 태권도 졸업을 축하해!」 + 금빛 띠 + 태극·금 잎 + 엄지 학사모 라차 (관장님 견본 1) */
   addFit('tp-letter-grad', 'topper-cake', '글자 토퍼 졸업 축하 (태극·금 띠)', '축하', '', '글자 토퍼 레터링 글씨 모양 졸업 축하 졸업식 초등 태극 금색 금 띠 지도진 일동 작은 띠에서 큰 세상으로 견본', uid => { const { T, I, P } = H(uid);
-    const a = -6, R = ROT(a, 58, 50);
+    const a = 0 /* 12/09 반듯하게 — 견본 사진만 기울어 찍혔고 실제 토퍼는 반듯함 (관장님) */, R = ROT(a, 58, 50);
     const [rc, rs] = RACHA(I, uid, 'tp-thumb-grad', 85, 3, 46);
     const [pc, pf] = PLATE(I, uid, [
       { prims: SPRIG(...R(9, 12.5), 4.2, -35), fill: GOLDT },
@@ -249,8 +245,9 @@ window.NC = window.NC || {};
 
   /* 13. 유치부 이름 글자 토퍼 — 큰 이름 · 「유치부 졸업 축하해!」 · 하늘 띠 「이제 멋진 초등학생!」 + 인사 학사모 라차 */
   addFit('tp-letter-kinder', 'topper-cake', '유치부 이름 글자 토퍼', '축하', '유아', '글자 토퍼 레터링 이름 크게 유치부 졸업 축하 유아 어린이 초등학생 입학 하늘 파스텔 하트 별 메일머지', uid => { const { T, I, P } = H(uid);
-    const a = -4, R = ROT(a, 50, 45), [rc, rs] = RACHA(I, uid, 'tp-hello-grad', 81, 33, 52);
+    const a = 0 /* 12/09 반듯하게 — 견본 사진만 기울어 찍혔고 실제 토퍼는 반듯함 (관장님) */, R = ROT(a, 50, 45), [rc, rs] = RACHA(I, uid, 'tp-hello-grad', 81, 33, 52);
     const [pc, pf] = PLATE(I, uid, [
+      BALLOONS(...R(87, 9), 5.4, ['#FF9DB4', '#7CC4F2', '#FFD95E']),
       { prims: [STAR(...R(7, 14), 4, -12), STAR(...R(84, 9), 3.2, 8)], fill: ['#FFE48A', '#F7B733'] },
       { prims: heart(...R(5, 54), 6.4), fill: ['#FF9DB4', '#EF6A8A'] },
       LINES(R, [[14, 6, 64, 22], [6, 28, 78, 15], [19, 63, 58, 8.5]]),
@@ -283,7 +280,8 @@ window.NC = window.NC || {};
 
   /* ===== 12/9 인기 「태권도 토퍼」 모양 6종 (검색 참고: 태권소년 ○○○ 레벨업 · 우리 아들 최고 · 월계수 1등 · 얍! 말풍선 · 태권소녀 · 승급 붓글씨) =====
      색 글자 + 검은 외곽선(글자 외곽선 기능) + 흰 판 — 아크릴 토퍼처럼. 「태권소년」은 글자마다 색(부분 서식) */
-  const OUT = (c, w) => ({ strokeW: w == null ? 2.6 : w, strokeC: c || INK });
+  /* 글씨 겉선: 글자 밖으로만 두르는 둘째 윤곽(st2W, mm) — -webkit-text-stroke는 그림으로 뽑을 때 글자 안쪽까지 먹어 글씨가 가늘어짐 */
+  const OUT = (c, w) => ({ st2W: f2((w == null ? 2.6 : w) * 0.18), st2C: c || INK });
   const RAINBOW = (txt, cols) => [...txt].map((ch, i) => `<span style="color:${cols[i % cols.length]}">${ch}</span>`).join('');
   const RB = ['#FF5A5F', '#FFB020', '#2EB872', '#3A86FF'], RBP = ['#FF6FA5', '#B56BFF', '#FF9F43', '#FF5A8A'];
   const RICH = (e, html) => { e.html = html; e.htmlFor = e.text; return e; };
@@ -296,7 +294,7 @@ window.NC = window.NC || {};
   addFit('tp-ltr-levelup', 'topper-cake', '태권소년 레벨업 승급 축하', '축하', '', '글자 토퍼 레터링 태권소년 레벨업 승급 축하 승급심사 응원 발차기 리본 별 아크릴 인기 메일머지', uid => { const { T, I, P } = H(uid);
     const [rc, rs] = RACHA(I, uid, 'tp-kick', 43, 1, 40);
     const [pc, pf] = PLATE(I, uid, [
-      { prims: [STAR(30, 39, 4.4, -10), STAR(91, 41, 3.6, 12), STAR(12, 58, 2.8, 0)], fill: GOLD },
+      POPPER(36, 41, 8, -38), BALLOONS(80, 14, 6.6, ['#3A86FF', '#FF5A5F', '#FFD23F']),
       LINES((x, y) => [x, y], [[30, 40, 60, 15], [13, 54, 94, 22]]),
       ...ribbon(18, 76.5, 84, 13, 8, 2.5, ['#34343D', '#121216'], ['#1D1D22', '#060608'], spark(24, 82.8, 1.2, '#FFD43B') + spark(96, 82.8, 1.0, '#FFD43B'))], { name: '글자 판' });
     return [P([rc, pc, pf,
@@ -336,7 +334,7 @@ window.NC = window.NC || {};
 
   /* 18. 「얍!」 말풍선 — 발차기 라차 + 태권소년 {이름} 승급 축하해 (기울임) */
   addFit('tp-ltr-yap', 'topper-cake', '얍! 태권소년 승급 축하', '축하', '', '글자 토퍼 레터링 얍 말풍선 기합 태권소년 승급 축하 발차기 태극 별 아크릴 인기 메일머지', uid => { const { T, I, P } = H(uid);
-    const a = -7, R = ROT(a, 45, 55), [rc, rs] = RACHA(I, uid, 'tp-kick', 58, 6, 38);
+    const a = 0 /* 12/09 반듯하게 — 견본 사진만 기울어 찍혔고 실제 토퍼는 반듯함 (관장님) */, R = ROT(a, 45, 55), [rc, rs] = RACHA(I, uid, 'tp-kick', 58, 6, 38);
     const [pc, pf] = PLATE(I, uid, [
       { prims: BUBBLE(44, 21, 9.5, 57, 29), fill: ['#FFF8C9', '#FFE27A'] },
       TAEGEUK(...R(10, 82), 6.4),
@@ -366,7 +364,7 @@ window.NC = window.NC || {};
 
   /* 20. 견본 1 모양 승급판 — 「나라차 태권도 승급을 축하해!」 붓 손글씨 + 금빛 띠 + 트로피 라차 */
   addFit('tp-letter-promo', 'topper-cake', '글자 토퍼 승급 축하 (붓글씨·빨강 띠)', '축하', '', '글자 토퍼 레터링 붓글씨 손글씨 승급 축하 승급심사 합격 태극 금색 금 띠 트로피 지도진 일동 견본', uid => { const { T, I, P } = H(uid);
-    const a = -6, R = ROT(a, 58, 50);
+    const a = 0 /* 12/09 반듯하게 — 견본 사진만 기울어 찍혔고 실제 토퍼는 반듯함 (관장님) */, R = ROT(a, 58, 50);
     const [rc, rs] = RACHA(I, uid, 'tp-trophy', 86, 4, 45);
     const [pc, pf] = PLATE(I, uid, [
       { prims: SPRIG(...R(9, 12.5), 4.2, -35), fill: GOLDT },
@@ -382,7 +380,209 @@ window.NC = window.NC || {};
       RT(T, R, a, CREDIT, 33, 75, 62, 8.5, 4.7, { font: ROUND, weight: 400, color: '#333338', name: '보내는 곳' }),
       rs], '글자 토퍼 승급')]; });
 
+
+  /* ==== 12/09 토퍼 장식 그림 — 관장님 「별·풍선·폭죽 등 토퍼에 많이 쓰이는 장식을 넣어 예쁘게」
+     조사: 별·반짝이, 학사모, 하트, 풍선 묶음(광택 점 + 삼각 매듭 + 곡선 줄, 2~3개 겹침), 폭죽 콘(고깔에서 점·별·짧은 띠가 부채꼴로), 왕관, 리본, 월계수가 많음.
+     요령: 장식은 2~3종만(글자가 주인공) · 떨어진 조각 없이 판에 닿게 · 가는 줄·작은 점은 흰 받침(스티커처럼) 안에 그려 칼선은 둥글게 한 덩어리 */
+  let dk = 0;
+  const MIX = (c, t) => { const n = parseInt(c.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(t >= 0 ? v + (255 - v) * t : v * (1 + t)))).toString(16).padStart(2, '0'); return '#' + f(n >> 16 & 255) + f(n >> 8 & 255) + f(n & 255); };
+  const PTS = pts => pts.map(p => `${f2(p[0])},${f2(p[1])}`).join(' ');
+  /* 풍선 묶음: (x, y) = 왼쪽 풍선 가운데, s = 풍선 세로 반지름, cols 3색 → 판 조각 하나(흰 받침 + 그림) */
+  const BALLOONS = (x, y, s, cols) => { cols = cols || ['#FF6B7A', '#4D96FF', '#FFC93C'];
+    const B = [[x, y, cols[0]], [x + 1.3 * s, y - 0.25 * s, cols[1]], [x + 0.65 * s, y + 0.5 * s, cols[2]]], tx = x + 0.62 * s, ty = y + 2.7 * s, rx = 0.8 * s;
+    let str = '', body = '';
+    B.forEach(([cx, cy, c], i) => { const k = 'bl' + (++dk), ky = cy + s;
+      str += `<path d="M${f2(cx)} ${f2(ky + 0.15 * s)} Q${f2((cx + tx) / 2 + (i - 1) * 0.35 * s)} ${f2((ky + ty) / 2)} ${f2(tx)} ${f2(ty)}" stroke="#8C8C99" stroke-width="0.35" fill="none"/>`;
+      body += `<defs><radialGradient id="${k}" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="${MIX(c, 0.55)}"/><stop offset="0.55" stop-color="${c}"/><stop offset="1" stop-color="${MIX(c, -0.22)}"/></radialGradient></defs>`
+        + `<polygon points="${PTS([[cx - 0.13 * s, ky + 0.2 * s], [cx + 0.13 * s, ky + 0.2 * s], [cx, ky - 0.05 * s]])}" fill="${MIX(c, -0.2)}"/>`
+        + `<ellipse cx="${f2(cx)}" cy="${f2(cy)}" rx="${f2(rx)}" ry="${f2(s)}" fill="url(#${k})"/>`
+        + `<ellipse cx="${f2(cx - 0.33 * rx)}" cy="${f2(cy - 0.45 * s)}" rx="${f2(0.16 * s)}" ry="${f2(0.3 * s)}" fill="#ffffff" opacity="0.75" transform="rotate(28 ${f2(cx - 0.33 * rx)} ${f2(cy - 0.45 * s)})"/>`; });
+    const bow = `<polygon points="${PTS([[tx, ty], [tx - 0.32 * s, ty - 0.2 * s], [tx - 0.32 * s, ty + 0.2 * s]])}" fill="#E2363F"/><polygon points="${PTS([[tx, ty], [tx + 0.32 * s, ty - 0.2 * s], [tx + 0.32 * s, ty + 0.2 * s]])}" fill="#E2363F"/><circle cx="${f2(tx)}" cy="${f2(ty)}" r="${f2(0.09 * s)}" fill="#B81F2E"/>`;
+    return { prims: [...B.map(([cx, cy]) => ['c', cx, cy, s * 1.02]), ['p', [[x - 0.3 * s, y + 0.8 * s], [x + 1.6 * s, y + 0.6 * s], [tx + 0.5 * s, ty + 0.3 * s], [tx - 0.5 * s, ty + 0.3 * s]]]], fill: WHITE, deco: str + body + bow }; };
+  /* 폭죽 콘: (tx, ty) = 고깔 끝, s = 크기, a = 기울기(0 = 위로, 양수 = 오른쪽으로) */
+  /* 폭죽 콘 — 전문가 검토(12/09): 이모지처럼 납작하면 라차 옆에서 덧붙인 스티커처럼 보임 → 라차처럼 진한 외곽선 + 명암 + 큰 종이 조각 */
+  const POPPER = (tx, ty, s, a, cols) => { cols = cols || ['#FF5A5F', '#FFD23F']; const R = ROT(a, tx, ty), L = (x, y) => R(tx + x * s, ty + y * s), k = 'pp' + (++dk), OL = '#2B2230', ow = f2(0.07 * s);
+    const cone = [L(0, 0), L(-0.55, -1.35), L(0.55, -1.35)], band = (f, g) => PTS([L(-0.55 * f, -1.35 * f), L(0.55 * f, -1.35 * f), L(0.55 * g, -1.35 * g), L(-0.55 * g, -1.35 * g)]);
+    const [mx, my] = L(0, -1.35), CON = ['#FF4D5E', '#FFC928', '#3D8BFF', '#22B573', '#FF7EB6', '#9B5CFF'];
+    const bits = [[-56, 0.7, 'd'], [-40, 1.05, 's'], [-24, 0.55, 'r'], [-8, 1.0, 'd'], [6, 0.66, 's'], [20, 1.08, 'r'], [34, 0.78, 'd'], [48, 1.0, 's'], [-2, 0.32, 'd'], [58, 0.6, 'r'], [-32, 0.82, 'd'], [28, 0.45, 'd']];
+    let conf = '';
+    bits.forEach(([ang, r, t], i) => { const q = ang * Math.PI / 180, [px, py] = L(Math.sin(q) * r, -1.4 - Math.cos(q) * r), c = CON[i % CON.length];
+      if (t === 'd') conf += `<circle cx="${f2(px)}" cy="${f2(py)}" r="${f2(0.14 * s)}" fill="${c}" stroke="${OL}" stroke-width="${f2(0.04 * s)}"/>`;
+      else if (t === 's') conf += `<polygon points="${PTS(STAR(px, py, 0.26 * s, ang)[1])}" fill="${c}" stroke="${OL}" stroke-width="${f2(0.04 * s)}" stroke-linejoin="round"/>`;
+      else { const d = `M${f2(px - 0.2 * s)} ${f2(py + 0.1 * s)} q${f2(0.1 * s)} ${f2(-0.24 * s)} ${f2(0.2 * s)} 0 t${f2(0.2 * s)} 0`, tr = `rotate(${ang + a} ${f2(px)} ${f2(py)})`;
+        conf += `<path d="${d}" stroke="${OL}" stroke-width="${f2(0.2 * s)}" fill="none" stroke-linecap="round" transform="${tr}"/><path d="${d}" stroke="${c}" stroke-width="${f2(0.12 * s)}" fill="none" stroke-linecap="round" transform="${tr}"/>`; } });
+    const [h1x, h1y] = L(-0.3, -1.2), [h2x, h2y] = L(-0.05, -0.15);
+    const draw = `<defs><linearGradient id="${k}" gradientUnits="userSpaceOnUse" x1="${f2(cone[1][0])}" y1="${f2(cone[1][1])}" x2="${f2(cone[2][0])}" y2="${f2(cone[2][1])}"><stop offset="0" stop-color="${MIX(cols[0], 0.25)}"/><stop offset="0.55" stop-color="${cols[0]}"/><stop offset="1" stop-color="${MIX(cols[0], -0.3)}"/></linearGradient></defs>`
+      + conf + `<polygon points="${PTS(cone)}" fill="url(#${k})"/><polygon points="${band(0.3, 0.46)}" fill="${cols[1]}"/><polygon points="${band(0.66, 0.82)}" fill="${cols[1]}"/>`
+      + `<line x1="${f2(h1x)}" y1="${f2(h1y)}" x2="${f2(h2x)}" y2="${f2(h2y)}" stroke="#FFFFFF" stroke-width="${f2(0.09 * s)}" stroke-linecap="round" opacity="0.55"/>`
+      + `<polygon points="${PTS(cone)}" fill="none" stroke="${OL}" stroke-width="${ow}" stroke-linejoin="round"/>`
+      + `<ellipse cx="${f2(mx)}" cy="${f2(my)}" rx="${f2(0.58 * s)}" ry="${f2(0.18 * s)}" fill="${MIX(cols[0], -0.45)}" stroke="${OL}" stroke-width="${ow}" transform="rotate(${a} ${f2(mx)} ${f2(my)})"/>` + spark(...L(0.05, -2.6), 0.26 * s, '#FFD23F');
+    const [bx, by] = L(0, -2.2);
+    return { prims: [['p', cone], ['c', bx, by, 1.2 * s]], fill: WHITE, deco: draw }; };
+  /* 왕관 — 금 그라데이션 + 진한 외곽선 + 광택 + 보석 (전문가: 단색 클립아트 X) */
+  const CROWN = (cx, y, w, h) => { const k = 'cr' + (++dk), body = [[cx - w / 2, y + h], [cx - w / 2, y + 0.35 * h], [cx - 0.25 * w, y + 0.62 * h], [cx, y + 0.12 * h], [cx + 0.25 * w, y + 0.62 * h], [cx + w / 2, y + 0.35 * h], [cx + w / 2, y + h]], OL = '#7A4E0E', ow = f2(0.025 * w);
+    const ball = (bx, by, r) => `<circle cx="${f2(bx)}" cy="${f2(by)}" r="${f2(r)}" fill="url(#${k})" stroke="${OL}" stroke-width="${ow}"/><circle cx="${f2(bx - r * 0.35)}" cy="${f2(by - r * 0.35)}" r="${f2(r * 0.3)}" fill="#FFFBE6"/>`;
+    const gem = (gx, gy, r, c) => `<circle cx="${f2(gx)}" cy="${f2(gy)}" r="${f2(r)}" fill="${c}" stroke="${OL}" stroke-width="${f2(0.6 * ow)}"/><circle cx="${f2(gx - r * 0.35)}" cy="${f2(gy - r * 0.35)}" r="${f2(r * 0.32)}" fill="#ffffff" opacity="0.8"/>`;
+    return { prims: [['p', body], ['c', cx - w / 2, y + 0.35 * h, 0.08 * w], ['c', cx, y + 0.1 * h, 0.09 * w], ['c', cx + w / 2, y + 0.35 * h, 0.08 * w]], fill: WHITE,
+      deco: `<defs><linearGradient id="${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF0A8"/><stop offset="0.45" stop-color="#F4C542"/><stop offset="1" stop-color="#C98A17"/></linearGradient></defs>`
+        + `<polygon points="${PTS(body)}" fill="url(#${k})" stroke="${OL}" stroke-width="${ow}" stroke-linejoin="round"/>`
+        + `<rect x="${f2(cx - w / 2)}" y="${f2(y + 0.72 * h)}" width="${f2(w)}" height="${f2(0.28 * h)}" fill="#D99A1E" stroke="${OL}" stroke-width="${ow}"/>`
+        + `<polygon points="${PTS([[cx - 0.4 * w, y + 0.66 * h], [cx - 0.25 * w, y + 0.7 * h], [cx - 0.08 * w, y + 0.3 * h]])}" fill="#FFF6C8" opacity="0.6"/>`
+        + ball(cx - w / 2, y + 0.35 * h, 0.07 * w) + ball(cx, y + 0.1 * h, 0.08 * w) + ball(cx + w / 2, y + 0.35 * h, 0.07 * w)
+        + gem(cx, y + 0.86 * h, 0.075 * w, '#E2363F') + gem(cx - 0.3 * w, y + 0.86 * h, 0.055 * w, '#2F7BFF') + gem(cx + 0.3 * w, y + 0.86 * h, 0.055 * w, '#2F7BFF') }; };
+  /* 작은 장식: 학사모(검정 판 + 금 술) · 졸업장 두루마리 · 홀로그램 별 — 판 조각 배열 */
+  const MORTAR = (cx, cy, s, a) => { const R = ROT(a || 0, cx, cy), P2 = (x, y) => R(cx + x * s, cy + y * s);
+    return [{ prims: [['p', [P2(-1.5, 0), P2(0, -0.62), P2(1.5, 0), P2(0.75, 0.32), P2(0.72, 0.95), P2(-0.72, 0.95), P2(-0.75, 0.32)]]], fill: ['#F7DE8E', '#C9952E'], b: 1.2 },
+      { prims: [['p', [P2(-0.62, 0.05), P2(0.62, 0.05), P2(0.56, 0.78), P2(-0.56, 0.78)]]], fill: ['#2E2E36', '#0E0E12'] },
+      { prims: [['p', [P2(-1.25, 0), P2(0, -0.48), P2(1.25, 0), P2(0, 0.48)]]], fill: ['#4A4A55', '#17171C'], deco: spark(...P2(-0.45, -0.08), 0.16 * s, '#F3D98E') },
+      { prims: [['p', [P2(-0.04, -0.05), P2(0.92, 0.1), P2(0.92, 0.22), P2(-0.04, 0.07)]], ['p', [P2(0.84, 0.15), P2(1.0, 0.15), P2(1.06, 0.95), P2(0.78, 0.95)]], ['c', ...P2(0, 0), 0.12 * s]], fill: ['#F7DE8E', '#C9952E'] }]; };
+  const DIPLOMA = (cx, cy, s, a) => { const R = ROT(a || 0, cx, cy), P2 = (x, y) => R(cx + x * s, cy + y * s);
+    return [{ prims: [['p', [P2(-1.25, -0.42), P2(1.25, -0.42), P2(1.25, 0.42), P2(-1.25, 0.42)]], ['c', ...P2(-1.25, 0), 0.46 * s], ['c', ...P2(1.25, 0), 0.46 * s]], fill: ['#F8E6B0', '#C99A3E'],
+      deco: `<circle cx="${f2(P2(-1.25, 0)[0])}" cy="${f2(P2(-1.25, 0)[1])}" r="${f2(0.22 * s)}" fill="#C9A24D"/><circle cx="${f2(P2(1.25, 0)[0])}" cy="${f2(P2(1.25, 0)[1])}" r="${f2(0.22 * s)}" fill="#C9A24D"/>`
+        + `<polygon points="${PTS([P2(-0.14, -0.5), P2(0.14, -0.5), P2(0.14, 0.5), P2(-0.14, 0.5)])}" fill="#D7263D"/>` },
+      { prims: [['p', [P2(-0.05, 0.3), P2(0.12, 0.3), P2(0.0, 1.0), P2(-0.28, 0.92)]], ['p', [P2(0.05, 0.3), P2(0.22, 0.3), P2(0.45, 0.92), P2(0.2, 1.0)]]], fill: '#D7263D' }]; };
+  const HOLO = ['#BDF3FF', '#F7C6FF'];
+  const IRIS = ['#56E0FF', '#FF86D6', '#FFE14D', '#6CFF9F', '#B494FF', '#FFAE5C'];
+
+  /* 견본(아크릴 금 테두리 글자 토퍼) — 붓 손글씨 검정 글자 + 금 테두리 · 검정 띠에 홀로그램 글 · 학사모·졸업장·별·금 잎 · 태극 · 만세 학사모 라차 */
+  addFit('tp-letter-gold', 'topper-cake', '글자 토퍼 졸업 (금 테두리·홀로그램 — 견본)', '축하', '', '글자 토퍼 레터링 붓글씨 손글씨 금 테두리 금색 홀로그램 아크릴 견본 졸업 축하 졸업식 태극 학사모 졸업장 별 작은 띠에서 큰 세상으로 지도진 일동 인기', uid => { const { T, I, P } = H(uid);
+    const a = 0 /* 12/09 반듯하게 — 견본 사진만 기울어 찍혔고 실제 토퍼는 반듯함 (관장님) */, R = ROT(a, 60, 50), GOLDO = '#D9A93A';
+    const [rc, rs] = RACHA(I, uid, 'tp-victory-grad', 84, -6, 44);
+    const [pc, pf] = PLATE(I, uid, [
+      { prims: SPRIG(...R(12, 23), 4.4, -40), fill: GOLDT },
+      { prims: [STAR(...R(110, 60), 3.6, 8), STAR(...R(14, 84), 3.2, -10), STAR(...R(104, 86), 2.6, 12)], fill: GOLD },
+      { prims: [STAR(...R(16, 60), 3.4, -6), STAR(...R(96, 60.5), 2.6, 10)], fill: HOLO, deco: spark(...R(16, 60), 1.0, '#FFFFFF') },
+      LINES(R, [[22, 8, 52, 18], [30, 25, 52, 18], [9, 42, 104, 21], [24, 79, 76, 10]]),
+      ...DIPLOMA(...R(114, 33), 5.8, a - 32),
+      { prims: [RR(R, 8, 63, 106, 15, 7.5)], fill: BLK, deco: spark(...R(104, 70.5), 1.2, '#FFE9A0') },
+      ...MORTAR(...R(14, 64), 5.6, a - 8),
+      ...MORTAR(...R(66, 62.5), 4.4, a + 6),
+      TAEGEUK(...R(12, 38), 8.6)], { name: '글자 판' });
+    const BR = (txt, x, y, w, h, em, nm) => RT(T, R, a, txt, x, y, w, h, em, Object.assign({ font: BRUSH, weight: 400, color: INK, name: nm }, OUT(GOLDO, 6)));
+    return [P([rc, pc, pf,
+      BR('나라차', 22, 8, 52, 18, 16, '첫째 줄'),
+      BR('태권도', 30, 25, 52, 18, 16, '둘째 줄'),
+      BR('졸업을 축하해!', 9, 42, 104, 21, 16.5, '셋째 줄 (수료·승급으로 고쳐도 됨)'),
+      RICH(RT(T, R, a, '작은띠에서 큰세상으로!', 20, 63.5, 90, 14, 9, { font: BRUSH, weight: 400, color: IRIS[0], name: '검정 띠 홀로그램 글 (글자마다 색)' }), RAINBOW('작은띠에서 큰세상으로!', IRIS)),
+      RT(T, R, a, CREDIT, 25, 79, 74, 10, 5.2, { font: ROUND, weight: 400, color: INK, name: '보내는 곳' }),
+      rs], '금 테두리 글자 토퍼')]; });
+
+  /* ==== 12/09 졸업 토퍼 6종 더 — 관장님 「졸업 토퍼를 더 찾아보고 벤치마킹해서 추가(디자인·토퍼 전문가 도움)」
+     조사(아이디어스·파티붕붕·지그재그 등): 학사모 판 · 졸업장 두루마리 · 연도 숫자 · 원형 배지 + 홀로그램 이름 띠 · 말풍선(유치부→1학년) · 띠 매듭 배너가 많이 보임.
+     태권도장 졸업 토퍼는 시장에 거의 없음 → 학사모 술 대신 품띠, 두루마리를 검은띠로 묶기, 숫자 0을 태극으로 — 태권도 표시로 차별. 글 8mm·이름 12mm 이상, 가는 곳 4mm 이상(흰 테로 메움) */
+  const NAVY = ['#2B3F86', '#16224F'], IVORY = ['#FFF9EA', '#F2E2BC'], BLK = ['#34343D', '#0E0E12'];
+  const MJ = 'Nanum Myeongjo ExtraBold';
+
+  /* G1. 학사모 판 + 품띠 술 — 「졸업 축하해!」 + 금 리본 {이름} + 인사 학사모 라차 + 폭죽 콘 */
+  addFit('tp-grad-cap', 'topper-cake', '학사모 판 졸업 축하 (품띠 술)', '축하', '', '졸업 토퍼 학사모 모양 판 학사모 술 품띠 졸업 축하 졸업식 초등 유치부 금 리본 이름 폭죽 인기 메일머지', uid => { const { T, I, P } = H(uid);
+    const [rc, rs] = RACHA(I, uid, 'tp-hello-grad', 88, 30, 44);
+    const [pc, pf] = PLATE(I, uid, [
+      { prims: [['r', 8, 22, 24, 30, 3]], fill: WHITE },
+      POPPER(99, 16.5, 8.6, 30),
+      { prims: [STAR(24, 52, 2.6, -8)], fill: GOLD },
+      { prims: [['r', 28, 26, 62, 26, 5]], fill: BLK },
+      { prims: [['p', [[6, 21], [59, 4], [112, 21], [59, 38]]]], fill: ['#3A3A44', '#15151A'], deco: spark(80, 14, 1.3, '#F3D98E') + spark(40, 13, 1.0, '#F3D98E') },
+      { prims: [['p', [[12.5, 24.6], [59, 19.9], [59, 22.3], [15.6, 27]]], ['c', 59, 21, 2]], fill: ['#F3D98E', '#C9A24D'] },
+      { prims: [['r', 10.4, 26, 3.6, 24, 0.6], ['p', [[10.4, 50], [14, 50], [15, 54], [9.4, 54]]]], fill: '#D7263D' },
+      { prims: [['r', 14, 26, 3.6, 24, 0.6], ['p', [[14, 50], [17.6, 50], [18.6, 54], [13, 54]]]], fill: '#141418' },
+      ...ribbon(20, 55, 74, 17, 8, 2.5, GOLD, GOLDT, spark(25, 63.5, 1.2, '#FFFFFF') + spark(89, 63.5, 1.0, '#FFFFFF'))], { name: '학사모 판' });
+    return [P([rc, pc, pf,
+      FT(T, 'HAPPY\u00A0GRADUATION', 30, 11.6, 58, 8, 5, { font: 'Montserrat', weight: 800, color: '#E2BE68', ls: 0.3, lh: 1, name: '영문 한 줄' }),
+      FT(T, '졸업 축하해!', 30, 30, 58, 18, 10.6, { font: ROUND, weight: 400, color: WHITE, name: '제목 (수료 축하해로 고쳐도 됨)' }),
+      NAME(T, 24, 57.5, 66, 17, 12, { font: ROUND, color: '#1E2B5A' }),
+      rs], '학사모 졸업 토퍼')]; });
+
+  /* G2. 졸업장 두루마리 + 검은띠로 묶기 — 명조 「졸업장」 {이름} + 만세 학사모 라차 */
+  addFit('tp-grad-scroll', 'topper-cake', '졸업장 두루마리 (검은띠 매듭)', '축하', '', '졸업 토퍼 졸업장 두루마리 증서 검은띠 띠 매듭 명조 졸업 축하 졸업식 초등 유치부 이름 메일머지', uid => { const { T, I, P } = H(uid);
+    const [rc, rs] = RACHA(I, uid, 'tp-victory-grad', 0, 34, 44);
+    const frame = `<rect x="17" y="15" width="68" height="52" rx="1" fill="none" stroke="#C9A24D" stroke-width="0.6"/><rect x="18.4" y="16.4" width="65.2" height="49.2" rx="0.6" fill="none" stroke="#C9A24D" stroke-width="0.3"/>` + spark(27, 22, 1.4, '#E2BE68') + spark(75, 22, 1.4, '#E2BE68');
+    const [pc, pf] = PLATE(I, uid, [
+      { prims: [['r', 14, 12, 94, 58, 1.5]], fill: IVORY, deco: frame },
+      { prims: [['r', 8, 8, 9, 66, 4.5], ['r', 105, 8, 9, 66, 4.5]], fill: ['#EAD5A6', '#C29C5A'] },
+      { prims: [['r', 90, 12, 8, 58, 0.8], ['p', [[89, 44], [94, 44], [87, 73], [81.5, 72]]], ['p', [[94, 44], [99, 44], [103, 72.5], [97.5, 73.5]]]], fill: BLK,
+        deco: `<line x1="91" y1="12" x2="91" y2="70" stroke="#E2BE68" stroke-width="0.3" stroke-dasharray="0.8 0.7"/><line x1="97" y1="12" x2="97" y2="70" stroke="#E2BE68" stroke-width="0.3" stroke-dasharray="0.8 0.7"/>` },
+      { prims: [['r', 85.5, 36, 17, 9, 2]], fill: ['#3A3A44', '#121216'] },
+      { prims: [['r', 89.5, 33, 9, 15, 2.2]], fill: ['#44444F', '#18181D'], deco: `<line x1="94" y1="33.5" x2="94" y2="47.5" stroke="#000" stroke-width="0.5" opacity="0.45"/>` }], { name: '두루마리 판' });
+    return [P([rc, pc, pf,
+      FT(T, '졸 업 장', 22, 18, 60, 12, 9, { font: MJ, weight: 800, color: '#1E2B5A', name: '제목' }),
+      NAME(T, 22, 31, 60, 15, 11, { font: MJ, weight: 800, color: '#111114' }),
+      FT(T, '졸업을 축하합니다', 22, 47, 60, 8, 5.2, { font: MJ, weight: 800, color: '#7A4A12', name: '셋째 줄 (수료로 고쳐도 됨)' }),
+      FT(T, '2027. 2.  나라차태권도장', 30, 56.5, 52, 7, 4.2, { font: MJ, weight: 800, color: '#333338', name: '날짜·보내는 곳 (고치기)' }),
+      rs], '졸업장 토퍼')]; });
+
+  /* G3. 연도 숫자 2027 — 0은 태극, 만세 학사모 라차 + 남색·금·빨강 풍선, 남색 리본 「졸업 축하해」 + {이름} */
+  addFit('tp-grad-year', 'topper-cake', '연도 숫자 2027 (태극 0)', '축하', '', '졸업 토퍼 연도 숫자 2027 2028 졸업반 class of 태극 남색 금 리본 풍선 졸업 축하 이름 메일머지 인기', uid => { const { T, I, P } = H(uid);
+    const [rc, rs] = RACHA(I, uid, 'tp-victory-grad', 4, -22, 46);
+    const [pc, pf] = PLATE(I, uid, [
+      BALLOONS(88, -2, 7, ['#2B3F86', '#E2BE68', '#D7263D']),
+      LINES((x, y) => [x, y], [[10, 13, 84, 11]]),
+      { prims: [RR((x, y) => [x, y], 6, 24, 106, 40, 14)], fill: WHITE },
+      TAEGEUK(46.5, 44, 14.5),
+      ...ribbon(16, 65, 88, 21, 8, 2.5, NAVY, ['#1A275C', '#101A40'], spark(21, 76, 1.2, '#F3D98E') + spark(99, 76, 1.0, '#F3D98E'))], { name: '숫자 판' });
+    const D = (ch, x) => FT(T, ch, x, 25, 26, 38, 30, Object.assign({ font: ROUND, weight: 400, color: '#1F2A5A', name: `연도 숫자 ${ch} (고치기)` }, OUT('#E2BE68', 3.4)));
+    return [P([rc, pc, pf,
+      FT(T, 'CLASS OF', 40, 13, 42, 11, 5, { font: 'Montserrat', weight: 800, color: '#1F2A5A', ls: 0.5, lh: 1, name: '영문 한 줄' }),
+      D('2', 9.5), D('2', 57.5), D('7', 81.5),
+      FT(T, '졸업 축하해', 22, 67.4, 76, 8.4, 6.6, { font: ROUND, weight: 400, color: '#F3D98E', name: '리본 위 글' }),
+      NAME(T, 22, 75.2, 76, 11.6, 10, { font: ROUND, color: WHITE }),
+      rs], '연도 숫자 졸업 토퍼')]; });
+
+  /* G4. 원형 배지 + 홀로그램 이름 띠 — 하늘 원 안 인사 학사모 라차, 파스텔 풍선, 작은 태극 */
+  addFit('tp-grad-badge', 'topper-cake', '원형 배지 + 홀로그램 이름 띠', '축하', '유아', '졸업 토퍼 원형 배지 동그라미 홀로그램 이름 띠 파스텔 풍선 유치부 어린이집 초등 졸업 축하 수료 꽃다발 태극 메일머지 인기', uid => { const { T, I, P } = H(uid);
+    const [rc, rs] = RACHA(I, uid, 'tp-hello-grad', 40, 6, 48);
+    const holo = [['#BFF0FF', 12], ['#F9D2FF', 30], ['#FFF3B8', 48], ['#C9FFE1', 66], ['#D9D2FF', 84], ['#BFF0FF', 102]].map(([c, x]) => `<polygon points="${x},70 ${x + 14},70 ${x + 6},92 ${x - 8},92" fill="${c}" opacity="0.85"/>`).join('') + spark(24, 80, 1.1, '#FFFFFF') + spark(97, 80, 1.0, '#FFFFFF');
+    const [pc, pf] = PLATE(I, uid, [
+      BALLOONS(8, 12, 8.6, ['#FF9DC2', '#7CC4F2', '#FFD95E']),
+      { prims: [['c', 60, 42, 38]], fill: ['#D6E8FB', '#B5D3F3'], deco: `<circle cx="60" cy="42" r="37.6" fill="none" stroke="#7FA8DC" stroke-width="0.6"/><circle cx="60" cy="42" r="35" fill="none" stroke="#FFFFFF" stroke-width="0.6" stroke-dasharray="1.2 1"/>` + dots([[30, 24, 1.0, '#FFD36E'], [26, 58, 0.9, '#FF9DB4']]) + spark(84, 34, 1.6, '#FFFFFF') },
+      ...ribbon(18, 70, 84, 15, 8, 2.5, ['#E9FBFF', '#F8E1FF'], ['#8FC0EC', '#C49AE8'], holo),
+      { prims: [['r', 30, 74.5, 60, 10.5, 5.2]], fill: WHITE }], { name: '배지 판' });
+    return [P([rc, pc, pf,
+      FT(T, '졸업 축하해!', 30, 53.5, 60, 11, 8.6, Object.assign({ font: ROUND, weight: 400, color: '#2F4E9A', name: '제목 (수료 축하해로 고쳐도 됨)' }, OUT(WHITE, 2.2))),
+      NAME(T, 31, 74.5, 58, 10.5, 9, { font: ROUND, color: '#2F3E7A' }),
+      rs], '원형 배지 졸업 토퍼')]; });
+
+  /* G5. 말풍선 「나 이제 1학년 형님!」 — 유치부 졸업·초등 입학, 노랑 이름표, 원색 풍선 */
+  addFit('tp-grad-bubble', 'topper-cake', '나 이제 1학년 형님! (유치부)', '축하', '유아', '졸업 토퍼 말풍선 유치부 졸업 어린이집 유치원 졸업 초등 입학 1학년 형님 누나 기합 얍 이름표 노랑 하늘 풍선 메일머지 인기', uid => { const { T, I, P } = H(uid);
+    const [rc, rs] = RACHA(I, uid, 'tp-hello-grad', 84, 32, 44);
+    const [pc, pf] = PLATE(I, uid, [
+      BALLOONS(96, -4, 6.6, ['#FF9DC2', '#FFD95E', '#7CC4F2']),
+      { prims: [['r', 6, 4, 94, 38, 19], ['p', [[70, 38], [82, 38], [86, 51]]]], fill: ['#E6F6FF', '#A9DDF7'],
+        deco: `<rect x="6.3" y="4.3" width="93.4" height="37.4" rx="18.7" fill="none" stroke="#9CC8F0" stroke-width="0.6"/>` + spark(16, 13, 1.6, '#FFFFFF') + spark(91, 31, 1.2, '#FFFFFF') + dots([[12, 30, 0.9, '#FFD36E']]) },
+      { prims: [['r', 8, 47, 74, 27, 8]], fill: ['#FFF0A3', '#FFD23F'], deco: `<rect x="10.6" y="49.6" width="68.8" height="21.8" rx="6.4" fill="none" stroke="#FFFFFF" stroke-width="0.45" stroke-dasharray="1 0.8"/>` }], { name: '말풍선 판' });
+    return [P([rc, pc, pf,
+      FT(T, '나 이제', 18, 6, 70, 11, 8.4, { font: ROUND, weight: 400, color: '#2A4B8D', name: '첫 줄' }),
+      FT(T, '1학년 형님!', 10, 16, 86, 21, 14, Object.assign({ font: ROUND, weight: 400, color: '#FF5A5F', name: '큰 글 (누나·언니로 고쳐도 됨)' }, OUT(WHITE, 2.4))),
+      FT(T, '유치부 졸업 축하해', 12, 49.5, 66, 8, 4.8, { font: ROUND, weight: 400, color: '#7A4A12', name: '이름표 위 글' }),
+      NAME(T, 12, 56.5, 66, 16, 11, { font: ROUND, color: '#2A4B8D' }),
+      rs], '유치부 1학년 형님 토퍼')]; });
+
+  /* G6. 검은띠 매듭 배너 — 「졸업 축하해!」 + 띠에 금빛 {이름} + 「도장에서 배운 용기로 새 출발!」 + 폭죽 콘 */
+  addFit('tp-grad-belt', 'topper-cake', '검은띠 매듭 배너 (금빛 이름)', '축하', '', '졸업 토퍼 검은띠 띠 매듭 배너 금색 이름 자수 태권도 졸업 축하 새 출발 용기 도장 폭죽 메일머지', uid => { const { T, I, P } = H(uid);
+    const [rc, rs] = RACHA(I, uid, 'tp-trophy-grad', 104, -6, 54);
+    const stitch = [32.2, 51.8].map(y => `<line x1="4" y1="${y}" x2="116" y2="${y}" stroke="#E2BE68" stroke-width="0.3" stroke-dasharray="1 0.8"/>`).join('');
+    const [pc, pf] = PLATE(I, uid, [
+      POPPER(9, 27, 8.6, -38),
+      LINES((x, y) => [x, y], [[8, 8, 82, 20]]),
+      { prims: [['p', [[48, 56], [72, 56], [80, 80], [40, 80]]]], fill: WHITE },
+      { prims: [['p', [[48, 58], [55, 58], [48, 79], [41, 77.5]]], ['p', [[65, 58], [72, 58], [79, 77.5], [72, 79]]]], fill: ['#26262E', '#08080A'], deco: `<line x1="43" y1="73.5" x2="49" y2="75.3" stroke="#E2BE68" stroke-width="0.6"/><line x1="71" y1="75.3" x2="77" y2="73.5" stroke="#E2BE68" stroke-width="0.6"/>` },
+      { prims: [['r', 4, 30, 112, 24, 4]], fill: BLK, deco: stitch + spark(10, 42, 1.3, '#F3D98E') + spark(110, 42, 1.1, '#F3D98E') },
+      { prims: [['r', 51, 52, 18, 14, 3.5]], fill: ['#3A3A44', '#121216'], deco: `<line x1="56" y1="53" x2="56" y2="65" stroke="#000" stroke-width="0.5" opacity="0.5"/><line x1="64" y1="53" x2="64" y2="65" stroke="#000" stroke-width="0.5" opacity="0.5"/>` },
+      LINES((x, y) => [x, y], [[18, 77, 84, 12]])], { name: '띠 배너 판' });
+    return [P([rc, pc, pf,
+      FT(T, '졸업 축하해!', 10, 8, 78, 20, 13, Object.assign({ font: ROUND, weight: 400, color: '#E2363F', name: '제목' }, OUT(null, 1.3))),
+      NAME(T, 10, 32, 100, 20, 12.5, { font: MJ, weight: 800, color: '#E2C178', name: '이름 — 띠에 새긴 금빛 이름 ({이름})' }),
+      FT(T, '도장에서 배운 용기로 새 출발!', 20, 77, 80, 12, 5.8, { font: ROUND, weight: 400, color: '#1E2B5A', name: '아래 글 (끝까지 해낸 너, 멋지다! 로 고쳐도 됨)' }),
+      rs], '검은띠 배너 졸업 토퍼')]; });
+
+
+  const MARGIN = 1.5;
+  const TIGHT = t => { let k = 0; const pg = t.build(() => 'm' + (++k)); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    pg[0].els.forEach(e => { if (e.type !== 'image' && e.type !== 'shape') return; const pad = /판/.test(e.name || '') ? 0.3 : 0; x0 = Math.min(x0, e.x + pad); y0 = Math.min(y0, e.y + pad); x1 = Math.max(x1, e.x + e.w - pad); y1 = Math.max(y1, e.y + e.h - pad); });
+    const W = Math.ceil(x1 - x0 + 2 * MARGIN), H2 = Math.ceil(y1 - y0 + 2 * MARGIN), dx = (W - (x1 - x0)) / 2 - x0, dy = (H2 - (y1 - y0)) / 2 - y0, b0 = t.build;
+    t.build = uid => { const p = b0(uid); p[0].els.forEach(e => { e.x = f2(e.x + dx); e.y = f2(e.y + dy); }); return p; };
+    t.w = W; t.h = H2; t.name = t.name.replace(/\([\d.]+×[\d.]+cm\)$/, `(${W / 10}×${H2 / 10}cm)`); };
+  list.forEach(TIGHT);
   /* 관장님 견본 모양(글자 토퍼)을 토퍼 칸 맨 앞에 */
-  const ORD = t => /^tp-letter/.test(t.id) ? 0 : /^tp-ltr/.test(t.id) ? 1 : 2; list.sort((x, y) => ORD(x) - ORD(y));
+  const ORD = t => t.id === 'tp-letter-gold' ? -1 : /^tp-letter/.test(t.id) ? 0 : /^tp-grad/.test(t.id) ? 0.5 : /^tp-ltr/.test(t.id) ? 1 : 2; list.sort((x, y) => ORD(x) - ORD(y));
   list.forEach(t => NC.tpl.list.push(t));
 })();
