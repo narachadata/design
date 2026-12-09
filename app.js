@@ -664,12 +664,13 @@ function autoWidth(d, el) { const nw = r1(d.offsetWidth / MM * (el.sx && Number(
 const fitCache = new Map();
 function autoFitText(d, el) {
   if (!(Number(el.fitMax) > 0)) el.fitMax = el.size;  /* 11/26 포스터 조: 최대 크기가 없으면 지금 크기를 최대로 기억 (줄어든 뒤 다시 커지게) */
-  const key = [el.text, el.html, el.w, el.h, el.fitMax, el.font, el.lh, el.ls, el.weight, el.pad, el.cols, el.colGap].join('|'); if (fitCache.get(el.id) === key) return null;
+  const key = [el.text, el.html, el.w, el.h, el.fitMax, el.font, el.lh, el.ls, el.weight, el.pad, el.cols, el.colGap, el.sx, el.sy].join('|'); if (fitCache.get(el.id) === key) return null;
   const max = Number(el.fitMax) || el.size, base = clone(el), node = () => { const t = document.createElement('div'); t.innerHTML = bookTokens(page(), elHTML(el, 'edit')); const n = t.firstElementChild; d.replaceWith(n); d = n; return n; };
-  let strict = true; const fits = sz => { scaleTextBy(el, base, sz / base.size); el.fitMax = max; node(); if (strict) [d, ...d.querySelectorAll('*')].forEach(x => { x.style.overflowWrap = 'normal'; }); const { ch, cw } = textContentH(d); return ch <= el.h + 0.2 && cw <= el.w + 0.02; };  /* 폭은 여유 없이 — 0.1mm만 넘어도 화면에선 끝 글자가 다음 줄로 (11/26 「축하합니/다」) */
+  const kx = el.sx && Number(el.sx) !== 100 ? Math.max(0.2, Math.min(4, Number(el.sx) / 100)) : 1, ky = el.sy && Number(el.sy) !== 100 ? Math.max(0.2, Math.min(4, Number(el.sy) / 100)) : 1;
+  let strict = true; const fits = sz => { scaleTextBy(el, base, sz / base.size); el.fitMax = max; node(); if (strict) [d, ...d.querySelectorAll('*')].forEach(x => { x.style.overflowWrap = 'normal'; }); const { ch, cw } = textContentH(d); return ch <= el.h / ky + 0.2 && cw <= el.w / kx + 0.02; };  /* 12/9 장평·세로 비율: 안쪽 상자는 w÷장평·h÷세로 비율로 넓어져 있으니 그 크기로 잼 (예전엔 w로 재서 장평 80%면 언제나 「넘침」 → 글자가 4pt까지 줄어 사라짐) */  /* 폭은 여유 없이 — 0.1mm만 넘어도 화면에선 끝 글자가 다음 줄로 (11/26 「축하합니/다」) */
   const search = () => { let best = 4; if (fits(max)) best = max; else { let lo = 4, hi = max; for (let i = 0; i < 9; i++) { const mid = (lo + hi) / 2; if (fits(mid)) { best = mid; lo = mid; } else hi = mid; } } return best; };
   let best = search(); if (best < max * 0.5) { strict = false; best = Math.max(best, search()); } /* 낱말을 쪼개지 않는 크기를 먼저 찾고(가족/운/동회 방지), 너무 작아지면(띄어쓰기 없는 긴 글) 예전처럼 쪼개서 맞춤 */
-  best = Math.floor(best * 2) / 2; scaleTextBy(el, base, Math.max(1, best) / base.size); el.fitMax = max; node(); fitCache.set(el.id, [el.text, el.html, el.w, el.h, el.fitMax, el.font, el.lh, el.ls, el.weight, el.pad, el.cols, el.colGap].join('|')); return d;
+  best = Math.floor(best * 2) / 2; scaleTextBy(el, base, Math.max(1, best) / base.size); el.fitMax = max; node(); fitCache.set(el.id, [el.text, el.html, el.w, el.h, el.fitMax, el.font, el.lh, el.ls, el.weight, el.pad, el.cols, el.colGap, el.sx, el.sy].join('|')); return d;
 }
 function kScale() { return Number($('#canvas').dataset.k) || 1; }
 function renderCanvas() {
