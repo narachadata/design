@@ -468,6 +468,69 @@ window.NC = window.NC || {};
       RT(T, R, a, CREDIT, 28, 96, 66, 9.5, 5.2, { font: ROUND, weight: 400, color: INK, name: '보내는 곳' }),
       rs], '금 테두리 글자 토퍼')]; });
 
+  /* ==== 12/09 견본 분위기 토퍼 3종 더 — 관장님 「지금 만든 분위기와 비슷한 토퍼 3개(색을 더 다양하게)」
+     견본처럼: 붓 손글씨 검정 글자 + 색 테두리 · 진한 띠에 홀로그램(글자마다 색) 글 · {이름} 줄 · 장식 2~3종 · 라차 — 테두리·띠·장식 색만 바꿔 분위기 다양하게 (파랑 승급 · 분홍 생일 · 빨강 승품) */
+  const LETTERBRUSH = (T, R, oc) => (txt, x, y, w, h, em, nm) => RT(T, R, 0, txt, x, y, w, h, em, Object.assign({ font: BRUSH, weight: 400, color: INK, name: nm }, OUT(oc, 6)));
+  const HOLOTXT = (T, R, txt, x, y, w, h, em, cols, nm) => RICH(RT(T, R, 0, txt, x, y, w, h, em, { font: BRUSH, weight: 400, color: cols[0], name: nm || '띠 홀로그램 글 (글자마다 색)' }), RAINBOW(txt, cols));
+
+  /* ① 파랑 — 승급 (발차기 라차 · 풍선 · 별) */
+  addFit('tp-letter-gold-blue', 'topper-cake', '글자 토퍼 승급 (파랑 테두리·홀로그램)', '축하', '', '글자 토퍼 레터링 이름 메일머지 붓글씨 손글씨 파랑 테두리 하늘색 홀로그램 아크릴 승급 승급심사 띠 축하 풍선 별 발차기 인기', uid => { const { T, I, P } = H(uid);
+    const R = ROT(0, 60, 50), BLUE = '#3B9BFF';
+    const [rc, rs] = RACHA(I, uid, 'tp-kick', 0, -3, 40);
+    const [pc, pf] = PLATE(I, uid, [
+      BALLOONS(101, 4, 6.4, ['#3B9BFF', '#FFD23F', '#FF5A6E']),
+      { prims: [STAR(...R(12, 86), 3.2, -10), STAR(...R(109, 88), 2.8, 12)], fill: ['#8FD0FF', '#2F7BE0'] },
+      { prims: [STAR(...R(38, 6), 3.0, -8)], fill: GOLD },
+      LINES(R, [[34, 13, 70, 18], [8, 38, 106, 21], [20, 77.5, 82, 17], [27, 95, 68, 9.5]]),
+      { prims: [RR(R, 8, 60, 106, 15, 7.5)], fill: ['#2B4FA8', '#101E52'], deco: spark(...R(16, 67.5), 1.2, '#BDF3FF') + spark(...R(106, 67.5), 1.0, '#FFE9A0') }], { name: '글자 판' });
+    const BR = LETTERBRUSH(T, R, BLUE);
+    return [P([rc, pc, pf,
+      BR('나라차 태권도', 34, 13, 70, 18, 14, '첫째 줄'),
+      BR('승급을 축하해!', 8, 38, 106, 21, 16.5, '둘째 줄 (승품·졸업으로 고쳐도 됨)'),
+      HOLOTXT(T, R, '한 단계 더 높이 날아라!', 18, 60.5, 90, 14, 9, IRIS),
+      BR('{이름}', 20, 77.5, 82, 17, 14, '이름 — {이름} 자리 (이름을 바로 쳐 넣거나 메일머지)'),
+      RT(T, R, 0, CREDIT, 28, 95, 66, 9.5, 5.2, { font: ROUND, weight: 400, color: INK, name: '보내는 곳' }),
+      rs], '파랑 테두리 글자 토퍼')]; });
+
+  /* ② 분홍 — 생일 (왕관 쓴 이름 · 인사 라차 · 풍선 · 하트) */
+  addFit('tp-letter-gold-pink', 'topper-cake', '글자 토퍼 생일 (분홍 테두리·홀로그램)', '축하', '', '글자 토퍼 레터링 이름 메일머지 붓글씨 손글씨 분홍 핑크 테두리 보라 홀로그램 아크릴 생일 생일축하 생신 왕관 풍선 하트 인기', uid => { const { T, I, P } = H(uid);
+    const R = ROT(0, 60, 50), PINK = '#FF6FA8', PASTEL = ['#FFB3D9', '#B9F3FF', '#FFF0A0', '#C8FFD9', '#D9C8FF', '#FFD0A8'];
+    const [rc, rs] = RACHA(I, uid, 'tp-hello', 84, -2, 40);
+    const [pc, pf] = PLATE(I, uid, [
+      BALLOONS(9, 9, 6.2, ['#FF7EB6', '#A77BFF', '#5EE0C0']),
+      { prims: [STAR(...R(98, 88), 2.8, 12), STAR(...R(81, 9), 2.6, -8)], fill: GOLD },
+      LINES(R, [[22, 12, 64, 19], [8, 37, 106, 22], [27, 77, 68, 9.5]]),
+      CROWN(54, 1.6, 17, 12),
+      { prims: [RR(R, 8, 60, 106, 15, 7.5)], fill: ['#8A4BE0', '#4A1F9A'], deco: spark(...R(16, 67.5), 1.2, '#FFE3F2') + spark(...R(106, 67.5), 1.0, '#FFF0A0') },
+      { prims: [...heart(115, 61, 4.2), ...heart(23.5, 89.5, 3.6)], fill: ['#FF9CC8', '#E23C82'] }], { name: '글자 판' });
+    const BR = LETTERBRUSH(T, R, PINK);
+    return [P([rc, pc, pf,
+      BR('{이름}', 22, 12, 64, 19, 15, '이름 — {이름} 자리 (이름을 바로 쳐 넣거나 메일머지)'),
+      BR('생일 축하해!', 8, 37, 106, 22, 17, '둘째 줄'),
+      HOLOTXT(T, R, '태권 파워로 쑥쑥 자라라!', 16, 60.5, 92, 14, 8.6, PASTEL),
+      RT(T, R, 0, CREDIT, 28, 77, 66, 9.5, 5.2, { font: ROUND, weight: 400, color: INK, name: '보내는 곳' }),
+      rs], '분홍 테두리 생일 토퍼')]; });
+
+  /* ③ 빨강 — 승품·승단 (트로피 라차 · 왕관 · 금 잎 · 검정 띠 금빛 글) */
+  addFit('tp-letter-gold-red', 'topper-cake', '글자 토퍼 승품·승단 (빨강 테두리·금빛 띠)', '축하', '', '글자 토퍼 레터링 이름 메일머지 붓글씨 손글씨 빨강 테두리 금빛 아크릴 승품 승단 1품 검은띠 합격 심사 축하 왕관 금 잎 트로피 인기', uid => { const { T, I, P } = H(uid);
+    const R = ROT(0, 60, 50), RED = '#F04452', GLD = ['#FFE58A', '#FFC93C', '#FFF3C4', '#F5B82E'];
+    const [rc, rs] = RACHA(I, uid, 'tp-trophy', 2, -4, 44);
+    const [pc, pf] = PLATE(I, uid, [
+      { prims: SPRIG(...R(104, 36), 4.2, -30), fill: GOLDT },
+      { prims: [STAR(...R(12, 88), 3.2, -10), STAR(...R(108, 88), 2.8, 12)], fill: GOLD },
+      LINES(R, [[32, 12, 76, 18], [8, 40, 106, 21], [20, 78.5, 82, 17], [27, 96, 68, 9.5]]),
+      CROWN(98, -1, 19, 13.5),
+      { prims: [RR(R, 8, 62, 106, 15, 7.5)], fill: BLK, deco: spark(...R(16, 69.5), 1.2, '#FFE9A0') + spark(...R(106, 69.5), 1.0, '#FFE9A0') }], { name: '글자 판' });
+    const BR = LETTERBRUSH(T, R, RED);
+    return [P([rc, pc, pf,
+      BR('나라차 태권도', 32, 12, 76, 18, 14, '첫째 줄'),
+      BR('1품 합격 축하해!', 8, 40, 106, 21, 16.5, '둘째 줄 (품·단 고치기)'),
+      HOLOTXT(T, R, '이제 나도 검은띠!', 22, 62.5, 82, 14, 9.4, GLD, '검정 띠 금빛 글'),
+      BR('{이름}', 20, 78.5, 82, 17, 14, '이름 — {이름} 자리 (이름을 바로 쳐 넣거나 메일머지)'),
+      RT(T, R, 0, CREDIT, 28, 96, 66, 9.5, 5.2, { font: ROUND, weight: 400, color: INK, name: '보내는 곳' }),
+      rs], '빨강 테두리 승품 토퍼')]; });
+
+
   /* ==== 12/09 졸업 토퍼 6종 더 — 관장님 「졸업 토퍼를 더 찾아보고 벤치마킹해서 추가(디자인·토퍼 전문가 도움)」
      조사(아이디어스·파티붕붕·지그재그 등): 학사모 판 · 졸업장 두루마리 · 연도 숫자 · 원형 배지 + 홀로그램 이름 띠 · 말풍선(유치부→1학년) · 띠 매듭 배너가 많이 보임.
      태권도장 졸업 토퍼는 시장에 거의 없음 → 학사모 술 대신 품띠, 두루마리를 검은띠로 묶기, 숫자 0을 태극으로 — 태권도 표시로 차별. 글 8mm·이름 12mm 이상, 가는 곳 4mm 이상(흰 테로 메움) */
@@ -584,6 +647,6 @@ window.NC = window.NC || {};
     t.w = W; t.h = H2; t.name = t.name.replace(/\([\d.]+×[\d.]+cm\)$/, `(${W / 10}×${H2 / 10}cm)`); };
   list.forEach(TIGHT);
   /* 관장님 견본 모양(글자 토퍼)을 토퍼 칸 맨 앞에 */
-  const ORD = t => t.id === 'tp-letter-gold' ? -1 : /^tp-letter/.test(t.id) ? 0 : /^tp-grad/.test(t.id) ? 0.5 : /^tp-ltr/.test(t.id) ? 1 : 2; list.sort((x, y) => ORD(x) - ORD(y));
+  const ORD = t => t.id === 'tp-letter-gold' ? -1 : /^tp-letter-gold-/.test(t.id) ? -0.9 : /^tp-letter/.test(t.id) ? 0 : /^tp-grad/.test(t.id) ? 0.5 : /^tp-ltr/.test(t.id) ? 1 : 2; list.sort((x, y) => ORD(x) - ORD(y));
   list.forEach(t => NC.tpl.list.push(t));
 })();
