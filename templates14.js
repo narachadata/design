@@ -353,9 +353,9 @@ window.NC = window.NC || {};
   addFit('tp-ltr-girl', 'topper-cake', '태권소녀 승품심사 화이팅', '축하', '', '글자 토퍼 레터링 태권소녀 여자 딸 승품심사 승급심사 화이팅 넌 이미 최고야 분홍 보라 하트 아크릴 인기 메일머지', uid => { const { T, I, P } = H(uid);
     const [rc, rs] = RACHA(I, uid, 'tp-hello', 70, 2, 38);
     const [pc, pf] = PLATE(I, uid, [
-      { prims: [...heart(14, 36, 6.5), ...heart(97, 61, 5.5)], fill: ['#FF9DC2', '#F0588E'] },
-      { prims: [STAR(66, 22, 3.4, 8), STAR(14, 66, 3, -6)], fill: GOLD },
       LINES((x, y) => [x, y], [[16, 22, 52, 15], [10, 37, 88, 22], [20, 59, 70, 11]]),
+      { prims: [...heart(12, 36, 6.5), ...heart(97, 61, 5.5)], fill: ['#FF9DC2', '#F0588E'] },
+      { prims: [STAR(66, 22, 3.4, 8), STAR(14, 66, 3, -6)], fill: GOLD },
       ...ribbon(18, 71, 74, 12, 7, 2.2, ['#C77DFF', '#8E44D9'], ['#9B4FE0', '#6E2BB8'], spark(23, 77, 1.1, '#FFFFFF') + spark(87, 77, 1.0, '#FFFFFF'))], { name: '글자 판' });
     return [P([rc, pc, pf,
       RICH(FT(T, '태권소녀', 17, 22, 50, 15, 11, Object.assign({ font: ROUND, weight: 400, color: RBP[0], name: '태권소녀 (글자마다 색)' }, OUT('#4A1E5C', 2.4))), RAINBOW('태권소녀', RBP)),
@@ -365,7 +365,7 @@ window.NC = window.NC || {};
       rs], '태권소녀 토퍼')]; });
 
   /* 20. 견본 1 모양 승급판 — 「나라차 태권도 승급을 축하해!」 붓 손글씨 + 금빛 띠 + 트로피 라차 */
-  addFit('tp-letter-promo', 'topper-cake', '글자 토퍼 승급 축하 (붓글씨·금 띠)', '축하', '', '글자 토퍼 레터링 붓글씨 손글씨 승급 축하 승급심사 합격 태극 금색 금 띠 트로피 지도진 일동 견본', uid => { const { T, I, P } = H(uid);
+  addFit('tp-letter-promo', 'topper-cake', '글자 토퍼 승급 축하 (붓글씨·빨강 띠)', '축하', '', '글자 토퍼 레터링 붓글씨 손글씨 승급 축하 승급심사 합격 태극 금색 금 띠 트로피 지도진 일동 견본', uid => { const { T, I, P } = H(uid);
     const a = -6, R = ROT(a, 58, 50);
     const [rc, rs] = RACHA(I, uid, 'tp-trophy', 86, 4, 45);
     const [pc, pf] = PLATE(I, uid, [
