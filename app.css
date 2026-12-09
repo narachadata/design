@@ -628,6 +628,7 @@ dialog.nd.drive .ndhead .btn.primary{margin-right:4px}
 .textbar .cfield .hexin{display:none}.textbar .cfield .cpal{height:26px;flex-basis:20px;padding:0}
 /* 형식별 안내선 */
 .pg-zone{position:absolute;background:rgba(230,60,90,.08);outline:1px dashed rgba(230,60,90,.55);pointer-events:none}
+.pg-zone.pg-stick{background:rgba(160,110,40,.10);outline-color:rgba(160,110,40,.7)}.pg-zone.pg-stick span{color:#8a5a14;top:auto;bottom:2px;left:50%;transform:translateX(-50%) scale(calc(1 / var(--k,1)));transform-origin:50% 100%}
 .pg-zone span{position:absolute;left:4px;top:2px;font:600 10px/1.2 var(--font-ui,sans-serif);color:#c0304f;background:rgba(255,255,255,.8);padding:1px 4px;border-radius:3px;transform:scale(calc(1 / var(--k,1)));transform-origin:0 0;white-space:nowrap}
 .pg-fold{position:absolute;width:0;border-left:1px dashed rgba(47,111,228,.8);pointer-events:none}
 /* 눈금자·사용자 안내선 */
@@ -2585,4 +2586,4 @@ table.dvinfo th{font-weight:700}
 .tdoc summary small{font-weight:500;margin-left:4px}
 .tdoc[open] summary{margin-bottom:6px}
 .tgal>.ttiles,.tgal>.tother,.tgal>.tempty{grid-column:1/-1}
-.ttiles .tother{grid-column:span 2;align-self:center;min-height:0;margin:0;padding:2px 4px;text-align:left;font-weight:500;line-height:1.3;word-break:keep-all}.ttiles .tother:hover,.ttiles .tother:active{transform:none}  /* 12/07 현수막 칸이 들어가 10칸 — 다른 직종 링크가 마지막 줄 남은 두 칸 */
+.ttiles .tother{grid-column:span 1;align-self:center;min-height:0;margin:0;padding:2px 4px;text-align:left;font-weight:500;line-height:1.3;word-break:keep-all}.ttiles .tother:hover,.ttiles .tother:active{transform:none}  /* 12/07 현수막 칸이 들어가 10칸 — 다른 직종 링크가 마지막 줄 남은 두 칸 */
