@@ -182,7 +182,7 @@ NC.store = (function () {
   /* ---------- 동기화 폴더 (Google Drive 등): 설정값 + 모든 문서 ---------- */
   // 폴더 안: 설정.naracha.json(API 키·모델·최근 사용 목록) + *.design.json(문서들)
   const SET_FILE = '설정.naracha.json';
-  const SYNC_KEYS = ['naracal-live', 'naracal-ai-v1', 'naracal-studio-presets', 'naracal-brand-colors', 'naracal-recent-colors', 'naracal-recent-fonts', 'naracal-recent-elems', 'naracal-recent-tpls', 'naracal-recent-formats', 'naracal-rules-saved', 'naracal-dojang', 'naracal-cert-serial', 'naracal-acct'];
+  const SYNC_KEYS = ['naracal-live', 'naracal-ai-v1', 'naracal-studio-presets', 'naracal-brand-colors', 'naracal-recent-colors', 'naracal-recent-fonts', 'naracal-recent-elems', 'naracal-recent-tpls', 'naracal-fav-tpls', 'naracal-hidden-tpls', 'naracal-recent-formats', 'naracal-rules-saved', 'naracal-dojang', 'naracal-cert-serial', 'naracal-acct'];
   Object.assign(state, { dir: null, dirName: '', dirSupported: !!window.showDirectoryPicker, setMod: 0, setBase: {} });
   /* 구글 로그인으로 저장 (드라이브 앱 없이 — gdrive.js): 이 PC에 먼저 쓰고 드라이브에는 뒤에서 올림 */
   async function connectDrive() { const h = await NC.gdrive.connect(); return useFolder(h); }
