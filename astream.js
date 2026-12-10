@@ -275,7 +275,7 @@ NC.astream = (function () {
         else await tick();
       }
       return out[0];
-    }, close: stop };
+    }, pair: () => [out[0] || null, out[1] || null], close: stop };
   }
   return { probe, reader, bufferReader, peaks, OUT, stretch, loudMeter, frames, tick };
 })();
