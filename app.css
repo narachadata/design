@@ -1032,7 +1032,7 @@ body.tl-wide .tl-grip{display:block}
 .vtl-bar{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
 .vtl-bar>*{flex-shrink:0}
 .vtl-bar .grow{flex:1 1 0;min-width:4px}
-@container (max-width:1260px){.vtl-bar #tlZoom,.vtl-bar .tl-tot,.vtl-bar #tlMsg{display:none}}
+@container (max-width:1260px){.vtl-bar #tlZoom,.vtl-bar .tl-tot{display:none}.vtl-bar #tlMsg{font-size:11.5px}}
 @container (max-width:1100px){.vtl-bar #tlFirst,.vtl-bar #tlStop,.vtl-bar #tlKeys{display:none}.vtl-bar .tview{font-size:0;gap:0;padding:5px 7px}.vtl-bar .tview .ic{margin:0}}
 @container (max-width:940px){.vtl-bar #tlPrevF,.vtl-bar #tlNextF,.vtl-bar #tlZo,.vtl-bar #tlZi,.vtl-bar .tsep{display:none}.vtl-bar #tlSave{font-size:0;gap:0;padding:5px 8px}.vtl-bar .tl-time{font-size:13px}}
 @container (max-width:640px){.vtl-bar #tlText,.vtl-bar #tlRec,.vtl-bar #tlRedo{display:none}}
@@ -2766,7 +2766,20 @@ body.vrail .rail button.rail-nara::before,body.vrail .rail button.rail-nara::aft
 .tl-clip{overflow:visible}.tl-film{border-radius:4px}.tl-cl{overflow:hidden;white-space:nowrap}
 .tl-rh{right:-5px;width:11px;z-index:3}.tl-lh{left:-3px;width:9px;z-index:3}.tl-clip .tl-tr{z-index:5}
 .vtl.noans .tl-ans,.vtl.noans .tl-heads .h-ans{height:18px;min-height:0}.vtl.noans .tl-heads .h-ans small{display:none}
-.tl-sw{position:absolute;left:0;bottom:0;width:100%;height:18px;pointer-events:none;background:linear-gradient(transparent,rgba(0,0,0,.45));border-radius:0 0 4px 4px}
+.tl-sw{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+/* 장면 = 위 그림 + 아래 소리 띠 (파이널컷처럼 소리 띠를 따로 골라 음량·지우기) */
+.vtl .tl-scn,.vtl .tl-heads .h-scn{height:104px}.vtl .tl-clip{height:96px}
+.tl-clip.hs .tl-film{bottom:41px;border-radius:4px 4px 0 0}
+.tl-sa{position:absolute;left:0;right:0;bottom:0;height:40px;background:#1c4a6e;border-top:1px solid rgba(255,255,255,.18);border-radius:0 0 4px 4px;overflow:hidden}
+.tl-sa:hover{background:#235b86}
+.tl-sa.sel{box-shadow:inset 0 0 0 2px #ffd34d;background:#235b86}
+/* 고른 것 = 파이널컷처럼 노란 테두리 */
+.tl-clip.sel{border-color:#ffd34d;box-shadow:0 0 0 1px #ffd34d}
+.tl-au.sel,.tl-fx.sel,.tl-cap.sel,.tl-ov.sel{outline:2px solid #ffd34d}
+.tl-clip.empty{border:2px dashed #4a5366;background:transparent;display:flex;align-items:center;justify-content:center;cursor:default}
+.tl-clip.empty span{position:sticky;left:0;font-size:12.5px;color:#9aa3b5;padding:0 14px;white-space:nowrap}
+.tl-marq{position:absolute;z-index:8;border:1px solid #ffd34d;background:rgba(255,211,77,.14);border-radius:2px;pointer-events:none}
+.vtl .tl-inner{box-sizing:border-box;padding-bottom:30px}.vtl .tl-heads::after{height:48px}
 #dlgVplay{width:min(96vw,1600px);max-width:none}
 #edMon .src-pane .mon-tc{font-size:11.5px;letter-spacing:-.2px}
 #edMon .src-pane{position:relative}#edMon #srcTc{position:absolute;left:10px;bottom:72px;background:rgba(0,0,0,.66);padding:5px 8px;border-radius:6px;pointer-events:none;z-index:2}
@@ -2845,3 +2858,21 @@ body.vrail .rail button.rail-nara::before,body.vrail .rail button.rail-nara::aft
 .el.ph-over{outline:3px solid #ffd34d!important;outline-offset:-3px;box-shadow:inset 0 0 0 999px rgba(255,211,77,.18)}
 #pgm .mon-bar{container-type:inline-size}
 @container (max-width:372px){#pgm #pgFirst,#pgm #pgLast{display:none}#pgm .mon-tc{font-size:11px}}
+
+/* 파이널컷 방식 타임라인 (12/10): 도구·끝 고르기·자리 벌리기·범위 손잡이 */
+.tl-msg{flex:0 1 auto;min-width:0;margin-left:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vtl[data-tool=blade] .tl-scroll,.vtl[data-tool=blade] .tl-scroll *{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke='black' stroke-width='4'%3E%3Cpath d='M12 2v20M5 4h14v5H5z'/%3E%3Cpath d='M12 2v20M5 4h14v5H5z' stroke='white' stroke-width='1.800'/%3E%3C/svg%3E") 12 12,crosshair!important}
+.vtl[data-tool=range] .tl-scroll,.vtl[data-tool=range] .tl-scroll *{cursor:col-resize!important}
+.vtl[data-tool=trim] .tl-clip,.vtl[data-tool=trim] .tl-clip *{cursor:ew-resize!important}
+.vtl[data-tool=hand] .tl-scroll,.vtl[data-tool=hand] .tl-scroll *{cursor:grab!important}
+.vtl[data-tool=zoom] .tl-scroll,.vtl[data-tool=zoom] .tl-scroll *{cursor:zoom-in!important}
+#tlToolBtn{min-width:72px;justify-content:center}#tlToolBtn.on{background:#5a4a12;border-color:#ffd34d;color:#ffd34d}
+#tlMenu kbd{font:600 10.5px ui-monospace,Menlo,monospace;border:1px solid #5a6377;border-radius:4px;padding:0 5px;margin-left:4px}
+.tl-range b{position:absolute;top:0;bottom:0;width:9px;pointer-events:auto;cursor:ew-resize}.tl-range b[data-rg=a]{left:-6px}.tl-range b[data-rg=b]{right:-6px}
+.tl-range b::after{content:'';position:absolute;left:1px;top:26px;width:7px;height:22px;border-radius:3px;background:#ffd34d}
+.tl-clip.eR::after,.tl-clip.eL::after,.tl-track [data-it].eR::after,.tl-track [data-it].eL::after{content:'';position:absolute;top:-1px;bottom:-1px;width:9px;border:3px solid #ffd34d;z-index:4;pointer-events:none}
+.tl-clip.eR::after,.tl-track [data-it].eR::after{right:-1px;border-left:0}.tl-clip.eL::after,.tl-track [data-it].eL::after{left:-1px;border-right:0}
+.tl-clip.limR{box-shadow:inset -4px 0 0 #ff4d4d,1px 0 0 2px #ff4d4d}.tl-clip.limL{box-shadow:inset 4px 0 0 #ff4d4d,-1px 0 0 2px #ff4d4d}
+.tl-clip.tl-drag{z-index:7;opacity:.82;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.tl-clip.tl-shift{transition:transform .14s ease-out}
+.tl-ins{position:absolute;top:4px;height:96px;border:2px dashed #ffd34d;border-radius:6px;background:rgba(255,211,77,.1);z-index:1;pointer-events:none;color:#ffd34d;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}

@@ -176,7 +176,7 @@ NC.astream = (function () {
   async function peaks0(blob, n, onProgress) {
     const info = await probe(blob), dur = info.dur || 0; if (!dur) return null;
     const out = new Float32Array(n), r = await reader(blob, 0), STEP = OUT; let done = 0;
-    for (let t = 0; t < dur; t += 1) { const [L] = await r.read(STEP); const k0 = Math.floor(t / dur * n), k1 = Math.min(n - 1, Math.floor((t + 1) / dur * n)); let m = 0; for (let i = 0; i < L.length; i += 32) { const v = Math.abs(L[i]); if (v > m) m = v; } for (let k = k0; k <= k1; k++) out[k] = Math.max(out[k], m); done++; if (done % 60 === 0) { if (onProgress) onProgress(t / dur); await new Promise(res => setTimeout(res, 0)); } }
+    for (let t = 0; t < dur; t += 1) { const [L] = await r.read(STEP); const kf = n / dur, k9 = n - 1; for (let i = 0; i < L.length; i += 12) { const v = Math.abs(L[i]), k = Math.min(k9, ((t + i / STEP) * kf) | 0); if (v > out[k]) out[k] = v; }  /* 예전엔 1초 안의 칸이 모두 같은 값이라 파형이 계단처럼 보였음 */ done++; if (done % 60 === 0) { if (onProgress) onProgress(t / dur); await new Promise(res => setTimeout(res, 0)); } }
     r.close(); return out;
   }
   return { probe, reader, bufferReader, peaks, OUT };
