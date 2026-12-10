@@ -38,7 +38,7 @@ NC.video = (function () {
 
   // 장면 만들기. o = { doc, pages:[{pg, i}], W, H, renderLayers([{pg, sets:[{els, withBg, crop, measure}]}], dpi, onProgress, cancelled) → Promise<canvas[][]> }
   async function build(o) {
-    const V = Object.assign({}, DEF, o.doc.video || {}), dpi = o.W / (o.doc.w / 25.4), kx = o.W / o.doc.w, ky = o.H / o.doc.h, W = o.W, H = o.H;
+    const tm = timing(o.doc, o.pages), V = Object.assign({}, DEF, o.doc.video || {}), dpi = o.W / (o.doc.w / 25.4), kx = o.W / o.doc.w, ky = o.H / o.doc.h, W = o.W, H = o.H;
     const boxOf = e => { const a = (e.rot || 0) * Math.PI / 180, c = Math.abs(Math.cos(a)), s2 = Math.abs(Math.sin(a)), w = e.w * c + e.h * s2, h = e.w * s2 + e.h * c; return { x: e.x + e.w / 2 - w / 2, y: e.y + e.h / 2 - h / 2, w, h }; };
     const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
     const key = e => (e.group || e.id) + '|' + JSON.stringify([e.anim && e.anim.t, e.animOut && e.animOut.t, e.animLoop && e.animLoop.t, e.kb && e.kb.t]);
@@ -71,17 +71,28 @@ NC.video = (function () {
       }
       if (P.top.length) layers.push({ cv: cvs[cvs.length - 1], ox: 0, oy: 0 });
       const tr = pg.vtrans || V.trans, turn = tr === 'none' ? 0 : Number(pg.vturn || V.turn);
-      scenes.push({ dur: Number(pg.vdur || V.dur), trans: tr, tdir: pg.vtrans ? (pg.vdir || '') : (V.tdir || ''), turn, layers, bg: pg.bg || '#ffffff', cam: typeof pg.vcam === 'string' ? (pg.vcam !== 'none' && pg.vcam ? { t: pg.vcam, a: Number(pg.vcamA || 0.06), p: pg.vcamP } : null) : (has(pg.vcam) ? Object.assign({}, pg.vcam, { p: pg.vcamP }) : null) });
+      scenes.push({ dur: tm.list[pi].dur, trans: tr, tdir: pg.vtrans ? (pg.vdir || '') : (V.tdir || ''), turn, layers, bg: pg.bg || '#ffffff', cam: typeof pg.vcam === 'string' ? (pg.vcam !== 'none' && pg.vcam ? { t: pg.vcam, a: Number(pg.vcamA || 0.06), p: pg.vcamP } : null) : (has(pg.vcam) ? Object.assign({}, pg.vcam, { p: pg.vcamP }) : null) });
     }
     if (!V.loop && scenes.length) scenes[scenes.length - 1].turn = 0; // 마지막 장면은 넘김 없이 끝
     const videos = []; scenes.forEach(sc => sc.layers.forEach(L => { if (L.vEl) videos.push(L.vEl); }));
-    return { scenes, videos, W, H, loop: V.loop, total: scenes.reduce((a, s) => a + s.dur + s.turn, 0) };
+    return { scenes, videos, W, H, loop: V.loop, total: tm.total };
   }
   // 장면 시간표 (타임라인·미리보기·저장이 같은 규칙): pages=[{pg,i}] → [{pg,i,t0,dur,turn,trans}], total
+  /* 길이 자유 (12/10 팀장님 「편집은 길이와 상관없이, 최종 길이는 렌더링할 때」 — doc.video.lenOpen): 길이를 정하지 않은(vdur 없는) 장면은 넣은 동영상 길이를 따르고,
+     마지막 장면은 끝이 열려 있음(편집 중에는 넣은 것보다 늘 15초 넘게 여유 있게, 적어도 30초). 내보낼 때만 FIN으로 최종 길이를 정함: null 편집 중 · 'auto' 넣은 데까지 · 숫자 그 초까지 */
+  let FIN = null;
+  const setFin = v => { FIN = v == null || v === '' ? null : v; };
+  const finalTotal = (doc, pages) => { const k = FIN; FIN = 'auto'; try { return timing(doc, pages).total; } finally { FIN = k; } };
+  const sceneNeed = pg => { let v = 0, a = 0; (pg.els || []).forEach(el => { if (el.hidden) return; const d = has(el.anim) ? Number(el.anim.d || 0) : 0; if (el.type === 'video') v = Math.max(v, d + (Number(el.tout || el.dur || 0) - Number(el.tin || 0)) / Math.max(0.1, Number(el.speed || 1))); else if (has(el.anim)) a = Math.max(a, d + Number(el.anim.s || 0.8)); }); return { v, a }; };
+  /* 소리·자막·오버레이 트랙에서 가장 늦게 끝나는 시각 (배경 음악은 길어서 빼고) */
+  function trackEnd(doc) { let e = 0; (doc.tracks || []).forEach(tk => { if (tk.mute) return; (tk.items || []).forEach(it => { if (it.dis) return; let d = Number(it.dur || 0); if (!d) { const s0 = NC.media && NC.media.SOUNDS.find(q => 'b:' + q.id === it.ref); d = tk.type === 'audio' ? (s0 ? s0.dur : 1) : 3; } e = Math.max(e, Number(it.at || 0) + d); }); }); return e; }
   function timing(doc, pages) {
-    const V = Object.assign({}, DEF, doc.video || {}); let t = 0;
-    const list = pages.map(({ pg, i }, k) => { const tr = pg.vtrans || V.trans, last = k === pages.length - 1, turn = tr === 'none' || (last && !V.loop) ? 0 : Number(pg.vturn || V.turn), dur = Number(pg.vdur || V.dur), r = { pg, i, t0: t, dur, turn, trans: tr }; t += dur + turn; return r; });
-    return { list, total: t };
+    const V = Object.assign({}, DEF, doc.video || {}); let t = 0, open = false; const r2 = x => Math.round(x * 100) / 100;
+    const list = pages.map(({ pg, i }, k) => { const tr = pg.vtrans || V.trans, last = k === pages.length - 1, turn = tr === 'none' || (last && !V.loop) ? 0 : Number(pg.vturn || V.turn), fixed = Number(pg.vdur) > 0; let dur = Number(pg.vdur || V.dur);
+      if (V.lenOpen && !fixed) { const q = sceneNeed(pg); dur = r2(q.v > 0.3 ? q.v : Math.max(Number(V.dur) || 5, q.a)); if (last) { const te = trackEnd(doc) - t; let fin = Math.max(q.v, te, 0); fin = fin > 0.3 ? Math.max(fin, q.a) : dur; open = true; dur = r2(FIN == null ? Math.max(30, fin + 15) : fin); } }
+      if (last && typeof FIN === 'number' && FIN - t - turn >= 0.3) dur = r2(FIN - t - turn);
+      const r = { pg, i, t0: t, dur, turn, trans: tr, free: !!(V.lenOpen && !fixed) }; t += dur + turn; return r; });
+    return { list, total: typeof FIN === 'number' ? Math.min(FIN, t) : t, open };
   }
   const isTextFx = el => el.type === 'text' && el.anim && TEXT_ANIMS.some(t => t[0] === el.anim.t);
   function linesOf(units) { const L = []; units.forEach((u, i) => { const l = L[u.line] || (L[u.line] = { x0: Infinity, x1: -Infinity, y: Infinity, y1: -Infinity, first: i, last: i }); l.x0 = Math.min(l.x0, u.x); l.x1 = Math.max(l.x1, u.x + u.w); l.y = Math.min(l.y, u.y); l.y1 = Math.max(l.y1, u.y + u.h); l.last = i; }); return L.filter(Boolean); }
@@ -176,7 +187,7 @@ NC.video = (function () {
   // 미리보기: 재생 중이면 동영상도 재생(어긋나면 맞춤), 멈췄으면 그 시각으로 감기
   function syncVideos(V, T, playing) { const act = new Set(); activeVideos(V, T).forEach(({ L, t }) => { const v = L.vEl, mt = mediaTime(L, t); act.add(v); const dv = L.video, sp = dv.sp || 1, hold = !dv.loop && ((t < 0 && dv.tin + t * sp <= 0) || (t >= 0 && t < dv.d0) || ((t - dv.d0) * sp >= dv.tout - dv.tin - 0.04)); /* 등장 전·원본 끝: 한 화면에 멈춰 있어야 하는 동안은 재생을 멈춤(예전엔 계속 재생하다 되감겨 떨림) */ if (playing && hold) { if (!v.paused) v.pause(); if (Math.abs(v.currentTime - mt) > 0.04) v.currentTime = mt; return; } if (playing) { const d = v.currentTime - mt; if (Math.abs(d) > 0.25 * sp) { v.currentTime = mt; v.playbackRate = sp; } else if (!v.seeking) v.playbackRate = sp * (Math.abs(d) > 0.03 ? Math.max(0.95, Math.min(1.05, 1 - d * 0.8 / sp)) : 1); if (v.paused) v.play().catch(() => {}); } else { if (!v.paused) v.pause(); if (v.playbackRate !== 1) v.playbackRate = 1; if (Math.abs(v.currentTime - mt) > 0.004) v.currentTime = mt; } }); (V.videos || []).forEach(v => { if (!act.has(v) && !v.paused) v.pause(); }); }
   // 저장: 프레임마다 정확한 시각으로 감고 기다림
-  async function seekVideos(V, T) { await Promise.all(activeVideos(V, T).map(({ L, t }) => new Promise(res => { const v = L.vEl, mt = mediaTime(L, t); if (Math.abs(v.currentTime - mt) < 0.001 && v.readyState >= 2) { res(); return; } const done = () => { v.removeEventListener('seeked', done); clearTimeout(to); res(); }, to = setTimeout(done, 1500); v.addEventListener('seeked', done); v.currentTime = mt; }))); }
+  async function seekVideos(V, T) { await Promise.all(activeVideos(V, T).map(({ L, t }) => new Promise(res => { const v = L.vEl, mt = mediaTime(L, t); if (Math.abs(v.currentTime - mt) < 0.001 && v.readyState >= 2 && !v.seeking) { res(); return; } const done = () => { v.removeEventListener('seeked', done); clearTimeout(to); res(); }, to = setTimeout(done, 1500); v.addEventListener('seeked', done); v.currentTime = mt; }))); }
   // 글자 효과: 글자 층을 한 번만 그려 두고 글자·단어·줄 칸만 잘라 보여 줌
   function drawUnits(x, L, t, A) {
     const d = Number(A.d || 0), sp = Math.max(0.1, Number(A.s || 0.8)), U = L.units, N = U.length; if (!N) { x.drawImage(L.cv, L.ox, L.oy); return; }
@@ -425,13 +436,15 @@ NC.video = (function () {
     const x = canvas.getContext('2d'); canvas.width = V.W; canvas.height = V.H;
     let t = 0, playing = false, t0 = 0, raf = 0, snd = null; const P = { onTime: null };
     const draw = () => { if (V.videos && V.videos.length) syncVideos(V, t, playing); drawAt(x, V, Math.min(t, V.total - 0.001)); if (P.onTime) P.onTime(t); };
+    /* 멈춘 채 옮길 때: 동영상이 그 시각으로 감긴 뒤 다시 그림 (예전엔 앞 그림이 남았음) */
+    let sk = 0; const settle = () => { if (!(V.videos && V.videos.length)) return; const n = ++sk; seekVideos(V, Math.min(t, V.total - 0.001)).then(() => { if (n === sk && !playing) drawAt(x, V, Math.min(t, V.total - 0.001)); }).catch(() => {}); };
     const loop = () => { t = (performance.now() - t0) / 1000; if (t >= V.total) { t = V.total; P.pause(); draw(); return; } draw(); raf = requestAnimationFrame(loop); };
     P.play = () => { if (playing) return; if (t >= V.total - 0.01) t = 0; playing = true; t0 = performance.now() - t * 1000; const ac = ctx(); ac.resume && ac.resume(); snd = playVoices(ac, ac.destination, V.voices, t, ac.currentTime, V.total); loop(); };
     P.pause = () => { playing = false; cancelAnimationFrame(raf); if (snd) { snd.stop(); snd = null; } (V.videos || []).forEach(v => v.pause()); };
-    P.seek = v => { const was = playing; P.pause(); t = Math.max(0, Math.min(V.total, v)); draw(); if (was) P.play(); };
+    P.seek = v => { const was = playing; P.pause(); t = Math.max(0, Math.min(V.total, v)); draw(); if (was) P.play(); else settle(); };
     P.toggle = () => playing ? P.pause() : P.play();
     P.isPlaying = () => playing; P.destroy = () => P.pause();
-    draw(); return P;
+    draw(); settle(); return P;
   }
 
   /* ---------- 녹화 ---------- */
@@ -631,5 +644,5 @@ NC.video = (function () {
     let n = 0; list.slice(0, 8).forEach((u, k) => { const an = { t: u.t, d: Math.round(0.18 * k * 100) / 100, s: 0.7 }; u.els.forEach(e => { e.anim = Object.assign({}, an); n++; }); });
     return n;
   }
-  return { trans, TRANS_CATS, TRANS_DIRS, TRANS_NOTE, TRANS_MIX, vkAt, ANIMS, TEXT_ANIMS, OUTS, LOOPS, KBS, CAMS, TRANS, DEF, outSize, build, timing, drawAt, sceneStarts, at, player, record, encode, canFast, decode, peaks, hasAnim, moves, autoAnimate, defragMulti, ctx, schedule, scheduleSfx, playVoices, mixVoices, syncVideos, seekVideos, CAP_STYLES };
+  return { trans, TRANS_CATS, TRANS_DIRS, TRANS_NOTE, TRANS_MIX, vkAt, ANIMS, TEXT_ANIMS, OUTS, LOOPS, KBS, CAMS, TRANS, DEF, outSize, build, timing, setFin, finalTotal, trackEnd, drawAt, sceneStarts, at, player, record, encode, canFast, decode, peaks, hasAnim, moves, autoAnimate, defragMulti, ctx, schedule, scheduleSfx, playVoices, mixVoices, syncVideos, seekVideos, CAP_STYLES };
 })();

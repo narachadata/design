@@ -52,6 +52,11 @@ NC.media = (function () {
       const f = await rec.handle.getFile(); urls.set(id, URL.createObjectURL(f)); return { url: urls.get(id) };
     } catch (e) { return { missing: true, err: e.message }; }
   }
+  /* 이 PC에 원본이 정말 있는지: 목록에 있어도 파일을 옮기거나 지웠으면 없음(허락을 아직 안 받은 것은 있는 것으로 봄) */
+  async function alive(id) { const rec = await tx('readonly', s => s.get(id)); if (!rec) return false; if (rec.blob || !rec.handle) return !!rec.blob; try { if (await rec.handle.queryPermission({ mode: 'read' }) !== 'granted') return true; await rec.handle.getFile(); return true; } catch (e) { return !(e && e.name === 'NotFoundError'); } }
+  /* 보관함 썸네일: 문서가 아니라 이 PC의 기록에만 */
+  async function thumb(id) { const r = await tx('readonly', s => s.get(id)); return (r && r.thumb) || ''; }
+  async function setThumb(id, t) { const r = await tx('readonly', s => s.get(id)); if (!r) return; r.thumb = t; await tx('readwrite', s => s.put(r)); }
   async function has(id) { return !!(await tx('readonly', s => s.get(id))); }
   // 다른 PC에서: 같은 id로 이 PC의 파일을 다시 연결
   // ok(이름) → false면 연결하지 않고 AbortError (이름이 다를 때 묻고 '취소'하면 그대로 둠)
@@ -164,5 +169,5 @@ NC.media = (function () {
     return (await fetch(ref)).blob();
   }
   const isLocal = ref => typeof ref === 'string' && ref.startsWith('m:');
-  return { pick, addFile, addHandle, file, has, relink, list, remove, SOUNDS, render, listShared, sharedURL, share, saveResult, urlOf, audio, isLocal, blobOf };
+  return { pick, addFile, addHandle, file, has, thumb, setThumb, alive, relink, list, remove, SOUNDS, render, listShared, sharedURL, share, saveResult, urlOf, audio, isLocal, blobOf };
 })();
