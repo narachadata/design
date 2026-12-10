@@ -3555,6 +3555,8 @@ async function binImport() {
   } catch (e) { if (e.name !== 'AbortError') toast('불러오지 못했습니다: ' + e.message, true); return []; }
   return binAdd(fs);
 }
+/* 담기 실패 까닭을 한글로 (브라우저 오류는 영어) */
+function binErrKo(e) { const n = (e && e.name) || '', m = (e && e.message) || ''; if (/[가-힣]/.test(m)) return m; if (/Quota/i.test(n + m)) return '이 PC의 저장 공간이 모자랍니다'; if (/NotAllowed|Security/i.test(n)) return '파일을 읽을 허락이 필요합니다'; if (/NotFound/i.test(n)) return '파일을 찾을 수 없습니다 — 옮겼거나 지운 파일'; if (/NotReadable/i.test(n)) return '파일을 읽을 수 없습니다 — 다른 프로그램이 쓰고 있거나 드라이브에서 아직 안 받은 파일'; return '파일을 열 수 없습니다 — 형식을 확인해 주세요'; }
 async function binAdd(fs, quiet) {
   if (!fs.length) return []; if (videoNeedsGate()) { openVideoGate(() => binAdd(fs, quiet)); return []; }
   const d9 = doc, ids = [], bad = []; doc.media = doc.media || {};
@@ -3563,7 +3565,7 @@ async function binAdd(fs, quiet) {
       if (/^image\//.test(file.type) || IEXT.test(file.name)) { const ref = addAsset(await imageFileToURL(file)); if (doc !== d9) return []; const old = binAll().find(m => m.ref === ref), id = old ? old.id : uid(); doc.media[id] = Object.assign({}, old, { id, kind: 'image', ref, name: file.name, size: file.size }); ids.push(id); }
       else if (/^(video|audio)\//.test(file.type) || VEXT.test(file.name) || AEXT.test(file.name)) { const m = handle ? await NC.media.addHandle(handle) : await NC.media.addFile(file); if (doc !== d9) return []; doc.media[m.id] = Object.assign({}, doc.media[m.id], m); mediaMissing.delete(m.id); binGone.delete(m.id); ids.push(m.id); }
       else bad.push(file.name);
-    } catch (e) { bad.push(`${file.name} (${e.message})`); }
+    } catch (e) { bad.push(`${file.name} (${binErrKo(e)})`); }
   }
   if (ids.length) { binSel = new Set(ids.length === 1 ? ids : []);  /* 여러 개면 골라 두지 않음 — 하나만 끌어도 모두 딸려 들어가지 않게 */ binCat = 'all'; binQ = ''; if (sideTab !== 'video' || vTab !== 'media') { sideTab = 'video'; vTab = 'media'; renderRail(); } renderSide(); if (!tlOn()) tlShow(true); markDirty(); for (const id of ids) if (doc.media[id].kind !== 'image') await binProbe(id); binMark(); }
   if (bad.length) toast(`담지 못한 파일: ${bad.join(', ')}`, true); else { const ng9 = ids.filter(id => (doc.media[id] || {}).bad); if (ng9.length) toast(`${ng9.map(id => `'${doc.media[id].name}'`).slice(0, 2).join(', ')}${ng9.length > 2 ? ` 외 ${ng9.length - 2}개` : ''}: 열 수 없는 동영상입니다 — 아이폰은 설정 → 카메라 → 포맷에서 「높은 호환성」으로 찍으면 됩니다 (이미 찍은 것은 MP4·H.264로 바꿔 주세요)`, true); else if (!quiet && ids.length) toast(`${ids.length}개를 보관함에 담았습니다 — 타임라인으로 끌어다 놓으면 배치됩니다`); }
@@ -3831,7 +3833,7 @@ function tlCopy(cut) {
 function freshPage(pg) { const b = clone(pg), gm = {}; b.id = uid(); b.els.forEach(e => { e.id = uid(); if (e.group) { gm[e.group] = gm[e.group] || uid(); e.group = gm[e.group]; } }); return b; }
 const tlPutScene = (pg, at, its) => tlPutScenes([{ pg, its }], at);
 function tlPutScenes(A, at, X) { if (videoNeedsGate()) { openVideoGate(); return; } const blank = vBlank(); if (blank) at = 0; const last = blank ? null : doc.pages[at - 1]; if (at === doc.pages.length && last && lenFree() && !(Number(last.vdur) > 0)) last.vdur = Math.max(0.5, sceneLen(last)); const snap = blank ? () => 0 : tlConnSnap(), B = A.map(q => { const b = freshPage(q.pg); delete b.vsplit; return b; }); doc.pages.splice(at, blank ? 1 : 0, ...B); snap(); const L = tlScenes().list;
-  B.forEach((b, j) => { const x = L.find(q => q.pg === b); if (x) (A[j].its || []).forEach(s => { const TR = tracks(); let t = TR.find(q => q.id === s.tid && q.type === s.type) || TR.find(q => q.type === s.type); if (!t) { t = { id: uid(), type: s.type, name: TR_LABEL[s.type], items: [] }; TR.push(t); } const it = clone(s.it); it.id = uid(); it.at = Math.max(0, Math.round((x.t0 + s.d) * 1000) / 1000); t.items.push(it); }); });
+  B.forEach((b, j) => { const x = L.find(q => q.pg === b); if (x) (A[j].its || []).forEach(s => { const TR = tracks(); let t = TR.find(q => q.id === s.tid && q.type === s.type) || TR.find(q => q.type === s.type); if (!t) { t = { id: uid(), type: s.type, name: TR_LABEL[s.type], items: [] }; TR.push(t); } const it = clone(s.it); it.id = uid(); it.at = Math.max(0, Math.round((x.t0 + s.d) * 1000) / 1000); t.items.push(it); tlUnlap(it); }); });  /* 붙여넣은 장면의 자막·소리가 이미 있는 것과 겹치면 다른 줄에 */
   if (X) { const b0 = (L.find(q => q.pg === B[0]) || { t0: 0 }).t0; (X.ext || []).forEach(q => { const TR = tracks(); let t = TR.find(z => z.id === q.tid && z.type === q.type) || TR.find(z => z.type === q.type); if (!t) { t = { id: uid(), type: q.type, name: TR_LABEL[q.type], items: [] }; TR.push(t); } const it = clone(q.it); it.id = uid(); it.at = Math.max(0, Math.round((b0 + q.d) * 1000) / 1000); t.items.push(it); tlUnlap(it); }); if (X.bg && !doc.audio) doc.audio = clone(X.bg); }
   commit(); goto(at); const x = L.find(q => q.pg === B[0]); if (x) tlSeek(x.t0, false); tlSelClear(); tl.selScene = true; if (B.length > 1) B.forEach(b => tl.selScs.add(b.id)); renderTimeline(); tlFollow(); }
 function tlPaste() {
@@ -7811,7 +7813,7 @@ async function renderDrive() {
   const main = $('#dvMain');
   const homeTop = () => { const HK = ['print', 'sns', 'pres', 'sign', 'cal', 'news', 'doc'].map(k => ND_GROUPS.find(g => g[0] === k)).filter(Boolean);
     const blankNow = !doc.pages.some(p => p.els.length);  /* 빈 문서(닫은 뒤 등)면 「지금 작업 중」 칸을 감춤 */  /* 문서를 닫은 뒤(빈 새 문서)에는 「지금 작업 중」 칸을 감춤 (11/25) */
-    return `<div class="dvhome">${blankNow || drv.studio !== studioNow() ? '' : `<div class="dvh-back"><div><small>지금 작업 중</small><b>${esc(doc.name || '이름 없는 문서')}</b><small>${doc.pages.length}쪽 · ${esc(fmtLabel(FORMATS.find(x => x[0] === doc.fmt) || ['', '', '', doc.w, doc.h, isPxDoc() ? 'px' : 'mm']))}</small></div><button class="btn primary" data-dvhome="back">작업으로 돌아가기</button></div>`}
+    return `<div class="dvhome">${blankNow || drv.studio !== studioNow() ? '' : `<div class="dvh-back"><div><small>지금 작업 중</small><b>${esc(doc.name || '이름 없는 문서')}</b><small>${isVideoDoc() ? `장면 ${doc.pages.length}개` : `${doc.pages.length}쪽`} · ${esc(fmtLabel(FORMATS.find(x => x[0] === doc.fmt) || ['', '', '', doc.w, doc.h, isPxDoc() ? 'px' : 'mm']))}</small></div><button class="btn primary" data-dvhome="back">작업으로 돌아가기</button></div>`}
 ${VS ? `      <h3>새 영상 만들기 <small class="hint" style="font-weight:400">— 어디에 올릴 영상인가요?</small></h3><div class="dvh-kinds dvh-vid">${VG_PICK.map(([k, t, d9, r, w, h9]) => `<button data-dvhome="vg:${k}"><span class="vg-shape">${vgShape(w, h9, r)}</span><span>${t}</span><small>${d9}</small></button>`).join('')}</div>
       <div class="dvh-tools"><button class="btn" data-dvhome="vtpl"><svg class="ic"><use href="#i-tpl"/></svg>영상 템플릿에서 고르기</button></div></div>` : `      <h3>무엇을 만들어 볼까요?</h3><div class="dvh-kinds">${HK.map(([k, t, ic]) => `<button data-dvhome="new:${k}"><span class="dvh-ic"><svg viewBox="0 0 24 24">${ic}</svg></span><span>${t}</span></button>`).join('')}<button data-dvhome="new:rec"><span class="dvh-ic"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span>모든 크기 보기</span></button></div>
       <div class="dvh-tools"><button class="btn" data-dvhome="tpl"><svg class="ic"><use href="#i-tpl"/></svg>템플릿에서 고르기</button><button class="btn" data-dvnav="drive"><svg class="ic"><use href="#i-folder"/></svg>내 드라이브 열기</button></div></div>`}`; };
@@ -7880,7 +7882,7 @@ async function fillThumb(box, x) {
     try {
       const j = JSON.parse(await (await x.handle.getFile()).text());
       const saved = doc; const d0 = Object.assign(newDoc(), j); sanitizeDoc(d0); doc = Object.assign(d0, { bleed: 0, cropMarks: false });  /* 11/26 보안 조: 미리보기는 정리 없이 그려 폴더만 열어도 숨긴 스크립트가 돌던 것 */
-      try { html = { h: sheetHTML(d0.pages[0], 'thumb'), w: d0.w, hh: d0.h, n: d0.pages.length }; } finally { doc = saved; }
+      try { html = { h: sheetHTML(d0.pages[0], 'thumb'), w: d0.w, hh: d0.h, n: d0.pages.length }; const v9 = j.video || {}; html.v = !!(v9.isCopy || v9.lenOpen || v9.born === 'video' || ['video', 'shorts'].includes(j.fmt)); } finally { doc = saved; }
       if (j.newsIssue) {  /* 11/30 소식지 프로그램 파일(공방으로 보내기 전): 빈 공방 쪽 대신 미리보기 표지(없으면 소식지 표시) + 「소식지 프로그램」 꼬리표 */
         const nt = typeof j.newsThumb === 'string' && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(j.newsThumb) ? j.newsThumb : '';
         const sh = d0.pages.some(p => (p.els || []).length) ? html.h : '';
@@ -7889,7 +7891,7 @@ async function fillThumb(box, x) {
       thumbCache.set(key, html);
     } catch (e) { box.innerHTML = '<span class="hint">미리보기 없음</span>'; return; }
   }
-  box.innerHTML = `<div class="tbox" data-w="${html.w}" data-h="${html.hh}">${html.h}</div>${html.n > 1 ? `<span class="pg">${html.n}쪽</span>` : ''}`;
+  box.innerHTML = `<div class="tbox" data-w="${html.w}" data-h="${html.hh}">${html.h}</div>${html.n > 1 ? `<span class="pg">${html.v ? `장면 ${html.n}개` : `${html.n}쪽`}</span>` : ''}`;
   fitBoxes(box, '.tbox', 130);
 }
 async function driveClick(e) {

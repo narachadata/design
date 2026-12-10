@@ -2756,6 +2756,7 @@ body.vrail .rail button.rail-nara::before,body.vrail .rail button.rail-nara::aft
 .cap-hd{display:flex;align-items:center;gap:4px;margin-bottom:4px}.cap-hd .grow{flex:1}.cap-hd small{font-size:11px;color:var(--ui-muted);white-space:nowrap}
 .cap-hd button{border:1px solid var(--ui-line2);background:none;color:var(--ui-fg2);border-radius:6px;font:600 11px/1 var(--font-ui);padding:5px 6px;cursor:pointer}.cap-hd button:hover{border-color:var(--ui-accent);color:var(--ui-fg)}
 .cap-hd .cap-tm{border:0;background:var(--ui-field);color:var(--ui-fg);font-family:ui-monospace,Menlo,monospace;font-weight:700}
+.cap-row textarea{field-sizing:content;min-height:calc(1.45em + 14px);max-height:calc(8.7em + 14px)}
 .cap-row textarea,#capBulk{width:100%;box-sizing:border-box;border:1px solid var(--ui-line2);border-radius:7px;padding:6px 8px;font:inherit;font-size:13px;line-height:1.45;resize:vertical;background:#fff;color:var(--ui-fg)}
 #capBulk{margin:6px 0}
 .col-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px}.col-grid button{border:2px solid transparent;background:none;border-radius:8px;padding:3px;cursor:pointer;color:var(--ui-fg2)}.col-grid button.on{border-color:var(--ui-accent)}
