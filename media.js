@@ -78,7 +78,7 @@ NC.media = (function () {
   function render(id) {
     if (cache.has(id)) return cache.get(id);
     const s = SOUNDS.find(x => x.id === id); if (!s) return Promise.reject(new Error('없는 소리'));
-    const p = (async () => { const c = new OfflineAudioContext(2, Math.ceil(s.dur * SR), SR); (SYN[id] || SYN.pop)(c, s.dur); return c.startRendering(); })();
+    const p = (async () => { if (s.make) return s.make(s); const c = new OfflineAudioContext(2, Math.ceil(s.dur * SR), SR); (SYN[id] || SYN.pop)(c, s.dur); return c.startRendering(); })();
     cache.set(id, p); return p;
   }
   // 합성 부품
@@ -169,5 +169,8 @@ NC.media = (function () {
     return (await fetch(ref)).blob();
   }
   const isLocal = ref => typeof ref === 'string' && ref.startsWith('m:');
-  return { pick, addFile, addHandle, file, has, thumb, setThumb, alive, relink, list, remove, SOUNDS, render, listShared, sharedURL, share, saveResult, urlOf, audio, isLocal, blobOf };
+  /* 소리 더하기(vsounds.js): 합성 부품을 내주고, 목록·만드는 법을 받음 */
+  const kit = { SR, NOTE, env, tone, noise, noiseBuf, master };
+  function addSounds(list, syn) { list.forEach(s => { if (!SOUNDS.some(q => q.id === s.id)) SOUNDS.push(s); }); Object.assign(SYN, syn); }
+  return { kit, addSounds, pick, addFile, addHandle, file, has, thumb, setThumb, alive, relink, list, remove, SOUNDS, render, listShared, sharedURL, share, saveResult, urlOf, audio, isLocal, blobOf };
 })();

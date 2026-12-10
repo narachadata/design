@@ -3,7 +3,7 @@
 // 각 템플릿: 장면(쪽)마다 요소·움직임·장면 길이·넘김 효과·카메라, 그리고 기본 음악·효과음. 글자는 모두 고쳐 쓰는 자리 글.
 window.NC = window.NC || {};
 NC.vtpl = (function () {
-  const SIZES = { '169': { w: 508, h: 285.75, name: 'TV·유튜브 16:9', px: '1920×1080' }, '916': { w: 285.75, h: 508, name: '쇼츠·릴스 9:16', px: '1080×1920' }, '45': { w: 285.75, h: 357.19, name: 'SNS 4:5', px: '1080×1350' } };
+  const SIZES = { '169': { w: 508, h: 285.75, name: 'TV·유튜브 16:9', px: '1920×1080' }, '916': { w: 285.75, h: 508, name: '쇼츠·릴스 9:16', px: '1080×1920' }, '45': { w: 285.75, h: 357.19, name: 'SNS 4:5', px: '1080×1350' }, '11': { w: 285.75, h: 285.75, name: '밴드 1:1', px: '1080×1080' } };
   const NAVY = '#1E2B5A', RED = '#E0313B', YEL = '#FFD34D', INK = '#141821', CREAM = '#FFF8EC';
   const PT = 72 / 25.4;
   // ---- 요소 만들기 (단위 mm) ----
@@ -235,13 +235,15 @@ NC.vtpl = (function () {
   }
   function make(id, sizeKey) {
     const t = LIST.find(x => x.id === id); if (!t) return null; const S = SIZES[sizeKey] || SIZES['169'];
-    const as916 = sizeKey === '45' && t.sizes && t.sizes[0] === '916', B0 = as916 ? SIZES['916'] : S;  /* 숏츠 템플릿은 9:16로 짠 뒤 4:5로 맞춤 */
+    const as916 = !t.kit && sizeKey === '45' && t.sizes && t.sizes[0] === '916', B0 = as916 ? SIZES['916'] : S;  /* 숏츠 템플릿은 9:16로 짠 뒤 4:5로 맞춤 */
     const r = t.build(B0);
     r.pages.forEach(pg => { pg.els = JSON.parse(JSON.stringify(pg.els || [])); });  /* 여러 장면이 같은 요소(머리 띠 등)를 함께 쓰면 장면마다 옮길 때 여러 번 옮겨졌음 — 장면마다 따로 */
-    if (sizeKey === '916' || as916) r.pages.forEach(pg => safeShorts(pg, B0));
+    if (!t.kit && (sizeKey === '916' || as916)) r.pages.forEach(pg => safeShorts(pg, B0));
     if (as916) r.pages.forEach(pg => fit45(pg, B0, S));
-    return { w: S.w, h: S.h, fmt: sizeKey === '916' ? 'story' : sizeKey === '45' ? 'ig45' : '', name: t.name, pages: r.pages, sfx: (r.sfx || []).map(x => Object.assign({ vol: 1, name: (NC.media.SOUNDS.find(s => 'b:' + s.id === x.ref) || {}).name || '효과음' }, x)), audio: t.music ? { src: 'b:' + t.music, name: (NC.media.SOUNDS.find(s => s.id === t.music) || {}).name || '', vol: 0.7, from: 0, fin: 0.5, fout: 2 } : null, video: Object.assign({ q: '1080', fps: 30, loop: false }, t.video) };
+    return { w: S.w, h: S.h, fmt: sizeKey === '916' ? 'story' : sizeKey === '45' ? 'ig45' : '', name: t.name, kit: !!t.kit, caps: r.caps || [], pages: r.pages, sfx: (r.sfx || []).map(x => Object.assign({ vol: 1, name: (NC.media.SOUNDS.find(s => 'b:' + s.id === x.ref) || {}).name || '효과음' }, x)), audio: t.music ? { src: 'b:' + t.music, name: (NC.media.SOUNDS.find(s => s.id === t.music) || {}).name || '', vol: 0.7, from: 0, fin: 0.5, fout: 2 } : null, video: Object.assign({ q: '1080', fps: 30, loop: false }, t.video) };
   }
-  const total = (id, sizeKey) => { const r = make(id, sizeKey); if (!r) return 0; return r.pages.reduce((a, p, i) => a + Number(p.vdur || r.video.dur) + (i < r.pages.length - 1 || r.video.loop ? Number(r.video.turn || 0) : 0), 0); };
-  return { SIZES, LIST, make, total };
+  const total = (id, sizeKey) => { const r = make(id, sizeKey); if (!r) return 0; return r.pages.reduce((a, p, i) => a + Number(p.vdur || r.video.dur) + (!r.video.xover && i < r.pages.length - 1 || r.video.loop ? Number(r.video.turn || 0) : 0), 0); };
+  /* 크기에 맞는 템플릿인지 (예전 템플릿은 정사각에 맞춰 짠 것이 아님) */
+  const fits = (t, k) => t.sizes ? t.sizes.includes(k) : k !== '11' || !!t.kit;
+  return { SIZES, LIST, make, total, fits, kit: { T, R, C, IMG, PH, an, scene } };
 })();
