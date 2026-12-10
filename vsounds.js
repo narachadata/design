@@ -153,7 +153,7 @@
   // first 첫 장면 · cut 장면이 바뀔 때(차례로 돌려 씀) · last 마지막 장면
   NC.media.PACKS = [
     { id: 'clean', name: '깔끔한 유튜브', desc: '잔잔한 안내 음악 + 부드러운 넘김 소리', music: 'm-corp', vol: 0.5, first: 'softwhoosh', cut: ['softwhoosh'], last: 'notify' },
-    { id: 'shorts', name: '빠른 숏츠', desc: '비트 + 쌩쌩 넘어가는 소리', music: 'm-trap', vol: 0.6, first: 'impact', cut: ['whip', 'whoosh'], last: 'doodung' },
+    { id: 'shorts', name: '빠른 쇼츠', desc: '비트 + 쌩쌩 넘어가는 소리', music: 'm-trap', vol: 0.6, first: 'impact', cut: ['whip', 'whoosh'], last: 'doodung' },
     { id: 'fun', name: '예능', desc: '신나는 음악 + 뿅·띠용·두둥', music: 'm-funk', vol: 0.5, first: 'ddiring', cut: ['ppyong', 'boing', 'zip', 'pop'], last: 'fanfare' },
     { id: 'demo', name: '시범·대회', desc: '행진 + 북과 미트 타격', music: 'm-march', vol: 0.6, first: 'buk', cut: ['mitt', 'dobok'], last: 'cheer' },
     { id: 'cinema', name: '영화 예고편', desc: '웅장한 음악 + 쿠웅', music: 'm-epic', vol: 0.65, first: 'impact', cut: ['impact', 'doodung'], last: 'jing' },

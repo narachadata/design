@@ -74,7 +74,7 @@ NC.video = (function () {
       scenes.push({ dur: tm.list[pi].dur, xt: tm.list[pi].xt, xo: tm.list[pi].xo, hi: 0, ho: 0, trans: tr, tdir: pg.vtrans ? (pg.vdir || '') : (V.tdir || ''), turn, layers, bg: pg.bg || '#ffffff', cam: typeof pg.vcam === 'string' ? (pg.vcam !== 'none' && pg.vcam ? { t: pg.vcam, a: Number(pg.vcamA || 0.06), p: pg.vcamP } : null) : (has(pg.vcam) ? Object.assign({}, pg.vcam, { p: pg.vcamP }) : null) });
     }
     halves(scenes); const videos = []; scenes.forEach(sc => sc.layers.forEach(L => { if (L.video) L.video.sc = sc; if (L.vEl) videos.push(L.vEl); }));
-    return { scenes, videos, W, H, loop: V.loop, total: tm.total };
+    return { scenes, videos, vid0: videos, W, H, loop: V.loop, total: tm.total };
   }
   // 장면 시간표 (타임라인·미리보기·저장이 같은 규칙): pages=[{pg,i}] → [{pg,i,t0,dur,turn,trans}], total
   /* 길이 자유 (12/10 팀장님 「편집은 길이와 상관없이, 최종 길이는 렌더링할 때」 — doc.video.lenOpen): 길이를 정하지 않은(vdur 없는) 장면은 넣은 동영상 길이를 따르고,
@@ -173,25 +173,53 @@ NC.video = (function () {
   // 동영상 층: 지금 프레임을 상자에 채워(cover/contain) 그림. 둥근 모서리
   // 색 보정(그림과 같은 el.fx: 밝기·대비·채도·색조·흐림·흑백·세피아) → 캔버스 filter
   function vFilter(el, kx) { const s = NC.fx && NC.fx.imageFilter ? NC.fx.imageFilter(el) : ''; if (!s) return 'none'; return s.replace(/^filter:/, '').replace(/;$/, '').replace(/blur\(([\d.]+)mm\)/, (m0, q) => `blur(${(Number(q) * (kx || 1)).toFixed(1)}px)`); }
+  /* 원본이 없는 PC: 저장해 둔 대표 그림을 어둡게 깔고 「원본이 이 PC에 없습니다」 (편집 중에만 — 내보낸 영상에는 안 들어감) */
+  const NOTE = { on: true, src: null };
+  function missNote(x, L) {
+    const b = L.video.box, el = L.video.el; x.save(); x.beginPath(); x.rect(b.x, b.y, b.w, b.h); x.clip(); x.fillStyle = '#151922'; x.fillRect(b.x, b.y, b.w, b.h);
+    if (el.poster && NOTE.src) { if (!L._po) { L._po = new Image(); try { L._po.src = NOTE.src(el.poster) || ''; } catch (e) {} } const p = L._po; if (p.complete && p.naturalWidth) { const k = Math.max(b.w / p.naturalWidth, b.h / p.naturalHeight); x.globalAlpha = 0.2; x.drawImage(p, b.x + (b.w - p.naturalWidth * k) / 2, b.y + (b.h - p.naturalHeight * k) / 2, p.naturalWidth * k, p.naturalHeight * k); x.globalAlpha = 1; } }
+    const s = Math.max(12, Math.min(b.w * 0.045, b.h * 0.09)); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffffff'; x.font = `700 ${s}px Pretendard, sans-serif`; const pm = NOTE.perm && NOTE.perm(el.src); x.fillText(pm ? '원본을 아직 읽지 않았습니다' : '원본이 이 PC에 없습니다', b.x + b.w / 2, b.y + b.h / 2 - s * 0.5); x.font = `500 ${s * 0.6}px Pretendard, sans-serif`; x.fillStyle = '#b9c2d6'; x.fillText(pm ? '위의 「원본 읽기 허락」을 누르면 보입니다' : String(el.name || '').slice(0, 40), b.x + b.w / 2, b.y + b.h / 2 + s * 0.6); x.restore();
+  }
   function drawVideo(x, L) {
-    const v = L.vEl, b = L.video.box, el = L.video.el; if (!v || !v.videoWidth) return; // 원본이 없으면 빈 공간
-    const fit = el.fit || 'cover', vw = v.videoWidth, vh = v.videoHeight, cover = fit === 'cover', k = cover ? Math.max(b.w / vw, b.h / vh) : Math.min(b.w / vw, b.h / vh), dw = vw * k, dh = vh * k, fl = vFilter(el, L.video.kx);
+    const v = L.vEl, b = L.video.box, el = L.video.el; if (!v || !v.videoWidth) { if (!v && NOTE.on) missNote(x, L); return; } // 원본이 없으면 안내(내보낼 때는 빈 공간)
+    const pic = L.fr || v, fit = el.fit || 'cover', vw = v.videoWidth, vh = v.videoHeight, cover = fit === 'cover', k = cover ? Math.max(b.w / vw, b.h / vh) : Math.min(b.w / vw, b.h / vh), z9 = Math.max(1, Number(el.zoom || 1)), dw = vw * k * z9, dh = vh * k * z9, vx9 = el.vx == null ? 0.5 : Number(el.vx) / 100, vy9 = el.vy == null ? 0.5 : Number(el.vy) / 100, fl = vFilter(el, L.video.kx);
     x.save(); x.beginPath(); if (L.video.rad > 0 && x.roundRect) x.roundRect(b.x, b.y, b.w, b.h, L.video.rad); else x.rect(b.x, b.y, b.w, b.h); x.clip();
-    if (fit === 'blur') { /* 흐린 배경 채우기(가로 영상을 세로 숏츠에): 작게 줄여 흐리게 깐 뒤 원본 전체를 가운데에 */ const c = off('vb', Math.max(8, Math.round(b.w / 8)), Math.max(8, Math.round(b.h / 8))), g = c.getContext('2d'), kc = Math.max(c.width / vw, c.height / vh) * 1.15; g.filter = `blur(3px) brightness(0.72)${fl !== 'none' ? ' ' + fl.replace(/blur\([^)]*\)/, '') : ''}`; g.drawImage(v, (c.width - vw * kc) / 2, (c.height - vh * kc) / 2, vw * kc, vh * kc); g.filter = 'none'; x.drawImage(c, b.x, b.y, b.w, b.h); }
+    if (fit === 'blur') { /* 흐린 배경 채우기(가로 영상을 세로 숏츠에): 작게 줄여 흐리게 깐 뒤 원본 전체를 가운데에 */ const c = off('vb', Math.max(8, Math.round(b.w / 8)), Math.max(8, Math.round(b.h / 8))), g = c.getContext('2d'), kc = Math.max(c.width / vw, c.height / vh) * 1.15; g.filter = `blur(3px) brightness(0.72)${fl !== 'none' ? ' ' + fl.replace(/blur\([^)]*\)/, '') : ''}`; g.drawImage(pic, (c.width - vw * kc) / 2, (c.height - vh * kc) / 2, vw * kc, vh * kc); g.filter = 'none'; x.drawImage(c, b.x, b.y, b.w, b.h); }
     if (fl !== 'none') x.filter = fl;
-    x.drawImage(v, b.x + (b.w - dw) / 2, b.y + (b.h - dh) / 2, dw, dh); x.filter = 'none'; x.restore();
+    x.drawImage(pic, b.x + (b.w - dw) * vx9, b.y + (b.h - dh) * vy9, dw, dh); x.filter = 'none';
+    { const tp = Number((el.fx || {}).tmp || 0); if (tp) { x.globalCompositeOperation = 'soft-light'; x.globalAlpha = x.globalAlpha * Math.min(1, Math.abs(tp) / 100) * 0.6; x.fillStyle = tp > 0 ? '#ff9a3c' : '#3c8cff'; if (fit === 'blur') x.fillRect(b.x, b.y, b.w, b.h); else x.fillRect(b.x + (b.w - dw) * vx9, b.y + (b.h - dh) * vy9, dw, dh); } }
+    x.restore();
   }
   // 동영상의 '원본 시각': 장면 시각 t → 사용 구간(tin~tout) 안의 시각
   /* 쓸 수 있는 길이: 보통은 사용 구간(tin~tout)까지. 겹치는 넘김으로 장면이 끝난 뒤에도 보일 때는 잘라 낸 뒤쪽 여분을 이어서 보여 줌(파이널컷 '핸들') */
   const vLen = (d, t) => { const sp = d.sp || 1, len = Math.max(0.05, d.tout - d.tin); if (d.loop || !d.sc || !d.sc.xo || t <= d.sc.dur) return len; const full = Number(d.el.dur || 0) - d.tin; return (d.sc.dur - d.d0) * sp <= len + 0.05 && full > len ? full : len; };
-  function mediaTime(L, t) { const d = L.video, sp = d.sp || 1, len = vLen(d, t), u = Math.max(0, t - d.d0) * sp; if (t < 0 && !d.loop) return Math.max(0, d.tin + t * sp); /* 넘김 동안(장면 시작 전): 사용 구간 앞쪽 원본을 미리 재생 → 멈춘 화면으로 들어오지 않음(파이널컷 '핸들') */ return d.tin + (d.loop ? u % len : Math.min(u, len - 0.04)); }
+  function mediaTime(L, t) { const d = L.video, sp = d.sp || 1, len = vLen(d, t), u = Math.max(0, t - d.d0) * sp; if (t < 0 && !d.loop) return Math.max(0, d.tin + t * sp); /* 넘김 동안(장면 시작 전): 사용 구간 앞쪽 원본을 미리 재생 → 멈춘 화면으로 들어오지 않음(파이널컷 '핸들') */ return d.tin + (d.loop ? u % len : Math.min(u, len - (Number(d.el.dur || 0) && d.tin + len < Number(d.el.dur) - 0.06 ? 0.002 : 0.04))); }  /* 원본 끝이 아니면 마지막 프레임까지 그대로 */
   // 시각 T에 화면에 나오는 동영상 층들
-  function activeVideos(V, T) { const { A, B, ta, tb } = pairAt(V, T), out = []; A.layers.forEach(L => { if (L.vEl) out.push({ L, t: ta }); }); if (B) B.layers.forEach(L => { if (L.vEl) out.push({ L, t: tb }); }); return out; }
+  function activeVideos(V, T) { const { A, B, ta, tb } = pairAt(V, T), out = []; A.layers.forEach(L => { if (L.vEl) out.push({ L, t: ta }); }); if (B) B.layers.forEach(L => { if (L.vEl) out.push({ L, t: tb }); }); (V.overlays || []).forEach(o => { if (o.L && o.L.vEl && T >= o.at && T < o.at + Number(o.dur || 3)) out.push({ L: o.L, t: T - o.at }); }); /* 덮는 영상 */ return out; }
   // 미리보기: 재생 중이면 동영상도 재생(어긋나면 맞춤), 멈췄으면 그 시각으로 감기
   function syncVideos(V, T, playing) { const act = new Set(); activeVideos(V, T).forEach(({ L, t }) => { const v = L.vEl, mt = mediaTime(L, t); act.add(v); const dv = L.video, sp = dv.sp || 1, hold = !dv.loop && ((t < 0 && dv.tin + t * sp <= 0) || (t >= 0 && t < dv.d0) || ((t - dv.d0) * sp >= vLen(dv, t) - 0.04)); /* 등장 전·원본 끝: 한 화면에 멈춰 있어야 하는 동안은 재생을 멈춤(예전엔 계속 재생하다 되감겨 떨림) */ if (playing && hold) { if (!v.paused) v.pause(); if (Math.abs(v.currentTime - mt) > 0.04) v.currentTime = mt; return; } if (playing) { const d = v.currentTime - mt; if (Math.abs(d) > 0.25 * sp) { v.currentTime = mt; v.playbackRate = sp; } else if (!v.seeking) v.playbackRate = sp * (Math.abs(d) > 0.03 ? Math.max(0.95, Math.min(1.05, 1 - d * 0.8 / sp)) : 1); if (v.paused) v.play().catch(() => {}); } else { if (!v.paused) v.pause(); if (v.playbackRate !== 1) v.playbackRate = 1; if (Math.abs(v.currentTime - mt) > 0.004) v.currentTime = mt; } }); (V.videos || []).forEach(v => { if (!act.has(v) && !v.paused) v.pause(); });
-    if (playing && T + 0.9 < V.total) { const N = pairAt(V, T + 0.9), S = N.B || N.A; if (!N.B || S.hi) S.layers.forEach(L => { const v = L.vEl; if (!v || act.has(v) || v.seeking) return; const m0 = mediaTime(L, -(S.hi || 0)); if (Math.abs(v.currentTime - m0) > 0.04) v.currentTime = m0; }); }  /* 곧 나올 동영상을 첫 장면에 미리 감아 둠(바뀌는 순간 끊김 막기) */ }
+    if (playing && T + 0.9 < V.total) { const N = pairAt(V, T + 0.9), S = N.B || N.A; if (!N.B || S.hi) S.layers.forEach(L => { const v = L.vEl; if (!v || act.has(v) || v.seeking) return; const m0 = mediaTime(L, -(S.hi || 0)); if (Math.abs(v.currentTime - m0) > 0.04) v.currentTime = m0; }); } if (playing) (V.overlays || []).forEach(o => { if (!o.L || !o.L.vEl || !(o.at > T && o.at < T + 0.9)) return; const v = o.L.vEl; if (act.has(v) || v.seeking) return; if (!v.paused) v.pause(); if (Math.abs(v.currentTime - o.L.video.tin) > 0.04) v.currentTime = o.L.video.tin; }); }  /* 곧 나올 동영상을 첫 장면에 미리 감아 둠(바뀌는 순간 끊김 막기) */
   // 저장: 프레임마다 정확한 시각으로 감고 기다림
-  async function seekVideos(V, T) { await Promise.all(activeVideos(V, T).map(({ L, t }) => new Promise(res => { const v = L.vEl, mt = mediaTime(L, t); if (Math.abs(v.currentTime - mt) < 0.001 && v.readyState >= 2 && !v.seeking) { res(); return; } const done = () => { v.removeEventListener('seeked', done); clearTimeout(to); res(); }, to = setTimeout(done, 1500); v.addEventListener('seeked', done); v.currentTime = mt; }))); }
+  async function frameVideos(V, T) {
+    const act = activeVideos(V, T), on = new Set(act.map(a => a.L)), slow = [];
+    for (const L of V._vs || []) if (!on.has(L)) { L._vs.close(); L._vs = undefined; L.fr = null; V._vs.delete(L); }  /* 지나간 동영상은 닫음 */
+    for (const { L, t } of act) {
+      if (L._vs === undefined) { L._vs = null; try { const ref = L.video.el.src; if (!V._noFast.has(ref)) { const fs = await NC.astream.frames(await NC.media.blobOf(ref, false)); if (fs && await sameLook(L, fs, mediaTime(L, t))) { L._vs = fs; (V._vs = V._vs || new Set()).add(L); } else { if (fs) fs.close(); V._noFast.add(ref); } } } catch (e) { console.warn('동영상을 감는 방식으로 저장합니다', e); V._noFast.add(L.video.el.src); } }
+      if (!L._vs) { slow.push(L); continue; }
+      try { setFrame(L, L._vs, await L._vs.at(mediaTime(L, t))); } catch (e) { console.warn('동영상을 감는 방식으로 바꿉니다', e); L._vs.close(); L._vs = null; V._vs.delete(L); L.fr = null; V._noFast.add(L.video.el.src); slow.push(L); }
+    }
+    if (slow.length) await seekVideos(V, T, slow);
+  }
+  // 휴대폰 세로 영상(돌려서 찍힌 것)은 똑바로 세워 그림
+  function setFrame(L, st, f) { if (!st.rot) { L.fr = f; return; } const v = L.vEl, c = L._rc || (L._rc = document.createElement('canvas')); if (c.width !== v.videoWidth || c.height !== v.videoHeight) { c.width = v.videoWidth; c.height = v.videoHeight; } const g = c.getContext('2d'), w = st.rot % 180 ? c.height : c.width, h = st.rot % 180 ? c.width : c.height; g.setTransform(1, 0, 0, 1, 0, 0); g.translate(c.width / 2, c.height / 2); g.rotate(st.rot * Math.PI / 180); g.drawImage(f, -w / 2, -h / 2, w, h); L.fr = c; }
+  // 첫 장을 브라우저가 보여 주는 것과 견주어 색·방향이 다르면 예전 방식으로 (안전 확인)
+  async function sameLook(L, st, mt) {
+    const v = L.vEl; if (!v || !v.videoWidth) return false; const A = document.createElement('canvas'); A.width = 64; A.height = 36; const g = A.getContext('2d', { willReadFrequently: true });
+    const grab = s => { g.drawImage(s, 0, 0, 64, 36); return g.getImageData(0, 0, 64, 36).data; };
+    await new Promise(res => { const done = () => { v.removeEventListener('seeked', done); clearTimeout(to); res(); }, to = setTimeout(done, 3000); v.addEventListener('seeked', done); v.currentTime = mt + 0.005; });
+    const a = grab(v); setFrame(L, st, await st.at(mt)); const b = grab(L.fr); L.fr = null; let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]); return d / (64 * 36 * 3) < 9;
+  }
+  async function seekVideos(V, T, only) { await Promise.all(activeVideos(V, T).filter(a => !only || only.includes(a.L)).map(({ L, t }) => new Promise((res, rej) => { const v = L.vEl, mt = mediaTime(L, t) + 0.005; if (v.error) { rej(Object.assign(new Error(`동영상 «${(L.video.el && L.video.el.name) || ''}»을 읽다가 멈췄습니다`), { dead: true })); return; } /* 5ms 안쪽: 딱 프레임 경계로 감으면 앞 장이 나와 저장본이 버벅였음(3장에 1장꼴) */ if (Math.abs(v.currentTime - mt) < 0.001 && v.readyState >= 2 && !v.seeking) { res(); return; } const done = () => { v.removeEventListener('seeked', done); clearTimeout(to); res(); }, to = setTimeout(done, 1500); v.addEventListener('seeked', done); v.currentTime = mt; }))); }
   // 글자 효과: 글자 층을 한 번만 그려 두고 글자·단어·줄 칸만 잘라 보여 줌
   function drawUnits(x, L, t, A) {
     const d = Number(A.d || 0), sp = Math.max(0.1, Number(A.s || 0.8)), U = L.units, N = U.length; if (!N) { x.drawImage(L.cv, L.ox, L.oy); return; }
@@ -223,9 +251,9 @@ NC.video = (function () {
   // 겹치는 넘김 때 동영상 소리: 넘김에 걸친 만큼 앞뒤 여분까지 이어 틀고 서로 교차(앞 소리는 작아지고 뒤 소리는 커짐)
   function voiceX(list, x, el) {
     const o = { head: 0, tail: 0, fin: 0.01, fout: 0.01 }; if (!x.xo || el.loop) return o;
-    const k = list.indexOf(x), p = list[k - 1], hi = p ? p.xt / 2 : 0, ho = k < list.length - 1 ? x.xt / 2 : 0, d0 = has(el.anim) ? Number(el.anim.d || 0) : 0, tin = Number(el.tin || 0), tout = Number(el.tout || el.dur || 0);
-    if (hi && d0 < 0.02) { o.head = Math.min(hi, tin); o.fin = Math.max(0.01, o.head + hi); }
-    if (ho && tout - tin >= x.dur - d0 - 0.05) { o.tail = Math.max(0, Math.min(ho, Number(el.dur || tout) - tin - (x.dur - d0))); o.fout = Math.max(0.01, ho + o.tail); }
+    const k = list.indexOf(x), p = list[k - 1], hi = p ? p.xt / 2 : 0, ho = k < list.length - 1 ? x.xt / 2 : 0, d0 = has(el.anim) ? Number(el.anim.d || 0) : 0, tin = Number(el.tin || 0), tout = Number(el.tout || el.dur || 0), sp = Math.max(0.1, Number(el.speed || 1));
+    if (hi && d0 < 0.02) { o.head = Math.min(hi, tin / sp); o.fin = Math.max(0.01, o.head + hi); }
+    if (ho && (tout - tin) / sp >= x.dur - d0 - 0.05) { o.tail = Math.max(0, Math.min(ho, (Number(el.dur || tout) - tin) / sp - (x.dur - d0))); o.fout = Math.max(0.01, ho + o.tail); }
     return o;
   }
   // 시각 T에 보이는 장면: 넘김 중이면 앞 장면 A(장면 시각 ta)와 뒤 장면 B(tb), 넘어간 정도 p
@@ -252,44 +280,59 @@ NC.video = (function () {
   }
   // 자막·오버레이 트랙 (장면 위에 영상 전체 시간 기준으로 겹침)
   const CAP_STYLES = window.NC && NC.vcap ? NC.vcap.ALL.map(s => [s.id, s.name]) : [['outline', '흰 글자 외곽선'], ['box', '검은 상자'], ['pop', '노란 강조'], ['karaoke', '단어씩 강조'], ['plain', '그림자만'], ['title', '큰 제목'], ['lower', '하단 이름표']];
-  function wrapText(x, text, maxW) { const out = []; String(text).split('\n').forEach(par => { let line = ''; par.split(/(\s+)/).forEach(w => { const t = line + w; if (x.measureText(t).width > maxW && line.trim()) { out.push(line.trim()); line = w.trim(); } else line = t; }); out.push(line.trim()); }); return out; }
+  function wrapText(x, text, maxW) { const out = []; String(text).split('\n').forEach(par => { let line = ''; par.split(/(\s+)/).forEach(w => { const t = line + w; if (x.measureText(noStar(t)).width > maxW && line.trim()) { out.push(line.trim()); line = w.trim(); } else line = t; }); out.push(line.trim()); }); return out; }
   // 큰 제목(가운데, 살짝 커지며 등장) · 하단 이름표(왼쪽 아래 띠가 밀려 들어옴 — 첫 줄 이름, 다음 줄 직함)
+  /* *별표*로 감싼 낱말 = 강조색 (예전 모양에서도). 낱말마다 별표를 붙여 두면 줄이 바뀌어도 이어짐 */
+  const emWords = t => String(t || '').replace(/\*([^*\n]+)\*/g, (m, g) => g.split(/(\s+)/).map(w => w.trim() ? `*${w}*` : w).join('')), noStar = t => String(t || '').replace(/\*([^*\n]+)\*/g, '$1');
+  function richLine(x, ln, cx, y, fill, acc, stroke) { const S = String(ln).split(/\*([^*]+)\*/).map((q, i) => ({ q, em: i % 2, w: x.measureText(q).width })).filter(q => q.q); if (S.length < 2 && !(S[0] && S[0].em)) { if (stroke) x.strokeText(noStar(ln), cx, y); x.fillStyle = fill; x.fillText(noStar(ln), cx, y); return; } const al = x.textAlign; x.textAlign = 'left'; let X = cx - (al === 'left' ? 0 : S.reduce((p, q) => p + q.w, 0) / 2); const X0 = X; if (stroke) S.forEach(q => { x.strokeText(q.q, X, y); X += q.w; }); X = X0; S.forEach(q => { x.fillStyle = q.em ? acc : fill; x.fillText(q.q, X, y); X += q.w; }); x.textAlign = al; }
   function drawTitle(x, c, u, d, W, H, sz, st) {
     const fam = `"${c.font || 'Pretendard'}", "Pretendard", sans-serif`, ein = ease(clamp01(u / 0.45)), eout = clamp01((d - u) / 0.3);
-    if (st === 'title') { const S = sz * 1.9; x.font = `900 ${S}px ${fam}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; const lines = wrapText(x, c.text || '', W * 0.86), lh = S * 1.2, mid = c.pos === 'top' ? H * 0.22 : c.pos === 'bottom' ? H * 0.74 : H * 0.5, y0 = mid - (lines.length - 1) * lh / 2, sc = 0.9 + 0.1 * ein;
-      x.save(); x.globalAlpha *= Math.min(c.fi === 0 ? 1 : ein, c.fo === 0 ? 1 : eout); x.translate(W / 2, mid); x.scale(sc, sc); x.translate(-W / 2, -mid); lines.forEach((ln, i) => { const y = y0 + i * lh; x.lineWidth = S * 0.14; x.strokeStyle = 'rgba(0,0,0,.85)'; x.strokeText(ln, W / 2, y); x.fillStyle = c.color || '#fff'; x.fillText(ln, W / 2, y); }); x.restore(); return; }
-    const parts = String(c.text || '').split('\n'), rest = parts.slice(1).filter(Boolean), S1 = sz * 1.05, S2 = sz * 0.68, padX = S1 * 0.6, padY = S1 * 0.38, mx = W * 0.06;
-    x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.font = `800 ${S1}px ${fam}`; const w1 = x.measureText(parts[0] || '').width; x.font = `500 ${S2}px ${fam}`; const w2 = Math.max(0, ...rest.map(t => x.measureText(t).width));
-    const bw = Math.min(W * 0.88, Math.max(w1, w2) + padX * 2 + S1 * 0.25), bh = padY * 2 + S1 + rest.length * S2 * 1.3, by = (c.pos === 'top' ? H * 0.16 : c.pos === 'middle' ? H * 0.5 : (H > W * 1.3 ? H * 0.68 : H * 0.8)) - bh / 2, bx = mx - (c.fi === 0 ? 0 : 1 - ein) * (bw + mx);
+    if (st === 'title') { const S = sz * 1.9; x.font = `900 ${S}px ${fam}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; const lines = wrapText(x, emWords(c.text), W * 0.86), lh = S * 1.2, mid = c.pos === 'top' ? H * 0.22 : c.pos === 'bottom' ? H * 0.74 : H * 0.5, y0 = mid - (lines.length - 1) * lh / 2, sc = 0.9 + 0.1 * ein;
+      x.save(); x.globalAlpha *= Math.min(c.fi === 0 ? 1 : ein, c.fo === 0 ? 1 : eout); x.translate(W / 2, mid); x.scale(sc, sc); x.translate(-W / 2, -mid); lines.forEach((ln, i) => { const y = y0 + i * lh; x.lineWidth = S * 0.14; x.strokeStyle = 'rgba(0,0,0,.85)'; richLine(x, ln, W / 2, y, c.color || '#fff', c.acc || '#FFD34D', true); }); x.restore(); hitAt(c, W, H, W * 0.07, y0 - lh / 2, W * 0.86, lh * lines.length); return; }
+    const parts = noStar(c.text).split('\n'), rest = parts.slice(1).filter(Boolean), padX = sz * 0.63, padY = sz * 0.4, mx = W * 0.06, room = W * 0.86 - padX * 2 - sz * 0.3; let S1 = sz * 1.05, S2 = sz * 0.68;
+    x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.font = `800 ${S1}px ${fam}`; let w1 = x.measureText(parts[0] || '').width; if (w1 > room) { S1 *= room / w1; w1 = room; } x.font = `500 ${S2}px ${fam}`; let w2 = Math.max(0, ...rest.map(t => x.measureText(t).width)); if (w2 > room) { S2 *= room / w2; w2 = room; }
+    const bw = Math.min(W * 0.88, Math.max(w1, w2) + padX * 2 + S1 * 0.25), bh = padY * 2 + S1 + rest.length * S2 * 1.3, by = (c.pos === 'top' ? H * 0.16 : c.pos === 'middle' ? H * 0.5 : (H > W * 1.3 ? H * 0.68 : H * 0.8)) - bh / 2, bx = mx - (c.fi === 0 ? 0 : 1 - ein) * (bw + mx); hitAt(c, W, H, mx, by, bw, bh);
     x.save(); x.globalAlpha *= c.fo === 0 ? 1 : eout; x.fillStyle = 'rgba(20,27,58,.92)'; x.fillRect(bx, by, bw, bh); x.fillStyle = c.acc || '#FFD34D'; x.fillRect(bx, by, S1 * 0.18, bh); x.beginPath(); x.rect(bx, by, bw, bh); x.clip();
     x.fillStyle = '#fff'; x.font = `800 ${S1}px ${fam}`; x.fillText(parts[0] || '', bx + padX + S1 * 0.1, by + padY + S1 * 0.86); x.font = `500 ${S2}px ${fam}`; x.fillStyle = 'rgba(255,255,255,.88)'; rest.forEach((t, i) => x.fillText(t, bx + padX + S1 * 0.1, by + padY + S1 + S2 * 1.2 * (i + 1))); x.restore();
   }
+  const hitAt = (c, W, H, X, Y, w, h) => { if (c.id && NC.vcap) NC.vcap.HIT.set(c.id, [X / W, Y / H, w / W, h / H]); };
+  /* 결과 화면에서 끌어 옮긴 만큼(dx·dy, 화면 비율) 옮겨 그림 */
   function drawCaption(x, c, T, W, H) {
+    const u = T - c.at, d = Number(c.dur || 2.5); if (u < 0 || u > d) return; const dx = Number(c.dx || 0), dy = Number(c.dy || 0);
+    if (!dx && !dy) { drawCap0(x, c, T, W, H); return; }
+    x.save(); x.translate(dx * W, dy * H); drawCap0(x, c, T, W, H); x.restore(); const b = c.id && NC.vcap && NC.vcap.HIT.get(c.id); if (b) NC.vcap.HIT.set(c.id, [b[0] + dx, b[1] + dy, b[2], b[3]]);
+  }
+  function drawCap0(x, c, T, W, H) {
     if (NC.vcap && NC.vcap.isNew(c.style)) { NC.vcap.draw(x, c, T, W, H); return; }  /* 자막 템플릿(vcaps.js) */
     const u = T - c.at, d = Number(c.dur || 2.5); if (u < 0 || u > d) return;
     const fade = Math.min(1, c.fi === 0 ? 1 : u / 0.18, c.fo === 0 ? 1 : (d - u) / 0.18), sz = Math.round(Math.min(W, H) * Number(c.size || 0.065)), st = c.style || 'outline';
     if (st === 'title' || st === 'lower') { x.save(); drawTitle(x, c, u, d, W, H, sz, st); x.restore(); return; }
     x.save(); x.globalAlpha = Math.max(0, fade); x.font = `${c.weight || 800} ${sz}px "${c.font || 'Pretendard'}", "Pretendard", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
-    const lines = wrapText(x, c.text || '', W * 0.86), lh = sz * 1.25, y0 = (c.pos === 'top' ? H * 0.14 : c.pos === 'middle' ? H * 0.5 : (H > W * 1.3 ? H * 0.70 : H * 0.84)) - (lines.length - 1) * lh / 2; /* 세로(숏츠·릴스): 아래 앱 단추·설명 글(약 22%) 위로 */
+    const acc9 = c.acc || '#FFD34D', lines = wrapText(x, emWords(c.text), W * (H > W * 1.3 ? 0.72 : 0.86)), lh = sz * 1.25, y0 = (c.pos === 'top' ? H * 0.14 : c.pos === 'middle' ? H * 0.5 : (H > W * 1.3 ? H * 0.70 : H * 0.84)) - (lines.length - 1) * lh / 2; /* 세로(숏츠·릴스): 아래 앱 단추·설명 글(약 22%) 위로 */
+    { const mw = Math.max(0, ...lines.map(l => x.measureText(noStar(l)).width)); hitAt(c, W, H, W / 2 - mw / 2 - sz * 0.3, y0 - lh / 2, mw + sz * 0.6, lh * lines.length); }
     let wordIx = 0; const words = (c.text || '').split(/\s+/).filter(Boolean), shown = st === 'karaoke' ? Math.min(words.length, Math.floor(u / Math.max(0.15, d * 0.85 / Math.max(1, words.length))) + 1) : 1e9;
     lines.forEach((ln, i) => {
-      const y = y0 + i * lh, w = x.measureText(ln).width;
-      if (st === 'box') { x.fillStyle = 'rgba(10,12,18,.72)'; const ph = sz * 0.35, r = sz * 0.25; x.beginPath(); if (x.roundRect) x.roundRect(W / 2 - w / 2 - ph, y - lh / 2, w + ph * 2, lh, r); else x.rect(W / 2 - w / 2 - ph, y - lh / 2, w + ph * 2, lh); x.fill(); x.fillStyle = c.color || '#fff'; x.fillText(ln, W / 2, y); return; }
-      if (st === 'karaoke') { let cx = W / 2 - w / 2; x.textAlign = 'left'; ln.split(/(\s+)/).forEach(tok => { const tw = x.measureText(tok).width; if (tok.trim()) { const on = wordIx < shown, cur = wordIx === shown - 1; x.lineWidth = sz * 0.16; x.strokeStyle = '#000'; x.strokeText(tok, cx, y); x.fillStyle = cur ? c.acc || '#FFD34D' : on ? c.color || '#fff' : 'rgba(255,255,255,.35)'; x.fillText(tok, cx, y); wordIx++; } cx += tw; }); x.textAlign = 'center'; return; }
-      if (st === 'plain') { x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = sz * 0.3; x.shadowOffsetY = sz * 0.06; x.fillStyle = c.color || '#fff'; x.fillText(ln, W / 2, y); x.shadowColor = 'transparent'; return; }
+      const y = y0 + i * lh, w = x.measureText(noStar(ln)).width;
+      if (st === 'box') { x.fillStyle = 'rgba(10,12,18,.72)'; const ph = sz * 0.35, r = sz * 0.25; x.beginPath(); if (x.roundRect) x.roundRect(W / 2 - w / 2 - ph, y - lh / 2, w + ph * 2, lh, r); else x.rect(W / 2 - w / 2 - ph, y - lh / 2, w + ph * 2, lh); x.fill(); richLine(x, ln, W / 2, y, c.color || '#fff', acc9); return; }
+      if (st === 'karaoke') { let cx = W / 2 - w / 2; x.textAlign = 'left'; ln.split(/(\s+)/).forEach(tok0 => { const tok = noStar(tok0), em9 = tok !== tok0, tw = x.measureText(tok).width; if (tok.trim()) { const on = wordIx < shown, cur = wordIx === shown - 1; x.lineWidth = sz * 0.16; x.strokeStyle = '#000'; x.strokeText(tok, cx, y); x.fillStyle = cur || (em9 && on) ? acc9 : on ? c.color || '#fff' : 'rgba(255,255,255,.35)'; x.fillText(tok, cx, y); wordIx++; } cx += tw; }); x.textAlign = 'center'; return; }
+      if (st === 'plain') { x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = sz * 0.3; x.shadowOffsetY = sz * 0.06; richLine(x, ln, W / 2, y, c.color || '#fff', acc9); x.shadowColor = 'transparent'; return; }
       const sc = st === 'pop' ? 1 + 0.12 * Math.max(0, 1 - u / 0.25) : 1; x.save(); x.translate(W / 2, y); x.scale(sc, sc);
-      x.lineWidth = sz * (st === 'pop' ? 0.2 : 0.16); x.strokeStyle = st === 'pop' ? '#141821' : '#000'; x.strokeText(ln, 0, 0); x.fillStyle = st === 'pop' ? c.acc || c.color || '#FFD34D' : c.color || '#fff'; x.fillText(ln, 0, 0); x.restore();
+      x.lineWidth = sz * (st === 'pop' ? 0.2 : 0.16); x.strokeStyle = st === 'pop' ? '#141821' : '#000'; if (st === 'pop') richLine(x, ln, 0, 0, c.acc || c.color || '#FFD34D', '#ffffff', true); else richLine(x, ln, 0, 0, c.color || '#fff', acc9, true); x.restore();
     });
     x.restore();
   }
   // 오버레이(로고·사진): 위치(9곳)·크기(가로 비율)·투명도, 처음·끝 0.3초 서서히
   function drawOverlay(x, o, T, W, H) {
+    if (o.L) { const u = T - o.at, d = Number(o.dur || 3), v = o.L.vEl; if (u < 0 || u >= d || !v || !v.videoWidth) return; const full = (o.pos || 'full') === 'full';
+      let b; if (full) b = { x: 0, y: 0, w: W, h: H }; else { const w = W * Number(o.scale || 0.36), h = Math.min(H * 0.9, w * v.videoHeight / v.videoWidth), m = Math.min(W, H) * 0.04, p = o.pos; b = { x: p[1] === 'l' ? m : p[1] === 'r' ? W - w - m : (W - w) / 2, y: p[0] === 't' ? m : p[0] === 'b' ? H - h - m : (H - h) / 2, w, h }; }
+      const D = o.L.video; D.box = b; D.kx = W / 1000; D.rad = full ? 0 : Math.min(W, H) * 0.018; if (D.el.fit === 'contain' && full) { x.fillStyle = '#000'; x.fillRect(0, 0, W, H); }
+      x.save(); x.globalAlpha *= (o.opacity == null ? 1 : o.opacity) * (o.fi ? Math.min(1, u / o.fi) : 1) * (o.fo ? Math.min(1, (d - u) / o.fo) : 1); drawVideo(x, o.L); x.restore(); return; }
     const u = T - o.at, d = Number(o.dur || 3); if (u < 0 || u > d || !o.img || !o.img.naturalWidth) return;
     const fade = Math.min(1, o.fi === 0 ? 1 : u / 0.3, o.fo === 0 ? 1 : (d - u) / 0.3), w = W * Number(o.scale || 0.18), h = w * o.img.naturalHeight / o.img.naturalWidth, m = Math.min(W, H) * 0.04, p = o.pos || 'tr';
     const px = p[1] === 'l' ? m : p[1] === 'r' ? W - w - m : (W - w) / 2, py = p[0] === 't' ? m : p[0] === 'b' ? H - h - m : (H - h) / 2;
     x.save(); x.globalAlpha = Math.max(0, fade) * (o.opacity == null ? 1 : Number(o.opacity)); x.drawImage(o.img, px, py, w, h); x.restore();
   }
-  function drawTracks(x, V, T) { (V.overlays || []).forEach(o => drawOverlay(x, o, T, V.W, V.H)); (V.captions || []).forEach(c => drawCaption(x, c, T, V.W, V.H)); }
+  function drawTracks(x, V, T) { (V.overlays || []).forEach(o => { if (o.L) drawOverlay(x, o, T, V.W, V.H); }); (V.overlays || []).forEach(o => { if (!o.L) drawOverlay(x, o, T, V.W, V.H); }); (V.captions || []).forEach(c => { if (T < c.at || T > c.at + Number(c.dur || 2.5)) return; if (c._up === undefined) { const tag = q => ['lower', 'lline', 'lpill', 'ltag'].includes(q.style) && (q.pos || 'bottom') === 'bottom' && !q.dx && !q.dy; c._up = tag(c) && V.captions.some(q => q !== c && !q.dx && !q.dy && (q.pos || 'bottom') === 'bottom' && (!NC.vcap || NC.vcap.speech(q.style)) && Number(q.at) < Number(c.at) + Number(c.dur || 2.5) - 0.05 && Number(q.at) + Number(q.dur || 2.5) > Number(c.at) + 0.05) ? -0.15 : 0; } if (c._up) { const dy0 = c.dy; c.dy = c._up; drawCaption(x, c, T, V.W, V.H); if (dy0 === undefined) delete c.dy; else c.dy = dy0; } else drawCaption(x, c, T, V.W, V.H); }); }
   // 넘김 효과 (A 앞 장면, B 다음 장면, p 진행률)
   // 반평면으로 다각형 자르기 (keep: 점이 남는 쪽이면 참) — 책장 넘기기 접힘선
   function clipPoly(pts, side) { const out = []; for (let k = 0; k < pts.length; k++) { const a = pts[k], b = pts[(k + 1) % pts.length], sa = side(a), sb = side(b); if (sa >= 0) out.push(a); if ((sa >= 0) !== (sb >= 0)) { const t = sa / (sa - sb); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } return out; }
@@ -339,7 +382,7 @@ NC.video = (function () {
       case 'wipe': { full(A); const edge = DL * 0.08, pos = -edge + (DL + edge * 2) * e, c = off('w', W, H), cx = c.getContext('2d'); cx.drawImage(B, 0, 0, W, H); cx.globalCompositeOperation = 'destination-in'; /* 방향: 기본은 왼쪽→오른쪽으로 닦음(다음 장면이 왼쪽부터) */ const rev = U[0] > 0 || U[1] > 0 ? false : true, a0 = rev ? pos - edge : DL - pos + edge, a1 = rev ? pos : DL - pos; const g = U[0] ? cx.createLinearGradient(a0, 0, a1, 0) : cx.createLinearGradient(0, a0, 0, a1); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); cx.fillStyle = g; cx.fillRect(0, 0, W, H); cx.globalCompositeOperation = 'source-over'; x.drawImage(c, 0, 0); return; }
       case 'blinds': { full(A); const n = 8, h = H / n; x.save(); x.beginPath(); for (let k = 0; k < n; k++) x.rect(0, k * h, W, h * e); x.clip(); x.drawImage(B, 0, 0, W, H); x.restore(); return; }
       case 'glitch': { f = Math.floor(f / 10); full(p < 0.5 ? A : B); if (p > 0.25 && p < 0.75) { const src = p < 0.5 ? A : B, n = 6 + Math.floor(rnd(f, 3) * 5); for (let k = 0; k < n; k++) { const y = rnd(f, k * 7) * H, h = H * (0.02 + rnd(f, k * 11) * 0.08), d = (rnd(f, k * 13) - 0.5) * W * 0.1; x.drawImage(src, 0, y, W, h, d, y, W, h); } x.save(); x.globalCompositeOperation = 'screen'; x.globalAlpha = 0.35; x.drawImage(src, 8, 0, W, H); x.restore(); } return; }
-      case 'shake': { const amp = W * 0.02 * (1 - Math.abs(2 * p - 1)), sx = (rnd(f, 5) - 0.5) * 2 * amp, sy = (rnd(f, 9) - 0.5) * 2 * amp; x.save(); x.translate(sx, sy); full(A); full(B, e); x.restore(); return; }
+      case 'shake': { const amp = W * 0.02 * (1 - Math.abs(2 * p - 1)), sx = (rnd(f, 5) - 0.5) * 2 * amp, sy = (rnd(f, 9) - 0.5) * 2 * amp; x.save(); x.translate(W / 2 + sx, H / 2 + sy); x.scale(1 + 0.05 * (1 - Math.abs(2 * p - 1)), 1 + 0.05 * (1 - Math.abs(2 * p - 1))); x.translate(-W / 2, -H / 2); full(A); full(B, e); x.restore(); return; }
       case 'none': full(p < 0.5 ? A : B); return;
       case 'split': { full(B); const d = e * (W >= H ? H : W) / 2; x.save(); if (W >= H) { x.drawImage(A, 0, 0, W, H / 2, 0, -d, W, H / 2); x.drawImage(A, 0, H / 2, W, H / 2, 0, H / 2 + d, W, H / 2); } else { x.drawImage(A, 0, 0, W / 2, H, -d, 0, W / 2, H); x.drawImage(A, W / 2, 0, W / 2, H, W / 2 + d, 0, W / 2, H); } x.restore(); return; }
       case 'doors': { x.fillStyle = '#0d0f14'; x.fillRect(0, 0, W, H); x.save(); x.translate(W / 2, H / 2); const s0 = 0.9 + 0.1 * e; x.scale(s0, s0); x.drawImage(B, -W / 2, -H / 2, W, H); x.restore(); x.fillStyle = 'rgba(0,0,0,' + (0.35 * (1 - e)) + ')'; x.fillRect(0, 0, W, H);
@@ -407,31 +450,35 @@ NC.video = (function () {
   // 반복 소리의 원본 위치: 처음엔 off부터 끝까지, 그다음부터는 off~끝을 되풀이 (저장 astream.bufferReader·reader의 loopFrom과 같은 규칙)
   const loopPos = (p, o0, D) => p < D ? p : o0 + ((p - o0) % Math.max(0.05, D - o0));
   function playVoices(ac, dest, voices, T0, when, total) {
-    const stops = [];
+    const stops = [], live = [];
     (voices || []).forEach(v => {
       const end = vEnd(v, total); if (end <= T0) return;
       const g = ac.createGain(), at = t => when + (t - T0), t1 = Math.max(T0, v.at);
       // 음량이 꺾이는 시각(페이드 끝·시작, 음량 점)마다 값을 정해 직선으로 이음 — 내보내기(envAt)와 같은 모양
       const ks = new Set([end, v.at + MF, end - MF]); if (v.fin > 0) ks.add(v.at + v.fin); if (v.fout > 0) ks.add(end - v.fout); (v.vk || []).forEach(k => ks.add(v.at + Number(k[0]))); duckKeys(v.duck).forEach(t => ks.add(t));
       g.gain.setValueAtTime(envAt(v, t1, total), at(t1)); [...ks].filter(t => t > t1 && t <= end).sort((a, b) => a - b).forEach(t => g.gain.linearRampToValueAtTime(envAt(v, t, total), at(t)));
+      live.push({ v, set(n9) { Object.assign(v, n9); const now = T0 + (ac.currentTime - when), t2 = Math.max(now + 0.03, t1), e2 = vEnd(v, total); if (t2 >= e2) return; const k2 = new Set([e2, v.at + MF, e2 - MF]); if (v.fin > 0) k2.add(v.at + v.fin); if (v.fout > 0) k2.add(e2 - v.fout); (v.vk || []).forEach(k => k2.add(v.at + Number(k[0]))); duckKeys(v.duck).forEach(t => k2.add(t)); const c0 = g.gain.value; g.gain.cancelScheduledValues(0); g.gain.setValueAtTime(c0, ac.currentTime); g.gain.linearRampToValueAtTime(envAt(v, t2, total), at(t2)); [...k2].filter(t => t > t2 && t <= e2).sort((a, b) => a - b).forEach(t => g.gain.linearRampToValueAtTime(envAt(v, t, total), at(t))); } });
       g.connect(dest);
-      const startAt = Math.max(when, at(v.at)), pos = Number(v.off || 0) + Math.max(0, T0 - v.at), dur = end - Math.max(T0, v.at);
+      const sp = Number(v.sp || 1), startAt = Math.max(when, at(v.at)), pos = Number(v.off || 0) + Math.max(0, T0 - v.at) * sp, dur = end - Math.max(T0, v.at);
       if (v.buf) { const s2 = ac.createBufferSource(); s2.buffer = v.buf; s2.loop = !!v.loop && v.buf.duration < dur + pos; if (s2.loop) { s2.loopStart = Math.min(Number(v.off || 0), v.buf.duration - 0.05); s2.loopEnd = v.buf.duration; } s2.connect(g); s2.start(startAt, s2.loop ? loopPos(pos, Number(v.off || 0), v.buf.duration) : Math.min(pos, v.buf.duration), s2.loop ? undefined : dur); stops.push(() => { try { s2.stop(); } catch (e) {} g.disconnect(); }); }
       else if (v.url) {
         /* 파일 소리(긴 m4a·mp3): ① 파일이 늦게 열리면 늦은 만큼 앞으로 가서 시작 ② 0.5초마다 '지금 있어야 할 곳'과 비교 —
            조금 어긋나면 재생 속도를 살짝(±3%) 바꿔 따라잡고, 많이 어긋나면 그 자리로 옮김 ③ 반복은 원본 '시작 위치(off)'로 돌아감(저장본과 같게) */
-        const el = new Audio(); el.src = v.url; el.preload = 'auto'; el.loop = false; const node = ac.createMediaElementSource(el); node.connect(g); let tm = 0, tm2 = 0, iv = 0, done = false;
-        const o0 = Number(v.off || 0), want = () => { const p2 = pos + Math.max(0, ac.currentTime - startAt), D = el.duration; return v.loop && isFinite(D) && D > o0 + 0.05 ? loopPos(p2, o0, D) : p2; };
-        const fix = () => { if (done || el.paused || el.seeking) return; const d = el.currentTime - want(); if (Math.abs(d) > 0.25) { try { el.currentTime = want() + 0.03; } catch (e) {} el.playbackRate = 1; } else el.playbackRate = Math.abs(d) > 0.02 ? Math.max(0.97, Math.min(1.03, 1 - d * 0.6)) : 1; };
+        const el = new Audio(); el.src = v.url; el.playbackRate = el.defaultPlaybackRate = sp; el.preload = 'auto'; el.loop = false; const node = ac.createMediaElementSource(el); node.connect(g); let tm = 0, tm2 = 0, iv = 0, done = false;
+        const o0 = Number(v.off || 0), want = () => { const p2 = pos + Math.max(0, ac.currentTime - startAt) * sp, D = el.duration; return v.loop && isFinite(D) && D > o0 + 0.05 ? loopPos(p2, o0, D) : p2; };
+        const fix = () => { if (done || el.paused || el.seeking) return; const d = el.currentTime - want(); if (Math.abs(d) > 0.25) { try { el.currentTime = want() + 0.03 * sp; } catch (e) {} el.playbackRate = sp; } else el.playbackRate = sp * (Math.abs(d) > 0.02 * sp ? Math.max(0.97, Math.min(1.03, 1 - d * 0.6 / sp)) : 1); };
         const go = () => { if (done) return; try { el.currentTime = want(); } catch (e) {} el.play().catch(() => {}); clearInterval(iv); iv = setInterval(fix, 500); clearTimeout(tm2); tm2 = setTimeout(() => { done = true; el.pause(); clearInterval(iv); }, Math.max(0, (startAt + dur - ac.currentTime) * 1000)); };
         el.addEventListener('ended', () => { if (!done && v.loop) { try { el.currentTime = want(); } catch (e) {} el.play().catch(() => {}); } });
         el.addEventListener('loadedmetadata', () => { const wait = Math.max(0, (startAt - ac.currentTime) * 1000); tm = setTimeout(go, wait); }, { once: true });
         stops.push(() => { done = true; clearTimeout(tm); clearTimeout(tm2); clearInterval(iv); el.pause(); el.removeAttribute('src'); try { el.load(); } catch (e) {} try { node.disconnect(); } catch (e) {} g.disconnect(); }); }
     });
-    return { stop() { stops.forEach(f => f()); } };
+    /* 재생을 끊지 않고 음량·페이드·점만 바꾸기. 소리의 개수·자리·길이가 그대로일 때만(아니면 false) */
+    const same = (a, b) => a.buf === b.buf && a.url === b.url && Math.abs(a.at - b.at) < 1e-3 && Math.abs(Number(a.off || 0) - Number(b.off || 0)) < 1e-3 && Math.abs((a.len || 0) - (b.len || 0)) < 1e-3 && Number(a.sp || 1) === Number(b.sp || 1);
+    return { stop() { stops.forEach(f => f()); }, update(nv) { const L = voices || []; if (!nv || nv.length !== L.length || L.some((a, i) => !same(a, nv[i]))) return false; L.forEach((a, i) => { const q = nv[i], n9 = { vol: q.vol, vk: q.vk, fin: q.fin, fout: q.fout, duck: q.duck }, lv = live.find(z => z.v === a); if (lv) lv.set(n9); else Object.assign(a, n9); }); return true; } };
   }
   // 저장: 1초씩 필요한 구간만 읽어 섞음 → 48kHz 스테레오 덩어리를 차례로 넘김 (긴 파일도 메모리를 조금만 씀)
-  async function mixVoices(voices, total, onBlock, onProgress, cancelled) {
+  async function mixVoices(voices, total, onBlock, onProgress, cancelled, gain) {
+    const G = gain || 1;
     const SR = 48000, BL = SR, N = Math.ceil(total * SR);
     let env = 1; const CEIL = 0.891, K = 1 - Math.exp(-1 / (0.15 * SR));  // 리미터: 여러 소리가 겹쳐 1을 넘으면 찌그러지는 대신 순간적으로 줄임(-1 dBFS 천장)
     const silent = { read: async n => [new Float32Array(n), new Float32Array(n)], close() {} };
@@ -441,10 +488,10 @@ NC.video = (function () {
       const n = Math.min(BL, N - p), t0 = p / SR, L = new Float32Array(n), R = new Float32Array(n);
       for (const v of voices || []) {
         const end = vEnd(v, total); if (end <= t0) { if (v._r) { v._r.close(); v._r = null; } continue; } if (v.at >= t0 + n / SR) continue;
-        if (!v._r) { const rel = Math.max(0, t0 - v.at); try { v._r = v.buf ? NC.astream.bufferReader(v.buf, Number(v.off || 0) + rel, !!v.loop, Number(v.off || 0)) : await NC.astream.reader(v.blob, Number(v.off || 0) + rel, { loop: !!v.loop, loopFrom: Number(v.off || 0) }); } catch (e) { console.warn('소리를 읽지 못해 무음으로 둡니다', e); v._r = silent; } }  /* 소리 하나 때문에 전체 저장이 실패하지 않게 */
+        if (!v._r) { const sp = Number(v.sp || 1), rel = Math.max(0, t0 - v.at) * sp; try { v._r = v.buf ? NC.astream.bufferReader(v.buf, Number(v.off || 0) + rel, !!v.loop, Number(v.off || 0)) : await NC.astream.reader(v.blob, Number(v.off || 0) + rel, { loop: !!v.loop, loopFrom: Number(v.off || 0) }); if (sp !== 1) v._r = NC.astream.stretch(v._r, sp); /* 속도 바꾼 동영상: 음 높이는 그대로 */ } catch (e) { console.warn('소리를 읽지 못해 무음으로 둡니다', e); v.bad = true; v._r = silent; } }  /* 소리 하나 때문에 전체 저장이 실패하지 않게 */
         const i0 = Math.max(0, Math.round((v.at - t0) * SR)), i1 = Math.min(n, Math.round((end - t0) * SR)); if (i1 <= i0) continue;
-        const [a, b] = await v._r.read(i1 - i0);
-        for (let i = i0; i < i1; i++) { const g = envAt(v, t0 + i / SR, total); L[i] += a[i - i0] * g; R[i] += b[i - i0] * g; }
+        let ab; try { ab = await v._r.read(i1 - i0); } catch (e) { console.warn('소리를 읽다가 멈춰 무음으로 둡니다', e); v.bad = true; try { v._r.close(); } catch (e2) {} v._r = silent; ab = await silent.read(i1 - i0); } const [a, b] = ab;
+        for (let i = i0; i < i1; i++) { const g = envAt(v, t0 + i / SR, total) * G; L[i] += a[i - i0] * g; R[i] += b[i - i0] * g; }
       }
       for (let i = 0; i < n; i++) { const pk = Math.max(Math.abs(L[i]), Math.abs(R[i])), need = pk > CEIL ? CEIL / pk : 1; env = need < env ? need : env + (need - env) * K; L[i] *= env; R[i] *= env; }
       await onBlock(L, R, t0); if (onProgress) onProgress(Math.min(1, (p + n) / N));
@@ -455,6 +502,8 @@ NC.video = (function () {
   // 음악 파형(타임라인용): 칸마다 최댓값
   function peaks(buf, n) { const d = buf.getChannelData(0), step = Math.max(1, Math.floor(d.length / n)), out = new Float32Array(n); for (let i = 0; i < n; i++) { let m = 0; const s0 = i * step, e0 = Math.min(d.length, s0 + step); for (let k = s0; k < e0; k += 16) { const v = Math.abs(d[k]); if (v > m) m = v; } out[i] = m; } return out; }
 
+  /* 미리 듣기 끝에 거는 리미터: 여러 소리가 겹쳐 커져도 찌그러지지 않게 (저장할 때의 -1dB 천장과 같은 구실) */
+  function limiter(ac, dest) { if (ac._ncLim) return ac._ncLim; const c = ac.createDynamicsCompressor(); c.threshold.value = -1; c.knee.value = 0; c.ratio.value = 20; c.attack.value = 0.001; c.release.value = 0.15; c.connect(dest || ac.destination); return (ac._ncLim = c); }
   /* ---------- 미리보기 재생 ---------- */
   function player(canvas, V, audio) {
     const x = canvas.getContext('2d'); canvas.width = V.W; canvas.height = V.H;
@@ -463,7 +512,7 @@ NC.video = (function () {
     /* 멈춘 채 옮길 때: 동영상이 그 시각으로 감긴 뒤 다시 그림 (예전엔 앞 그림이 남았음) */
     let sk = 0; const settle = () => { if (!(V.videos && V.videos.length)) return; const n = ++sk; seekVideos(V, Math.min(t, V.total - 0.001)).then(() => { if (n === sk && !playing) drawAt(x, V, Math.min(t, V.total - 0.001)); }).catch(() => {}); };
     const loop = () => { t = (performance.now() - t0) / 1000; if (t >= V.total) { t = V.total; P.pause(); draw(); return; } draw(); raf = requestAnimationFrame(loop); };
-    P.play = () => { if (playing) return; if (t >= V.total - 0.01) t = 0; playing = true; t0 = performance.now() - t * 1000; const ac = ctx(); ac.resume && ac.resume(); snd = playVoices(ac, ac.destination, V.voices, t, ac.currentTime, V.total); loop(); };
+    P.play = () => { if (playing) return; if (t >= V.total - 0.01) t = 0; playing = true; t0 = performance.now() - t * 1000; const ac = ctx(); ac.resume && ac.resume(); snd = playVoices(ac, limiter(ac), V.voices, t, ac.currentTime, V.total); loop(); };
     P.pause = () => { playing = false; cancelAnimationFrame(raf); if (snd) { snd.stop(); snd = null; } (V.videos || []).forEach(v => v.pause()); };
     P.seek = v => { const was = playing; P.pause(); t = Math.max(0, Math.min(V.total, v)); draw(); if (was) P.play(); else settle(); };
     P.toggle = () => playing ? P.pause() : P.play();
@@ -538,46 +587,77 @@ NC.video = (function () {
     const V = o.V, W = V.W, H = V.H, fps = Number(o.fps || 30), N = Math.max(1, Math.ceil(V.total * fps));
     const bps = Math.round(Math.min(W * H > 2100000 ? 45e6 : 16e6, Math.max(5e6, W * H * fps * 0.15)));  // 4K는 유튜브 권장(35~68Mbps)에 맞춰 상한 45Mbps
     await load(MUXER, () => !!window.Mp4Muxer);
-    const codec = await pickCodec(W, H, fps, bps); if (!codec) throw new Error('이 컴퓨터에서 H.264 인코더를 쓸 수 없습니다');
+    const codec = await pickCodec(W, H, fps, bps); if (!codec) throw Object.assign(new Error('이 컴퓨터에서 H.264 인코더를 쓸 수 없습니다'), { rec: true });
     let aOk = false; const hasA = !!(V.voices && V.voices.length);
     if (hasA) {
-      if (!window.AudioEncoder) throw new Error('소리 인코더 없음');
+      if (!window.AudioEncoder) throw Object.assign(new Error('소리 인코더 없음'), { rec: true });
       try { aOk = (await AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 192000 })).supported; } catch (e) { aOk = false; }
-      if (!aOk) throw new Error('이 브라우저는 AAC 소리 인코딩을 지원하지 않습니다');
+      if (!aOk) throw Object.assign(new Error('이 브라우저는 AAC 소리 인코딩을 지원하지 않습니다'), { rec: true });
     }
     const aBuf = hasA;
     const fileOut = !!(o.writable && Mp4Muxer.FileSystemWritableFileStreamTarget);  /* 긴 영상: 고른 파일에 바로 씀 (메모리에 몇 GB를 모으지 않음) */
     const target = fileOut ? new Mp4Muxer.FileSystemWritableFileStreamTarget(o.writable) : new Mp4Muxer.ArrayBufferTarget();
     const muxer = new Mp4Muxer.Muxer({ target, video: { codec: 'avc', width: W, height: H, frameRate: fps }, audio: aBuf ? { codec: 'aac', numberOfChannels: 2, sampleRate: 48000 } : undefined, fastStart: fileOut ? false : 'in-memory', firstTimestampBehavior: 'offset' });
-    let err = null; const aq = []; let ai = 0, aP = 0;
+    let err = null, lvNote = ''; const aq = []; let ai = 0, aP = 0;
     if (aBuf) {
       const ae = new AudioEncoder({ output: (c, m) => aq.push([c, m]), error: e => { err = e; } });
       ae.configure({ codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 192000 });
-      const ok = await mixVoices(V.voices, V.total, async (L, R, t0) => { const n = L.length, data = new Float32Array(n * 2); data.set(L, 0); data.set(R, n); const ad = new AudioData({ format: 'f32-planar', sampleRate: 48000, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(t0 * 1e6), data }); ae.encode(ad); ad.close(); if (ae.encodeQueueSize > 20) await new Promise(r => setTimeout(r, 0)); if (err) throw err; }, p => { if (o.onProgress) o.onProgress(p * 0.1, 0); }, o.cancelled);
+      let gain = 1; if (o.level) { const lm = NC.astream.loudMeter(); let lt = performance.now(); if (!(await mixVoices(V.voices, V.total, async (L, R) => { lm.push(L, R); if (performance.now() - lt > 60) { await new Promise(r => setTimeout(r, 0)); lt = performance.now(); } }, p => { if (o.onProgress) o.onProgress(p * 0.04, 0); }, o.cancelled))) { try { ae.close(); } catch (e) {} return null; }
+        const lv = lm.value(); if (isFinite(lv) && lv > -60) gain = Math.max(0.25, Math.min(4, Math.pow(10, (o.level - lv) / 20))); lvNote = isFinite(lv) ? ` · 소리 ${lv.toFixed(0)} → ${(lv + 20 * Math.log10(gain)).toFixed(0)} LUFS` : ''; }
+      const ok = await mixVoices(V.voices, V.total, async (L, R, t0) => { const n = L.length, data = new Float32Array(n * 2); data.set(L, 0); data.set(R, n); const ad = new AudioData({ format: 'f32-planar', sampleRate: 48000, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(t0 * 1e6), data }); ae.encode(ad); ad.close(); if (ae.encodeQueueSize > 20) await new Promise(r => setTimeout(r, 0)); if (err) throw err; }, p => { if (o.onProgress) o.onProgress((o.level ? 0.04 + p * 0.06 : p * 0.1), 0); }, o.cancelled, gain);
       if (!ok) { try { ae.close(); } catch (e) {} return null; }
       await ae.flush(); ae.close(); if (err) throw err; aP = 0.1;
     }
     const ve = new VideoEncoder({ output: (c, m) => { while (ai < aq.length && aq[ai][0].timestamp <= c.timestamp) { const [ac2, am] = aq[ai++]; muxer.addAudioChunk(ac2, am); } muxer.addVideoChunk(c, m); }, error: e => { err = e; } });
     ve.configure({ codec, width: W, height: H, bitrate: bps, framerate: fps, avc: { format: 'avc' }, latencyMode: 'quality' });
     const cv = o.canvas || document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d', { willReadFrequently: false });
-    const us = 1e6 / fps;
+    x.imageSmoothingQuality = 'high';  /* 4K 원본을 줄일 때 계단 무늬가 생기지 않게 */ V._noFast = new Set(); const pause0 = NC.astream.tick;
+    const us = 1e6 / fps; let tPrev = performance.now();
+    try {
     for (let i = 0; i < N; i++) {
       if (err) throw err;
       if (o.cancelled && o.cancelled()) { try { ve.close(); } catch (e) {} return null; }
-      const T = Math.min(i / fps, V.total - 0.001); if (V.videos && V.videos.length) await seekVideos(V, T); drawAt(x, V, T);
+      const T = Math.min(i / fps, V.total - 0.001); if (V.videos && V.videos.length) await frameVideos(V, T); drawAt(x, V, T);
       const fr = new VideoFrame(cv, { timestamp: Math.round(i * us), duration: Math.round(us) });
       ve.encode(fr, { keyFrame: i % (fps * 2) === 0 }); fr.close();
-      if (ve.encodeQueueSize > 6 || i % 10 === 0) { await new Promise(r => setTimeout(r, 0)); if (o.onProgress) o.onProgress(aP + i / N * (1 - aP), T); }
-      while (ve.encodeQueueSize > 12) await new Promise(r => setTimeout(r, 4));
+      if (ve.encodeQueueSize > 6 || i % 10 === 0) { await pause0(); if (performance.now() - tPrev > 100) { tPrev = performance.now(); await new Promise(r => setTimeout(r, 0)); } if (o.onProgress) o.onProgress(aP + i / N * (1 - aP), T); }
+      while (ve.encodeQueueSize > 12) await pause0();
     }
+    } finally { (V._vs || new Set()).forEach(L => { if (L._vs) L._vs.close(); L._vs = undefined; L.fr = null; }); V._vs = null; V.scenes.forEach(s9 => s9.layers.forEach(L => { if (L.vEl) { L._vs = undefined; L.fr = null; } })); (V.overlays || []).forEach(o9 => { if (o9.L) { o9.L._vs = undefined; o9.L.fr = null; } }); }
     await ve.flush(); ve.close(); if (err) throw err;
     while (ai < aq.length) { const [ac2, am] = aq[ai++]; muxer.addAudioChunk(ac2, am); }
     muxer.finalize();
     if (o.onProgress) o.onProgress(1, V.total);
     const prof = { '42': 'Baseline', '4d': 'Main', '64': 'High' }[codec.slice(5, 7)] || '', lvl = (parseInt(codec.slice(9, 11), 16) / 10).toFixed(1);
-    const note = `MP4 · H.264 ${prof} ${lvl} · ${W}×${H} · ${fps}fps · ${V.total.toFixed(1)}초${aBuf ? ' · 소리(AAC)' : ''}`;
+    const note = `MP4 · H.264 ${prof} ${lvl} · ${W}×${H} · ${fps}fps · ${V.total.toFixed(1)}초${aBuf ? ' · 소리(AAC)' : ''}${lvNote}`;
     if (fileOut) { await o.writable.close(); return { file: true, ext: 'mp4', note }; }
-    return { blob: new Blob([target.buffer], { type: 'video/mp4' }), ext: 'mp4', note };
+    let outB = target.buffer; if (aBuf) { try { const pr = await aacPriming(); if (pr > 0) outB = aacEdit(outB, pr) || outB; } catch (e) { console.warn('소리 맞춤 정보를 넣지 못했습니다', e); } }
+    return { blob: new Blob([outB], { type: 'video/mp4' }), ext: 'mp4', note };
+  }
+  /* AAC 인코더는 앞에 빈 표본(보통 2112개 = 44ms)을 덧붙임 — 얼마나인지 이 컴퓨터에서 한 번 재 봄('딱' 소리를 넣어 어디로 나오는지) */
+  let primP = null;
+  function aacPriming() { if (!primP) primP = aacPriming0().catch(() => 0); return primP; }
+  async function aacPriming0() {
+    const SR = 48000, N = 24000, at = 9600, d = new Float32Array(N * 2); for (let i = 0; i < 24; i++) { const s = Math.sin(i / 24 * Math.PI * 2) * 0.9; d[at + i] = s; d[N + at + i] = s; }
+    const ch = []; let cfg = null, bad = null; const ae = new AudioEncoder({ output: (c, m) => { if (m && m.decoderConfig) cfg = m.decoderConfig; ch.push(c); }, error: e => { bad = e; } }); ae.configure({ codec: 'mp4a.40.2', sampleRate: SR, numberOfChannels: 2, bitrate: 192000 });
+    const ad = new AudioData({ format: 'f32-planar', sampleRate: SR, numberOfFrames: N, numberOfChannels: 2, timestamp: 0, data: d }); ae.encode(ad); ad.close(); await ae.flush(); ae.close(); if (bad || !cfg) return 0;
+    let n = 0, pk = 0, pos = -1; const dec = new AudioDecoder({ output: a => { const f = new Float32Array(a.numberOfFrames); a.copyTo(f, { planeIndex: 0, format: 'f32-planar' }); a.close(); f.forEach((q, i) => { if (Math.abs(q) > pk) { pk = Math.abs(q); pos = n + i; } }); n += f.length; }, error: e => { bad = e; } }); dec.configure(cfg); ch.forEach(c => dec.decode(c)); await dec.flush(); dec.close();
+    const pr = pos - at - 6; if (bad || pk < 0.2 || pr < 300 || pr > 4000) return 0; return [1024, 1600, 2048, 2112, 2624].find(q => Math.abs(q - pr) < 48) || pr;
+  }
+  /* 소리 트랙에 '앞 n개 표본은 건너뛰기'(edts/elst)와 미리 굴리기 표시(sgpd/sbgp roll)를 적음 — 재생기가 소리를 그림과 딱 맞춤 */
+  function aacEdit(ab, prim) {
+    const b = new Uint8Array(ab), dv = new DataView(ab), tp = p => String.fromCharCode(b[p + 4], b[p + 5], b[p + 6], b[p + 7]);
+    const kids = (s, e) => { const o = []; let p = s; while (p + 8 <= e) { let z = dv.getUint32(p); if (z === 1) z = dv.getUint32(p + 8) * 4294967296 + dv.getUint32(p + 12); else if (z === 0) z = e - p; if (z < 8) break; o.push({ t: tp(p), s: p, e: p + z }); p += z; } return o; };
+    const top = kids(0, b.length), moov = top.find(q => q.t === 'moov'), mdat = top.find(q => q.t === 'mdat'); if (!moov || !mdat) return null; const front = moov.s < mdat.s, mk = kids(moov.s + 8, moov.e), mvhd = mk.find(q => q.t === 'mvhd'), traks = mk.filter(q => q.t === 'trak'); if (!mvhd) return null;
+    const in1 = (p, t) => kids(p.s + 8, p.e).find(q => q.t === t);
+    let A = null; for (const t of traks) { const md = in1(t, 'mdia'), h = md && in1(md, 'hdlr'); if (h && String.fromCharCode(...b.slice(h.s + 16, h.s + 20)) === 'soun') A = t; } if (!A || in1(A, 'edts')) return null;
+    const tk = in1(A, 'tkhd'), md = in1(A, 'mdia'), mi = in1(md, 'minf'), st = in1(mi, 'stbl'), sz = in1(st, 'stsz'); if (!tk || !st || !sz) return null; const n = dv.getUint32(sz.s + 16);
+    const v1 = b[tk.s + 8] === 1; const dur = v1 ? dv.getUint32(tk.s + 8 + 4 + 8 + 8 + 4 + 4 + 4) : dv.getUint32(tk.s + 8 + 4 + 4 + 4 + 4 + 4);
+    const ed = new DataView(new ArrayBuffer(36)), put = (d, p, s) => { for (let i = 0; i < 4; i++) d.setUint8(p + i, s.charCodeAt(i)); }; ed.setUint32(0, 36); put(ed, 4, 'edts'); ed.setUint32(8, 28); put(ed, 12, 'elst'); ed.setUint32(16, 0); ed.setUint32(20, 1); ed.setUint32(24, dur); ed.setInt32(28, prim); ed.setInt16(32, 1); ed.setInt16(34, 0);
+    const sg = new DataView(new ArrayBuffer(54)); sg.setUint32(0, 26); put(sg, 4, 'sgpd'); sg.setUint32(8, 1 << 24); put(sg, 12, 'roll'); sg.setUint32(16, 2); sg.setUint32(20, 1); sg.setInt16(24, -1); sg.setUint32(26, 28); put(sg, 30, 'sbgp'); sg.setUint32(34, 0); put(sg, 38, 'roll'); sg.setUint32(42, 1); sg.setUint32(46, n); sg.setUint32(50, 1);
+    const tot = 90; if (front) for (const t of traks) { const s9 = in1(in1(in1(t, 'mdia'), 'minf'), 'stbl'), c = in1(s9, 'stco'), c6 = in1(s9, 'co64'); if (c) { const k = dv.getUint32(c.s + 12); for (let j = 0; j < k; j++) { const q = c.s + 16 + j * 4; dv.setUint32(q, dv.getUint32(q) + tot); } } else if (c6) { const k = dv.getUint32(c6.s + 12); for (let j = 0; j < k; j++) { const q = c6.s + 16 + j * 8, v9 = dv.getUint32(q) * 4294967296 + dv.getUint32(q + 4) + tot; dv.setUint32(q, Math.floor(v9 / 4294967296)); dv.setUint32(q + 4, v9 >>> 0); } } }
+    [[moov, 90], [A, 90], [md, 54], [mi, 54], [st, 54]].forEach(([q, a]) => dv.setUint32(q.s, q.e - q.s + a));
+    const out = new Uint8Array(b.length + tot); out.set(b.subarray(0, tk.e), 0); out.set(new Uint8Array(ed.buffer), tk.e); out.set(b.subarray(tk.e, st.e), tk.e + 36); out.set(new Uint8Array(sg.buffer), st.e + 36); out.set(b.subarray(st.e), st.e + 90); return out.buffer;
   }
 
   /* ---------- 여러 트랙(영상+소리) 조각난 MP4 → 일반 MP4 ----------
@@ -668,5 +748,5 @@ NC.video = (function () {
     let n = 0; list.slice(0, 8).forEach((u, k) => { const an = { t: u.t, d: Math.round(0.18 * k * 100) / 100, s: 0.7 }; u.els.forEach(e => { e.anim = Object.assign({}, an); n++; }); });
     return n;
   }
-  return { trans, TRANS_CATS, TRANS_DIRS, TRANS_NOTE, TRANS_MIX, vkAt, ANIMS, TEXT_ANIMS, OUTS, LOOPS, KBS, CAMS, TRANS, DEF, outSize, build, timing, setFin, finalTotal, trackEnd, drawAt, sceneStarts, at, player, record, encode, canFast, setTimes, voiceX, decode, peaks, hasAnim, moves, autoAnimate, defragMulti, ctx, schedule, scheduleSfx, playVoices, mixVoices, syncVideos, seekVideos, CAP_STYLES, drawCaption };
+  return { note: NOTE, limiter, mixVoices, aacPriming, aacEdit, trans, TRANS_CATS, TRANS_DIRS, TRANS_NOTE, TRANS_MIX, vkAt, ANIMS, TEXT_ANIMS, OUTS, LOOPS, KBS, CAMS, TRANS, DEF, outSize, build, timing, setFin, finalTotal, trackEnd, drawAt, sceneStarts, at, player, record, encode, canFast, setTimes, voiceX, decode, peaks, hasAnim, moves, autoAnimate, defragMulti, ctx, schedule, scheduleSfx, playVoices, mixVoices, syncVideos, seekVideos, CAP_STYLES, drawCaption };
 })();

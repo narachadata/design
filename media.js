@@ -50,8 +50,12 @@ NC.media = (function () {
       if (p !== 'granted' && ask) p = await rec.handle.requestPermission({ mode: 'read' });
       if (p !== 'granted') return { needPerm: true, name: rec.name };
       const f = await rec.handle.getFile(); urls.set(id, URL.createObjectURL(f)); return { url: urls.get(id) };
-    } catch (e) { return { missing: true, err: e.message }; }
+    } catch (e) { if (e && (e.name === 'SecurityError' || e.name === 'NotAllowedError')) return { needPerm: true, name: rec.name }; return { missing: true, err: e.message }; }  /* 누름 없이 물으면 크롬이 거절함 — 원본이 없는 것이 아님 */
   }
+  /* 아직 읽기 허락을 안 받은 원본인지 */
+  async function needs(id) { if (urls.has(id)) return false; const rec = await tx('readonly', s => s.get(id)); if (!rec || rec.blob || !rec.handle) return false; try { return await rec.handle.queryPermission({ mode: 'read' }) !== 'granted'; } catch (e) { return false; } }
+  /* 허락 받기(단추를 누른 흐름 안에서): 되면 true */
+  async function grant(id) { const rec = await tx('readonly', s => s.get(id)); if (!rec || !rec.handle) return true; try { if (await rec.handle.queryPermission({ mode: 'read' }) === 'granted') return true; return await rec.handle.requestPermission({ mode: 'read' }) === 'granted'; } catch (e) { return false; } }
   /* 이 PC에 원본이 정말 있는지: 목록에 있어도 파일을 옮기거나 지웠으면 없음(허락을 아직 안 받은 것은 있는 것으로 봄) */
   async function alive(id) { const rec = await tx('readonly', s => s.get(id)); if (!rec) return false; if (rec.blob || !rec.handle) return !!rec.blob; try { if (await rec.handle.queryPermission({ mode: 'read' }) !== 'granted') return true; await rec.handle.getFile(); return true; } catch (e) { return !(e && e.name === 'NotFoundError'); } }
   /* 보관함 썸네일: 문서가 아니라 이 PC의 기록에만 */
@@ -64,6 +68,13 @@ NC.media = (function () {
   async function relink(id, accept, ok) {
     if (window.showOpenFilePicker) { const [h] = await window.showOpenFilePicker({ multiple: false }); if (ok && !(await ok(h.name))) throw abort(); return addHandle(h, id); }
     return new Promise((res, rej) => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept || ''; i.onchange = async () => { const f = i.files[0]; if (!f) { rej(abort()); return; } try { if (ok && !(await ok(f.name))) { rej(abort()); return; } res(await addFile(f, id)); } catch (e) { rej(e); } }; i.click(); });
+  }
+
+  /* 폴더 하나를 골라 이름·크기가 같은 파일을 찾아 한꺼번에 연결 (하위 폴더까지) */
+  async function relinkDir(want, tick) {
+    const dir = await window.showDirectoryPicker({ mode: 'read' }), left = new Map(want.map(w => [w.id, w])), got = []; let n = 0;
+    const walk = async (h, depth) => { for await (const e of h.values()) { if (!left.size || n > 20000) return; if (e.kind === 'directory') { if (depth < 6 && !/^[.$]/.test(e.name)) await walk(e, depth + 1).catch(() => {}); continue; } n++; if (tick && n % 50 === 0) tick(n); const c = [...left.values()].filter(w => String(w.name).normalize('NFC') === e.name.normalize('NFC')); if (!c.length) continue; const f = await e.getFile().catch(() => null); if (!f) continue; for (const w of c) if (!w.size || w.size === f.size) { await addHandle(e, w.id); left.delete(w.id); got.push(w.id); } } };
+    await walk(dir, 0); return got;
   }
 
   /* ---------- ② 기본 소리 (합성) ---------- */
@@ -164,7 +175,7 @@ NC.media = (function () {
   const fileC = new Map();  // m:아이디 → File (handle.getFile()은 부를 때마다 새 File이라 캐시가 안 맞음)
   async function blobOf(ref, ask) { if (fileC.has(ref)) return fileC.get(ref); const f = await blobOf0(ref, ask); if (ref.startsWith('m:')) fileC.set(ref, f); return f; }
   async function blobOf0(ref, ask) {
-    if (ref.startsWith('m:')) { const rec = await tx('readonly', st => st.get(ref.slice(2))); if (!rec) { const e = new Error('이 PC에 원본이 없습니다'); e.code = 'missing'; throw e; } if (rec.blob) return rec.blob; let p = await rec.handle.queryPermission({ mode: 'read' }); if (p !== 'granted' && ask) p = await rec.handle.requestPermission({ mode: 'read' }); if (p !== 'granted') { const e = new Error(`"${rec.name}" 원본을 읽으려면 허락이 필요합니다`); e.code = 'perm'; throw e; } return rec.handle.getFile(); }
+    if (ref.startsWith('m:')) { const rec = await tx('readonly', st => st.get(ref.slice(2))); if (!rec) { const e = new Error('이 PC에 원본이 없습니다'); e.code = 'missing'; throw e; } if (rec.blob) return rec.blob; let p = await rec.handle.queryPermission({ mode: 'read' }); if (p !== 'granted' && ask) p = await rec.handle.requestPermission({ mode: 'read' }).catch(() => 'prompt'); if (p !== 'granted') { const e = new Error(`"${rec.name}" 원본을 읽으려면 허락이 필요합니다`); e.code = 'perm'; throw e; } return rec.handle.getFile(); }
     if (ref.startsWith('shared:')) { const path = ref.slice(7), sub = path.slice(0, path.indexOf('/')), name = path.slice(path.indexOf('/') + 1); const d = await shareDir(sub, false); return (await d.getFileHandle(name)).getFile(); }
     return (await fetch(ref)).blob();
   }
@@ -172,5 +183,5 @@ NC.media = (function () {
   /* 소리 더하기(vsounds.js): 합성 부품을 내주고, 목록·만드는 법을 받음 */
   const kit = { SR, NOTE, env, tone, noise, noiseBuf, master };
   function addSounds(list, syn) { list.forEach(s => { if (!SOUNDS.some(q => q.id === s.id)) SOUNDS.push(s); }); Object.assign(SYN, syn); }
-  return { kit, addSounds, pick, addFile, addHandle, file, has, thumb, setThumb, alive, relink, list, remove, SOUNDS, render, listShared, sharedURL, share, saveResult, urlOf, audio, isLocal, blobOf };
+  return { needs, grant, kit, addSounds, pick, addFile, addHandle, file, has, thumb, setThumb, alive, relink, relinkDir, list, remove, SOUNDS, render, listShared, sharedURL, share, saveResult, urlOf, audio, isLocal, blobOf };
 })();
