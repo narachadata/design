@@ -11,7 +11,7 @@ NC.store = (function () {
   /* 브라우저가 공간이 모자랄 때 이 사이트 자료를 마음대로 지우지 않도록 영구 보관 요청(한 번) */
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => { if (!p) navigator.storage.persist().catch(() => {}); }).catch(() => {}); } catch (e) {}
 
-  const state = { handle: null, fileName: '', lastMod: 0, dirty: false, saving: false, supported: !!window.showSaveFilePicker };
+  const state = { ep: 0 /* 다른 문서로 넘어간 횟수 */, handle: null, fileName: '', lastMod: 0, dirty: false, saving: false, supported: !!window.showSaveFilePicker };
   const TYPES = [{ description: '디자인 공방 문서', accept: { 'application/json': ['.json'] } }];
 
   async function connectNew(doc) {
@@ -25,9 +25,7 @@ NC.store = (function () {
   async function openExisting() {
     if (!state.supported) return null;
     const [h] = await window.showOpenFilePicker({ types: TYPES, multiple: false });
-    state.handle = h; state.fileName = h.name;
-    await idbSet('fileHandle', h);
-    return readFile();
+    return openHandle(h);
   }
   async function reconnect() {
     try {
@@ -84,11 +82,12 @@ NC.store = (function () {
   function lostEls(j, doc) { const have = new Set(); (doc.pages || []).forEach(p => (p.els || []).forEach(e => have.add(e.id))); return (j.pages || []).some(p => (p.els || []).some(e => !have.has(e.id))); }
   async function writeFile(doc) {
     if (!state.handle || state.saving || state.conflict) return false;
-    state.saving = true;
+    state.saving = true; const h0 = state.handle, ep = state.ep;  /* 저장하는 사이 다른 문서를 열어도 이 문서의 파일에만 씀 (12/10) */
     try {
-      const f0 = await state.handle.getFile();
+      const f0 = await h0.getFile(); if (state.ep !== ep) return false;
       if (state.lastMod && f0.lastModified !== state.lastMod) { /* 시계가 어긋난 PC·늦게 도착한 판도 알아채도록 '달라졌으면' 내용 확인 */
         let j = null, rerr = null; try { j = JSON.parse(await f0.text()); } catch (e) { if (e && e.name !== 'SyntaxError') rerr = e; }
+        if (state.ep !== ep) return false;
         if (!j && rerr) return { retry: true };  /* 잠깐 못 읽음(다른 PC 사진을 아직 못 받음·인터넷·로그인) — 덮지 않고 다시, 충돌 사본은 만들지 않음 (11/25 점검) */
         if (!j) { /* 동기화 중이라 덜 받은 파일일 수 있음: 덮어쓰지 않고 잠시 뒤 다시. 4번째에 이 PC 작업을 충돌 사본으로 한 번 보관(예전엔 4번째에 덮어씀) */
           if (++state.retries === 4) { try { await keepLocal(doc, pcName() + ' 저장 대기 — 연결된 파일을 읽지 못함'); } catch (e) {} }  /* 11/27: 드라이브 사본 파일 대신 */
@@ -99,12 +98,13 @@ NC.store = (function () {
       const seq = state.seq, saveId = rid(), lineage = [saveId].concat(state.lineage).slice(0, 60);
       if (!doc.docId) doc.docId = rid(); // 버전 기록을 묶는 문서 번호 (이름을 바꾸거나 옮겨도 그대로)
       const gone = goneNow(doc); state.gone = gone; const text = JSON.stringify(Object.assign({}, doc, { saveId, lineage, savedBy: pcName(), pcId: pc().id, savedAt: Date.now() }, gone.length ? { gone } : {}));
-      const w = await state.handle.createWritable();
+      const hw = state.handle, w = await hw.createWritable();  /* 같은 문서를 옮기거나 이름만 바꾼 것(손잡이만 바뀜)은 그대로 이어 저장 */
       await w.write(text);
       await w.close();
+      if (state.ep !== ep) return false;
       if (Date.now() - (state.lastSnap || 0) > SNAP_EVERY) { state.lastSnap = Date.now(); snapshot(doc.docId, text).catch(() => {}); }
       state.lastSaveId = saveId; state.lineage = lineage; state.retries = 0; keepBase(doc.docId); remember(Object.assign({}, doc, { saveId, lineage, assets: undefined }, gone.length ? { gone } : {}));
-      const f = await state.handle.getFile(); state.lastMod = f.lastModified; if (state.seq === seq) state.dirty = false;
+      const f = await (state.ep === ep ? state.handle : hw).getFile(); if (state.ep !== ep) return false; state.lastMod = f.lastModified; if (state.seq === seq) state.dirty = false;
       return true;
     } finally { state.saving = false; }
   }
@@ -159,7 +159,7 @@ NC.store = (function () {
     if (j.assetRefs) { j.assets = {}; let ad = null; try { ad = await (await snapDir(docId || j.docId, false)).getDirectoryHandle('그림'); } catch (e) {} for (const k of j.assetRefs) { try { const tx = await (await (await ad.getFileHandle(k + '.txt')).getFile()).text(); if (tx) j.assets[k] = tx; } catch (e) {} }  /* 빈 조각은 건너뜀 — 되살릴 때 지금 문서의 같은 그림을 씀 */ delete j.assetRefs; }
     return j;
   }
-  async function disconnect() { state.handle = null; state.fileName = ''; state.lastMod = 0; adopt(null); await idbDel('fileHandle'); }
+  async function disconnect() { state.ep++; state.handle = null; state.fileName = ''; state.lastMod = 0; adopt(null); await idbDel('fileHandle'); }
   // 다른 PC(동기화 폴더)에서 파일이 바뀌었는지 확인
   async function checkExternal() {
     if (!state.handle || state.saving || state.conflict) return null;
@@ -282,7 +282,12 @@ NC.store = (function () {
     return out.sort((a, b) => b.lastModified - a.lastModified);
   }
   async function inFolder(h) { if (!state.dir || !h) return false; try { return !!(await state.dir.resolve(h)); } catch (e) { return false; } }
-  async function openHandle(h) { state.handle = h; state.fileName = h.name; await idbSet('fileHandle', h); return readFile(); }
+  /* 12/10 점검(데이터 보호): 예전엔 새 파일을 「연결」부터 하고 내용을 받아서, 받는 몇 초 사이 앞 문서의 자동 저장이 새 파일에 쓰이거나(덮어씀·가짜 충돌 사본), 받기에 실패하면 앞 문서가 엉뚱한 파일에 이어진 채 남았음
+     → 다 읽고 문서가 맞는지 본 다음 한 번에 연결 */
+  async function openHandle(h) {
+    const f = await h.getFile(), j = JSON.parse(await f.text()); if (!j || !j.pages) throw new Error('문서 형식이 아닙니다'); if (j.v !== 2) throw new Error('이 프로그램의 문서 파일이 아닙니다');
+    state.ep++; state.handle = h; state.fileName = h.name; state.lastMod = f.lastModified; adopt(j); idbSet('fileHandle', h).catch(() => {}); return j;
+  }
   // 현재 문서를 폴더에 새 파일로 저장하고 연결 (이름이 겹치면 번호를 붙임)
   async function uniqueName(title, dir) {
     if (isDrive() && window.NC && NC.gdrive && NC.gdrive.fresh) { try { await NC.gdrive.fresh(); } catch (e) {} }  /* 11/26 데이터 조: 다른 PC가 몇 초 전에 만든 같은 이름을 못 보던 것 — 새 이름 정하기 직전에 드라이브 목록을 새로 */
@@ -298,7 +303,7 @@ NC.store = (function () {
     return h;
   }
   async function saveIntoFolder(doc, path) {
-    const dir = path && path.length ? await dirAt(path) : state.dir;
+    const dir = path && path.length ? await ensureDir(path) : state.dir;  /* 폴더(소식지 등)가 아직 없으면 만듦 — 첫 소식지 파일이 저장되지 않던 것 (12/10) */
     const h = await dir.getFileHandle(await uniqueName(doc.name, dir), { create: true });
     state.handle = h; state.fileName = h.name; state.lastMod = 0; await idbSet('fileHandle', h);
     await writeFile(doc);

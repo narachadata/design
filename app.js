@@ -321,11 +321,12 @@ async function loadDoc(j, from, quiet) {
   if (doc.book && doc.book.bookMode && BK() && doc.pages.some(p => p.els.some(e => e.flowFrame && !(e.html && e.htmlFor === e.text)))) setTimeout(() => BK().flow({ quiet: true }), 300); /* 도서: 서식이 빠진 본문 상자(예전 저장본)는 원고로 다시 흘림 */
   if ($('#dlPanel')) setTimeout(() => { if ($('#dlPanel')) renderDownload(); }, 0);
   liveAssetKeys.clear(); Object.keys(doc.assets || {}).forEach(k => liveAssetKeys.add(k));
+  if (newsMode && !doc.newsIssue && (!doc.docId || doc.docId !== prev9)) newsLeave();  /* 12/10 팀장님: 소식지를 열어 둔 채 다른 파일을 열면 소식지 화면이 남아 소식지 파일로 되돌아가던 것 → 편집 화면으로 */
   if (!newsMode && (!prev9 || doc.docId !== prev9)) vDocEnter();  /* 영상 문서를 열면 영상 편집 화면으로, 다른 문서를 열면 평소 화면으로 */
   tabDocMark(); renderAll(); vModeSync(); if (from) toast(from);
   checkMedia(!quiet);
-  if (newsMode && newsWin && !nwfBusy) { const w = newsWin; setTimeout(() => { if (newsMode && newsWin === w) nwfBind(w); }, 0); }
-  else if (!newsMode && !nwfBusy && doc.newsIssue) { const d0 = doc; nwfPrefer = true; setTimeout(() => { if (doc !== d0 || newsMode) { nwfPrefer = false; return; } sideTab = 'news'; renderRail(); renderSide(); setNewsMode(true); }, 0); }  /* 11/30 팀장님: 소식지 마법사로 작업한 파일(공방으로 보내기 전)을 열면 마법사에서 그 내용으로 */  /* 소식지 내용 채우기 중에 다른 문서를 열면 그 문서(호)에 다시 맞춤 */
+  if (newsMode && newsWin && !nwfBusy && doc.newsIssue) { const w = newsWin; setTimeout(() => { if (newsMode && newsWin === w) nwfBind(w); }, 0); }
+  else if (!newsMode && doc.newsIssue) { const d0 = doc, go = n => { if (doc !== d0 || newsMode) { if (!nwfBusy) nwfPrefer = false; return; } if (nwfBusy && n < 200) { setTimeout(() => go(n + 1), 300); return; } nwfPrefer = true; sideTab = 'news'; renderRail(); renderSide(); setNewsMode(true); }; setTimeout(() => go(0), 0); }  /* 11/30 팀장님: 소식지 마법사로 작업한 파일(공방으로 보내기 전)을 열면 마법사에서 그 내용으로 */  /* 소식지 내용 채우기 중에 다른 문서를 열면 그 문서(호)에 다시 맞춤 */
 }
 let trashWarned = '';
 async function checkTrashed() {  /* 11/26 데이터 조: 열어 둔 문서를 다른 PC가 휴지통에 넣으면 알림 + 되살리기 (모르고 휴지통 안 파일에 계속 저장하던 것) */
@@ -340,7 +341,7 @@ async function checkTrashed() {  /* 11/26 데이터 조: 열어 둔 문서를 �
 async function checkExternalChange() {
   try { await checkTrashed(); } catch (e) {}
   const st = store.state; if (st.conflict || editing || $('#cellEd') || drag) return;
-  const ch = await store.checkExternal(); if (!ch) return;
+  const hd0 = st.handle, ch = await store.checkExternal(); if (!ch || st.handle !== hd0) return;  /* 읽는 사이 다른 문서를 열었으면 그만 (12/10) */
   let j; try { j = JSON.parse(ch.text); } catch (e) { return; } // 동기화 중인 파일: 다음에 다시 확인
   if ((j.saveId || '') === st.lastSaveId) { st.lastMod = ch.file.lastModified; return; } // 내용은 그대로(시각만 바뀜)
   if (NC.live.peers() && sameDoc(j, doc)) { st.lastMod = ch.file.lastModified; store.adopt(j); Object.keys(j.assets || {}).forEach(k => liveAssetKeys.add(k)); if (NC.live.fromFile(j)) { st.dirty = false; setStatus(`${j.savedBy || '다른 PC'}가 파일에 저장함 ${tnow()} · ${store.state.fileName}`); updateSaveBadge(); } return; } // 실시간으로 이미 같은 내용: 그림만 보충
@@ -409,8 +410,9 @@ async function afterFolderReady(opts) {
   await store.saveIntoFolder(doc); setStatus(`파일에 저장됨 ${tnow()} · ${store.state.fileName}`);
 }
 async function openFolderDoc(h, msg) {
-  keepCurrentDoc.kept = ''; if (!(await keepCurrentDoc())) return; const kept = keepCurrentDoc.kept; /* 파일에 저장하거나(실패하면) 직전 문서로 보관 — 저장하지 않은 새 문서가 말없이 사라지지 않게 */
-  const j = await store.openHandle(h); await loadDoc(j, (msg || `"${h.name}"를 열었습니다`) + (kept ? ` — 저장하지 않은 "${kept}"는 저장 ▾ → 직전 문서 되살리기에 보관했습니다` : '')); warnIfRecentOther(j); updateSaveBadge(); setStatus(`연결된 파일: ${store.state.fileName}`);
+  setStatus('파일을 여는 중…'); try { await (await h.getFile()).text(); } catch (e) { setStatus(''); throw e; }  /* 12/10: 먼저 다 받아 둠 — 받지 못하면 지금 문서는 그대로, 받는 사이 고친 것은 바로 아래에서 저장 */
+  keepCurrentDoc.kept = ''; if (!(await keepCurrentDoc())) { setStatus(''); return; } const kept = keepCurrentDoc.kept; /* 파일에 저장하거나(실패하면) 직전 문서로 보관 — 저장하지 않은 새 문서가 말없이 사라지지 않게 */
+  const j = await store.openHandle(h); if (newsMode && !j.newsIssue) newsLeave(); await loadDoc(j, (msg || `"${h.name}"를 열었습니다`) + (kept ? ` — 저장하지 않은 "${kept}"는 저장 ▾ → 직전 문서 되살리기에 보관했습니다` : '')); warnIfRecentOther(j); updateSaveBadge(); setStatus(`연결된 파일: ${store.state.fileName}`);
 }
 async function registerDocFonts() { for (const f of doc.fonts) { try { const ff = new FontFace(f.family, `url(${f.data})`); await ff.load(); document.fonts.add(ff); } catch (e) {} } }
 // 웹폰트(배민체·지마켓 산스 등): 파일을 복사하지 않고 공개 웹폰트 주소에서 불러옴. 쓰는 순간에만 내려받음
@@ -2140,9 +2142,9 @@ async function nwfFind(ym) {
 async function nwfOpenFile(w, ym) {
   const name = nwfName(ym), mate = !!(doc.news && doc.news.ym === ym && !doc.newsIssue), empty = mate || (!doc.pages.some(p => p.els.length) && !doc.newsIssue && !store.state.handle);   /* mate: 이 호를 공방으로 가져온 디자인 문서 — 묻지 않고 소식지 파일로 넘어감(디자인 다듬기를 누르면 돌아옴) */
   if (mate && doc.docId) nwfMateSet(ym, doc.docId);
-  setStatus(`「${name}」 파일을 찾는 중…`);
+  setStatus(`「${name}」 파일을 찾는 중…`); const id0 = doc.docId;
   let hit = null; try { hit = await nwfFind(ym); } finally { setStatus(''); }
-  if (newsWin !== w) return false;
+  if (newsWin !== w || !newsMode || doc.docId !== id0) return false;  /* 찾는 사이 다른 문서를 열었으면 그대로 둠 */
   if (hit && hit.unknown) { toast(`구글 드라이브를 확인하지 못해 「${name}」 파일을 열거나 만들지 않았습니다 — 위쪽 저장(구름) 단추에서 구글 로그인을 다시 하거나 인터넷을 확인한 뒤 내용 채우기를 다시 눌러 주세요 (지금 고치는 것은 이 PC에 저장됩니다)`, true); return false; }
   if (hit && doc.docId && hit.j.docId === doc.docId) { /* 지금 연 문서가 바로 그 파일 */ }
   else if (hit) {
@@ -2409,6 +2411,13 @@ function newsReapplyGuard(w) {
   }, true);
   const st = d.getElementById('applyState'); if (st) new w.MutationObserver(upd).observe(st, { childList: true, subtree: true, characterData: true });
   w.__ncAppliedUpd = upd; upd();
+}
+// 다른 문서를 열어 소식지 화면에서 나감 — 소식지 내용은 여는 쪽(keepCurrentDoc)이 이미 저장함. 새 문서에는 소식지 내용을 저절로 넣지 않음(newsSync 안 부름)
+function newsLeave() {
+  clearTimeout(nwfT); nwfT = 0; nwfBound = null; nwfPrefer = false;
+  newsMode = false; newsMakeView(false); $('#stage').classList.remove('newsmode'); zoom = 0;
+  if (sideTab === 'news') { sideTab = 'pages'; renderRail(); renderSide(); }
+  setTimeout(() => { if (!newsMode) { fitCanvas(); renderInspector(); } }, 0);
 }
 function setNewsMode(on) {
   const was = newsMode;
@@ -7031,7 +7040,10 @@ async function stashPrev(d) { /* 다른 문서(지금 화면이 아닌 것)를 �
 const docHas = d => !!d && ((d.pages || []).some(p => p.els && p.els.length) || !!d.newsIssue || (d.tracks || []).some(t => (t.items || []).length) || !!(d.audio && d.audio.src) || Object.keys(d.media || {}).length > 0);   /* 12/1 점검: 소식지 파일(쪽은 비고 내용 칸만)도 내용 있는 문서로 */
 async function keepCurrentDoc() {
   try { flushNudge(); } catch (e) {}
-  try { if (nwfT) nwfFlush(); } catch (e) {}
+  if (newsMode && newsWin && newsWin.TV && newsWin.TV.busy) { toast('TV 영상을 녹화하는 중입니다 — 끝난 뒤에 다른 파일을 열어 주세요(화면을 숨기면 영상이 멈춥니다)', true); return false; }
+  try { if (nwfBound && newsMode && newsWin && Date.now() - nwfEdT < 5000 && typeof newsWin.readInputs === 'function' && !newsIsStale(newsWin)) newsWin.readInputs(); } catch (e) { console.warn(e); }  /* 막 친 글자까지 — 엔진이 칸을 읽기(0.6초 뒤) 전에 다른 파일을 열어도 */
+  try { if (nwfT || nwfBound) nwfFlush(); } catch (e) {}
+  if (doc && doc.newsIssue) for (let i = 0; store.state.saving && i < 80; i++) await new Promise(r => setTimeout(r, 100));  /* 소식지를 저장하는 중이면 끝난 뒤 나머지를 저장 */
   if (store.state.handle) {
     if (!store.state.dirty) return true;  // 이미 파일에 저장됨
     if (!store.state.needPerm) { clearTimeout(fileTimer); if (await saveFileNow()) return true; }
@@ -7068,7 +7080,7 @@ async function closeDoc() {
   setStatus('문서를 닫는 중…');
   if (!(await keepCurrentDoc())) { setStatus(''); return; }
   const saved = !!store.state.handle && !store.state.dirty;
-  await store.disconnect(); clearTimeout(fileTimer);
+  await store.disconnect(); clearTimeout(fileTimer); if (newsMode) newsLeave();  /* 소식지를 닫으면 소식지 화면도 닫음 */
   doc = newDoc(); doc.docId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); hist = []; histMeta = []; hptr = -1; cur = 0; sel = []; $('#pname').value = doc.name; commit(); store.state.dirty = false;
   renderAll(); updateSaveBadge(); sideTab = 'tpl'; renderRail(); renderSide(); fitCanvas && fitCanvas();
   setStatus(''); toast(saved || hadFile ? `「${name}」${eul(name)} 저장하고 닫았습니다 — 다시 열려면 내 드라이브에서` : has ? `「${name}」을(를) 닫았습니다 — 저장 ▾ → 「직전 문서 되살리기」로 다시 열 수 있습니다` : `「${name}」을(를) 닫았습니다`);
