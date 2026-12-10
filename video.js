@@ -70,11 +70,10 @@ NC.video = (function () {
         layers.push(L);
       }
       if (P.top.length) layers.push({ cv: cvs[cvs.length - 1], ox: 0, oy: 0 });
-      const tr = pg.vtrans || V.trans, turn = tr === 'none' ? 0 : Number(pg.vturn || V.turn);
-      scenes.push({ dur: tm.list[pi].dur, trans: tr, tdir: pg.vtrans ? (pg.vdir || '') : (V.tdir || ''), turn, layers, bg: pg.bg || '#ffffff', cam: typeof pg.vcam === 'string' ? (pg.vcam !== 'none' && pg.vcam ? { t: pg.vcam, a: Number(pg.vcamA || 0.06), p: pg.vcamP } : null) : (has(pg.vcam) ? Object.assign({}, pg.vcam, { p: pg.vcamP }) : null) });
+      const tr = pg.vtrans || V.trans, turn = tm.list[pi].turn;
+      scenes.push({ dur: tm.list[pi].dur, xt: tm.list[pi].xt, xo: tm.list[pi].xo, hi: 0, ho: 0, trans: tr, tdir: pg.vtrans ? (pg.vdir || '') : (V.tdir || ''), turn, layers, bg: pg.bg || '#ffffff', cam: typeof pg.vcam === 'string' ? (pg.vcam !== 'none' && pg.vcam ? { t: pg.vcam, a: Number(pg.vcamA || 0.06), p: pg.vcamP } : null) : (has(pg.vcam) ? Object.assign({}, pg.vcam, { p: pg.vcamP }) : null) });
     }
-    if (!V.loop && scenes.length) scenes[scenes.length - 1].turn = 0; // 마지막 장면은 넘김 없이 끝
-    const videos = []; scenes.forEach(sc => sc.layers.forEach(L => { if (L.vEl) videos.push(L.vEl); }));
+    halves(scenes); const videos = []; scenes.forEach(sc => sc.layers.forEach(L => { if (L.video) L.video.sc = sc; if (L.vEl) videos.push(L.vEl); }));
     return { scenes, videos, W, H, loop: V.loop, total: tm.total };
   }
   // 장면 시간표 (타임라인·미리보기·저장이 같은 규칙): pages=[{pg,i}] → [{pg,i,t0,dur,turn,trans}], total
@@ -90,8 +89,10 @@ NC.video = (function () {
     const V = Object.assign({}, DEF, doc.video || {}); let t = 0, open = false; const r2 = x => Math.round(x * 100) / 100;
     const list = pages.map(({ pg, i }, k) => { const tr = pg.vtrans || V.trans, last = k === pages.length - 1, turn = tr === 'none' || (last && !V.loop) ? 0 : Number(pg.vturn || V.turn), fixed = Number(pg.vdur) > 0; let dur = Number(pg.vdur || V.dur);
       if (V.lenOpen && !fixed) { const q = sceneNeed(pg); dur = r2(q.v > 0.3 ? q.v : Math.max(Number(V.dur) || 5, q.a)); if (last) { const te = trackEnd(doc) - t; let fin = Math.max(q.v, te, 0); fin = fin > 0.3 ? Math.max(fin, q.a) : dur; open = true; dur = r2(FIN == null ? Math.max(30, fin + 15) : fin); } }
-      if (last && typeof FIN === 'number' && FIN - t - turn >= 0.3) dur = r2(FIN - t - turn);
-      const r = { pg, i, t0: t, dur, turn, trans: tr, free: !!(V.lenOpen && !fixed) }; t += dur + turn; return r; });
+      { const gp = V.xover ? 0 : turn; if (last && typeof FIN === 'number' && FIN - t - gp >= 0.3) dur = r2(FIN - t - gp); }
+      const gap = V.xover ? 0 : turn, r = { pg, i, t0: t, dur, turn: gap, xt: turn, xo: !!V.xover, trans: tr, free: !!(V.lenOpen && !fixed) }; t += dur + gap; return r; });
+    /* 겹치는 넘김(12/10, 파이널컷처럼): 넘김은 자르는 자리를 가운데 두고 앞뒤 장면에 반씩 걸침 → 전체 길이가 그대로. turn=길이에 더해지는 시간(예전 방식만), xt=화면에서 넘어가는 시간 */
+    if (V.xover) list.forEach((r, k) => { const nx = list[k + 1] || (V.loop && list.length > 1 ? list[0] : null); r.xt = nx ? r2(Math.min(r.xt, r.dur, nx.dur)) : 0; if (r.xt < 0.06) r.xt = 0; });
     return { list, total: typeof FIN === 'number' ? Math.min(FIN, t) : t, open };
   }
   const isTextFx = el => el.type === 'text' && el.anim && TEXT_ANIMS.some(t => t[0] === el.anim.t);
@@ -181,11 +182,14 @@ NC.video = (function () {
     x.drawImage(v, b.x + (b.w - dw) / 2, b.y + (b.h - dh) / 2, dw, dh); x.filter = 'none'; x.restore();
   }
   // 동영상의 '원본 시각': 장면 시각 t → 사용 구간(tin~tout) 안의 시각
-  function mediaTime(L, t) { const d = L.video, sp = d.sp || 1, len = Math.max(0.05, d.tout - d.tin), u = Math.max(0, t - d.d0) * sp; if (t < 0 && !d.loop) return Math.max(0, d.tin + t * sp); /* 넘김 동안(장면 시작 전): 사용 구간 앞쪽 원본을 미리 재생 → 멈춘 화면으로 들어오지 않음(파이널컷 '핸들') */ return d.tin + (d.loop ? u % len : Math.min(u, len - 0.04)); }
+  /* 쓸 수 있는 길이: 보통은 사용 구간(tin~tout)까지. 겹치는 넘김으로 장면이 끝난 뒤에도 보일 때는 잘라 낸 뒤쪽 여분을 이어서 보여 줌(파이널컷 '핸들') */
+  const vLen = (d, t) => { const sp = d.sp || 1, len = Math.max(0.05, d.tout - d.tin); if (d.loop || !d.sc || !d.sc.xo || t <= d.sc.dur) return len; const full = Number(d.el.dur || 0) - d.tin; return (d.sc.dur - d.d0) * sp <= len + 0.05 && full > len ? full : len; };
+  function mediaTime(L, t) { const d = L.video, sp = d.sp || 1, len = vLen(d, t), u = Math.max(0, t - d.d0) * sp; if (t < 0 && !d.loop) return Math.max(0, d.tin + t * sp); /* 넘김 동안(장면 시작 전): 사용 구간 앞쪽 원본을 미리 재생 → 멈춘 화면으로 들어오지 않음(파이널컷 '핸들') */ return d.tin + (d.loop ? u % len : Math.min(u, len - 0.04)); }
   // 시각 T에 화면에 나오는 동영상 층들
-  function activeVideos(V, T) { const { i, q } = at(V, T), A = V.scenes[i], out = []; A.layers.forEach(L => { if (L.vEl) out.push({ L, t: q }); }); if (q >= A.dur && A.turn) { const B = V.scenes[(i + 1) % V.scenes.length], tb = q - A.dur - A.turn; B.layers.forEach(L => { if (L.vEl) out.push({ L, t: tb }); }); } return out; }
+  function activeVideos(V, T) { const { A, B, ta, tb } = pairAt(V, T), out = []; A.layers.forEach(L => { if (L.vEl) out.push({ L, t: ta }); }); if (B) B.layers.forEach(L => { if (L.vEl) out.push({ L, t: tb }); }); return out; }
   // 미리보기: 재생 중이면 동영상도 재생(어긋나면 맞춤), 멈췄으면 그 시각으로 감기
-  function syncVideos(V, T, playing) { const act = new Set(); activeVideos(V, T).forEach(({ L, t }) => { const v = L.vEl, mt = mediaTime(L, t); act.add(v); const dv = L.video, sp = dv.sp || 1, hold = !dv.loop && ((t < 0 && dv.tin + t * sp <= 0) || (t >= 0 && t < dv.d0) || ((t - dv.d0) * sp >= dv.tout - dv.tin - 0.04)); /* 등장 전·원본 끝: 한 화면에 멈춰 있어야 하는 동안은 재생을 멈춤(예전엔 계속 재생하다 되감겨 떨림) */ if (playing && hold) { if (!v.paused) v.pause(); if (Math.abs(v.currentTime - mt) > 0.04) v.currentTime = mt; return; } if (playing) { const d = v.currentTime - mt; if (Math.abs(d) > 0.25 * sp) { v.currentTime = mt; v.playbackRate = sp; } else if (!v.seeking) v.playbackRate = sp * (Math.abs(d) > 0.03 ? Math.max(0.95, Math.min(1.05, 1 - d * 0.8 / sp)) : 1); if (v.paused) v.play().catch(() => {}); } else { if (!v.paused) v.pause(); if (v.playbackRate !== 1) v.playbackRate = 1; if (Math.abs(v.currentTime - mt) > 0.004) v.currentTime = mt; } }); (V.videos || []).forEach(v => { if (!act.has(v) && !v.paused) v.pause(); }); }
+  function syncVideos(V, T, playing) { const act = new Set(); activeVideos(V, T).forEach(({ L, t }) => { const v = L.vEl, mt = mediaTime(L, t); act.add(v); const dv = L.video, sp = dv.sp || 1, hold = !dv.loop && ((t < 0 && dv.tin + t * sp <= 0) || (t >= 0 && t < dv.d0) || ((t - dv.d0) * sp >= vLen(dv, t) - 0.04)); /* 등장 전·원본 끝: 한 화면에 멈춰 있어야 하는 동안은 재생을 멈춤(예전엔 계속 재생하다 되감겨 떨림) */ if (playing && hold) { if (!v.paused) v.pause(); if (Math.abs(v.currentTime - mt) > 0.04) v.currentTime = mt; return; } if (playing) { const d = v.currentTime - mt; if (Math.abs(d) > 0.25 * sp) { v.currentTime = mt; v.playbackRate = sp; } else if (!v.seeking) v.playbackRate = sp * (Math.abs(d) > 0.03 ? Math.max(0.95, Math.min(1.05, 1 - d * 0.8 / sp)) : 1); if (v.paused) v.play().catch(() => {}); } else { if (!v.paused) v.pause(); if (v.playbackRate !== 1) v.playbackRate = 1; if (Math.abs(v.currentTime - mt) > 0.004) v.currentTime = mt; } }); (V.videos || []).forEach(v => { if (!act.has(v) && !v.paused) v.pause(); });
+    if (playing && T + 0.9 < V.total) { const N = pairAt(V, T + 0.9), S = N.B || N.A; if (!N.B || S.hi) S.layers.forEach(L => { const v = L.vEl; if (!v || act.has(v) || v.seeking) return; const m0 = mediaTime(L, -(S.hi || 0)); if (Math.abs(v.currentTime - m0) > 0.04) v.currentTime = m0; }); }  /* 곧 나올 동영상을 첫 장면에 미리 감아 둠(바뀌는 순간 끊김 막기) */ }
   // 저장: 프레임마다 정확한 시각으로 감고 기다림
   async function seekVideos(V, T) { await Promise.all(activeVideos(V, T).map(({ L, t }) => new Promise(res => { const v = L.vEl, mt = mediaTime(L, t); if (Math.abs(v.currentTime - mt) < 0.001 && v.readyState >= 2 && !v.seeking) { res(); return; } const done = () => { v.removeEventListener('seeked', done); clearTimeout(to); res(); }, to = setTimeout(done, 1500); v.addEventListener('seeked', done); v.currentTime = mt; }))); }
   // 글자 효과: 글자 층을 한 번만 그려 두고 글자·단어·줄 칸만 잘라 보여 줌
@@ -208,9 +212,29 @@ NC.video = (function () {
   // 한 장면을 장면 시각 t(초)에: 카메라(천천히 다가가기 등)를 건 뒤 층을 차례로
   function drawScene(x, sc, t, W, H) {
     x.save();
-    if (sc.cam) { const P = Array.isArray(sc.cam.p) ? sc.cam.p : [0, 1], u = P[0] + (P[1] - P[0]) * clamp01(t / Math.max(0.1, sc.dur + sc.turn)), a = Number(sc.cam.a || 0.06), k = sc.cam.t, s = k === 'out' ? 1 + a * (1 - u) : 1 + a * (k === 'in' ? u : 0.6), mx = (k === 'left' ? -1 : k === 'right' ? 1 : 0) * a * W * 0.5 * (u - 0.5); x.translate(W / 2 + mx, H / 2); x.scale(s, s); x.translate(-W / 2, -H / 2); }
+    if (sc.cam) { const P = Array.isArray(sc.cam.p) ? sc.cam.p : [0, 1], u = P[0] + (P[1] - P[0]) * clamp01((t + (sc.hi || 0)) / Math.max(0.1, sc.dur + sc.turn + (sc.hi || 0) + (sc.ho || 0))), a = Number(sc.cam.a || 0.06), k = sc.cam.t, s = k === 'out' ? 1 + a * (1 - u) : 1 + a * (k === 'in' ? u : 0.6), mx = (k === 'left' ? -1 : k === 'right' ? 1 : 0) * a * W * 0.5 * (u - 0.5); x.translate(W / 2 + mx, H / 2); x.scale(s, s); x.translate(-W / 2, -H / 2); }
     sc.layers.forEach(L => drawLayer(x, L, t, sc.dur, W, H));
     x.restore();
+  }
+  // 겹치는 넘김: 장면마다 앞(hi)·뒤(ho)에서 넘김에 걸친 시간
+  function halves(S) { S.forEach((s, k) => { s.ho = s.xo ? (s.xt || 0) / 2 : 0; const p = S[(k - 1 + S.length) % S.length]; s.hi = s.xo && S.length > 1 ? (p.xt || 0) / 2 : 0; }); }
+  // 미리보기를 다시 만들지 않고 길이만 새로 (자막·소리만 바뀐 때)
+  function setTimes(V, tm) { if (tm.list.length !== V.scenes.length) return false; V.scenes.forEach((s, k) => { s.dur = tm.list[k].dur; s.xt = tm.list[k].xt; }); halves(V.scenes); V.total = tm.total; return true; }
+  // 겹치는 넘김 때 동영상 소리: 넘김에 걸친 만큼 앞뒤 여분까지 이어 틀고 서로 교차(앞 소리는 작아지고 뒤 소리는 커짐)
+  function voiceX(list, x, el) {
+    const o = { head: 0, tail: 0, fin: 0.01, fout: 0.01 }; if (!x.xo || el.loop) return o;
+    const k = list.indexOf(x), p = list[k - 1], hi = p ? p.xt / 2 : 0, ho = k < list.length - 1 ? x.xt / 2 : 0, d0 = has(el.anim) ? Number(el.anim.d || 0) : 0, tin = Number(el.tin || 0), tout = Number(el.tout || el.dur || 0);
+    if (hi && d0 < 0.02) { o.head = Math.min(hi, tin); o.fin = Math.max(0.01, o.head + hi); }
+    if (ho && tout - tin >= x.dur - d0 - 0.05) { o.tail = Math.max(0, Math.min(ho, Number(el.dur || tout) - tin - (x.dur - d0))); o.fout = Math.max(0.01, ho + o.tail); }
+    return o;
+  }
+  // 시각 T에 보이는 장면: 넘김 중이면 앞 장면 A(장면 시각 ta)와 뒤 장면 B(tb), 넘어간 정도 p
+  function pairAt(V, T) {
+    const { i, q } = at(V, T), n = V.scenes.length, A = V.scenes[i];
+    if (!A.xo) { if (q >= A.dur && A.turn) return { A, B: V.scenes[(i + 1) % n], p: clamp01((q - A.dur) / A.turn), ta: q, tb: q - A.dur - A.turn }; return { A, ta: q }; }
+    if (A.ho && q > A.dur - A.ho) return { A, B: V.scenes[(i + 1) % n], p: clamp01((q - A.dur + A.ho) / (2 * A.ho)), ta: q, tb: q - A.dur };
+    if (A.hi && q < A.hi) { const P = V.scenes[(i - 1 + n) % n]; return { A: P, B: A, p: clamp01(0.5 + q / (2 * A.hi)), ta: P.dur + q, tb: q }; }
+    return { A, ta: q };
   }
   // 영상 전체 시각 T(초)의 화면
   const _tmp = {};
@@ -218,13 +242,12 @@ NC.video = (function () {
   function at(V, T) { let acc = 0; for (let i = 0; i < V.scenes.length; i++) { const s = V.scenes[i], u = s.dur + s.turn; if (T < acc + u || i === V.scenes.length - 1) return { i, q: Math.min(T - acc, u), t0: acc }; acc += u; } return { i: 0, q: 0, t0: 0 }; }
   function sceneStarts(V) { let a = 0; return V.scenes.map(s => { const r = a; a += s.dur + s.turn; return r; }); }
   function drawAt(x, V, T) {
-    const { W, H } = V; const { i, q } = at(V, T), A = V.scenes[i];
+    const { W, H } = V; const { A, B, p, ta, tb } = pairAt(V, T);
     x.save(); x.fillStyle = A.bg; x.fillRect(0, 0, W, H);
-    if (q < A.dur || !A.turn) { drawScene(x, A, q, W, H); drawTracks(x, V, T); x.restore(); return; }
-    const j = (i + 1) % V.scenes.length, B = V.scenes[j], p = clamp01((q - A.dur) / A.turn);
+    if (!B) { drawScene(x, A, ta, W, H); drawTracks(x, V, T); x.restore(); return; }
     const ca = off('a', W, H), cb = off('b', W, H); const xa = ca.getContext('2d'), xb = cb.getContext('2d');
-    xa.fillStyle = A.bg; xa.fillRect(0, 0, W, H); drawScene(xa, A, q, W, H);
-    xb.fillStyle = B.bg; xb.fillRect(0, 0, W, H); drawScene(xb, B, q - A.dur - A.turn, W, H); /* 다음 장면은 시작 전 시각(−넘김~0)으로: 동영상은 앞쪽을 미리 재생 */
+    xa.fillStyle = A.bg; xa.fillRect(0, 0, W, H); drawScene(xa, A, ta, W, H);
+    xb.fillStyle = B.bg; xb.fillRect(0, 0, W, H); drawScene(xb, B, tb, W, H); /* 다음 장면은 시작 전 시각(−넘김~0)으로: 동영상은 앞쪽을 미리 재생 */
     trans(x, ca, cb, p, A.trans, W, H, B.bg, Math.floor(T * 30), A.tdir); drawTracks(x, V, T); x.restore();
   }
   // 자막·오버레이 트랙 (장면 위에 영상 전체 시간 기준으로 겹침)
@@ -644,5 +667,5 @@ NC.video = (function () {
     let n = 0; list.slice(0, 8).forEach((u, k) => { const an = { t: u.t, d: Math.round(0.18 * k * 100) / 100, s: 0.7 }; u.els.forEach(e => { e.anim = Object.assign({}, an); n++; }); });
     return n;
   }
-  return { trans, TRANS_CATS, TRANS_DIRS, TRANS_NOTE, TRANS_MIX, vkAt, ANIMS, TEXT_ANIMS, OUTS, LOOPS, KBS, CAMS, TRANS, DEF, outSize, build, timing, setFin, finalTotal, trackEnd, drawAt, sceneStarts, at, player, record, encode, canFast, decode, peaks, hasAnim, moves, autoAnimate, defragMulti, ctx, schedule, scheduleSfx, playVoices, mixVoices, syncVideos, seekVideos, CAP_STYLES };
+  return { trans, TRANS_CATS, TRANS_DIRS, TRANS_NOTE, TRANS_MIX, vkAt, ANIMS, TEXT_ANIMS, OUTS, LOOPS, KBS, CAMS, TRANS, DEF, outSize, build, timing, setFin, finalTotal, trackEnd, drawAt, sceneStarts, at, player, record, encode, canFast, setTimes, voiceX, decode, peaks, hasAnim, moves, autoAnimate, defragMulti, ctx, schedule, scheduleSfx, playVoices, mixVoices, syncVideos, seekVideos, CAP_STYLES };
 })();

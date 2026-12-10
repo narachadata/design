@@ -2771,3 +2771,20 @@ body.vrail .rail button.rail-nara::before,body.vrail .rail button.rail-nara::aft
 #edMon .src-pane .mon-tc{font-size:11.5px;letter-spacing:-.2px}
 #edMon .src-pane{position:relative}#edMon #srcTc{position:absolute;left:10px;bottom:72px;background:rgba(0,0,0,.66);padding:5px 8px;border-radius:6px;pointer-events:none;z-index:2}
 #dlgVplay .vd-stage{height:min(74vh,900px)}
+/* ---- 왼쪽 위 공방 고르기: 디자인 공방 · 영상 공방 (12/10) ---- */
+.studio{display:inline-flex;flex:none;gap:2px;padding:3px;border-radius:10px;background:var(--ui-field);border:1px solid var(--ui-line)}
+.studio button{border:0;background:transparent;border-radius:7px;padding:5px 11px;font-size:13.5px;font-weight:700;color:var(--ui-muted);white-space:nowrap;cursor:pointer;line-height:1.35}
+.studio button i{font-style:normal}
+.studio button:hover{color:var(--ui-fg);background:var(--ui-accent-soft)}
+.studio button[aria-pressed=true]{background:#1e2b5a;color:whitesmoke;cursor:default}
+.studio button[aria-pressed=true][data-studio=video]{background:#d23a4b}
+.topbar .brand{margin-right:0}
+#dvStudio{margin-right:auto}.nd .ndhead h2:has(+#dvStudio){flex:none}
+.topbar.t1 .studio button i,.topbar.t2 .studio button i,.topbar.t3 .studio button i{display:none}
+.topbar.t2 .studio button,.topbar.t3 .studio button{padding:5px 8px}
+@media (max-width:1050px){.studio button i{display:none}.studio button{padding:5px 8px}}
+.vg-card small,.dvh-vid small{white-space:normal;word-break:keep-all}
+.dvh-vid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
+.dvh-vid small{font-size:11.5px;color:var(--ui-muted)}
+.tl-tr.xo{opacity:.82;background:repeating-linear-gradient(135deg,rgba(91,140,255,.95) 0 5px,rgba(71,116,230,.95) 5px 10px);box-shadow:0 0 0 1px rgba(255,255,255,.35)}
+@media (max-height:850px){body.vrail .rail{gap:1px}body.vrail .rail button{padding:3px 2px;gap:1px;font-size:10.5px}body.vrail .rail button span{font-size:10.5px}body.vrail .rail button .ic{width:17px;height:17px}body.vrail .rail .rail-sep{margin:1px 10px}body.vrail .rail .rail-sp{min-height:0}body.vrail .rail button.rail-nara{margin:0}body.vrail .rail button.rail-nara .ic{height:17px}body.vrail .rail button.rail-x[data-rx="manual"]{bottom:29px}}

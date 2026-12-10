@@ -250,8 +250,8 @@ document.addEventListener('click', e => {
   if (open && !(e.target.closest && e.target.closest('#tbMenu'))) open.remove();
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#tbMenu')) $('#tbMenu').remove(); });
-function updDocBadge() { const pn = $('#pname'); if (pn) { pn.title = doc && doc.name ? doc.name : ''; let vb = document.getElementById('vcopyBadge'); const isCopy = !!(doc && doc.video && doc.video.isCopy) || isVideoDoc(); if (isCopy && !vb) { vb = document.createElement('span'); vb.id = 'vcopyBadge'; vb.className = 'vcopy-badge'; pn.after(vb); } if (vb) { vb.hidden = !isCopy; const cp9 = !!(doc && doc.video && doc.video.isCopy); vb.textContent = cp9 ? '🎬 영상 사본' : '🎬 영상 편집'; vb.title = cp9 ? '영상용 사본입니다 — 원본 문서는 그대로 남아 있습니다' : '영상 문서입니다 — 동영상·소리 원본은 이 PC에만 두고, 편집한 내용만 저장합니다'; } } }
-function updateSaveBadge() { updDocSize(); updDocBadge(); /* 이름이 길어도 전체 이름(마우스 올림)·영상 사본 딱지 (11/24 검토) */ const b = $('#btnSave'); if (!b) return; const st = store.state; b.querySelector('span').textContent = '저장'; b.title = st.handle ? `저장 (Ctrl+S) · ${st.dir ? '동기화 폴더' : '파일'}: ${st.fileName}` : '저장 (Ctrl+S) · 아직 파일로 저장하지 않음'; b.classList.toggle('on', !!st.handle); gdChip(); }
+function updDocBadge() { const pn = $('#pname'); if (pn) { pn.title = doc && doc.name ? doc.name : ''; let vb = document.getElementById('vcopyBadge'); const isCopy = !!(doc && doc.video && doc.video.isCopy) || isVideoDoc(); if (isCopy && !vb) { vb = document.createElement('span'); vb.id = 'vcopyBadge'; vb.className = 'vcopy-badge'; pn.after(vb); } if (vb) { vb.hidden = !isCopy; const cp9 = !!(doc && doc.video && doc.video.isCopy); vb.textContent = cp9 ? '🎬 영상 사본' : '🎬 영상'; vb.title = cp9 ? '영상용 사본입니다 — 원본 문서는 그대로 남아 있습니다' : '영상 문서입니다 — 동영상·소리 원본은 이 PC에만 두고, 편집한 내용만 저장합니다'; } } }
+function updateSaveBadge() { clearTimeout(studioNoteT); studioNoteT = setTimeout(() => studioNote().catch(() => {}), 1200); updDocSize(); updDocBadge(); /* 이름이 길어도 전체 이름(마우스 올림)·영상 사본 딱지 (11/24 검토) */ const b = $('#btnSave'); if (!b) return; const st = store.state; b.querySelector('span').textContent = '저장'; b.title = st.handle ? `저장 (Ctrl+S) · ${st.dir ? '동기화 폴더' : '파일'}: ${st.fileName}` : '저장 (Ctrl+S) · 아직 파일로 저장하지 않음'; b.classList.toggle('on', !!st.handle); gdChip(); }
 // 이 PC에 원본이 없는 동영상·소리(내 PC 원본 'm:'만 해당 — 공방 그림·기본 소리·공유 자료는 온라인에 있으므로 늘 열림)
 const mediaMissing = new Set();
 function mediaRefs() { const out = []; doc.pages.forEach((pg, i) => pg.els.forEach(el => { if (el.type === 'video' && NC.media.isLocal(el.src)) out.push({ id: el.src.slice(2), where: `${i + 1}쪽 동영상`, kind: 'video' }); })); if (doc.audio && NC.media.isLocal(doc.audio.src)) out.push({ id: doc.audio.src.slice(2), where: '배경 음악', kind: 'audio' }); (doc.tracks || []).forEach(t => (t.items || []).forEach(it => { if (NC.media.isLocal(it.ref)) out.push({ id: it.ref.slice(2), where: `${t.name} 트랙`, kind: 'audio' }); })); return out; }
@@ -2158,7 +2158,7 @@ async function nwfOpenFile(w, ym) {
     const assets = {}; nd.newsIssue = Object.assign(nwfToDoc(nwfEnginePack(w), assets), { ym, savedAt: Date.now(), by: store.pcName() }); nd.assets = assets;
     await store.disconnect(); doc = nd; hist = []; histMeta = []; hptr = -1; cur = 0; sel = []; $('#pname').value = doc.name; commit(); clearTimeout(fileTimer);
     let where = '';
-    if (await store.folderReady()) { try { const path = prefOn('naracal-kind-folders') ? kindPath(doc) : []; await store.saveIntoFolder(doc, path); store.state.dirty = false; where = locLabel(path); setStatus(`${where}에 저장됨 ${tnow()} · ${store.state.fileName}`); } catch (e) { console.warn(e); } }
+    if (await store.folderReady()) { try { const path = savePath(doc); if (path.length) await store.ensureDir(path); await store.saveIntoFolder(doc, path); store.state.dirty = false; where = locLabel(path); setStatus(`${where}에 저장됨 ${tnow()} · ${store.state.fileName}`); } catch (e) { console.warn(e); } }
     if (!where) setStatus('아직 저장 위치를 고르지 않았습니다 · 저장(Ctrl+S)을 누르면 파일로 저장됩니다 (그 전까지는 이 브라우저에 임시 저장)');
     renderAll(); updateSaveBadge(); { const k0 = nwfKey(doc.newsIssue); nwfBaseSet(doc.docId + '|' + ym, doc.newsIssue.savedAt, k0, k0); }
     toast(where ? `「${name}」 파일을 만들었습니다 — 소식지 내용은 이 파일에 저절로 저장되고, 다른 PC에서 이 파일을 열면 이어서 작업할 수 있어요` : `「${name}」 문서를 만들었습니다 — 저장(Ctrl+S)으로 파일 위치를 정하면 다른 PC에서도 열 수 있어요`);
@@ -2561,7 +2561,7 @@ async function newsImport(tv, asked) {
   setStatus('아직 저장 위치를 고르지 않았습니다 · 저장(Ctrl+S)을 누르면 위치를 고릅니다 (그 전까지는 이 브라우저에 임시 저장)');
   zoom = 0; newsMode = false; $('#stage').classList.remove('newsmode'); renderAll(); fitCanvas(); updateSaveBadge();
   if (!tv) nwfMateSet(doc.news.ym, doc.docId);
-  if (await store.folderReady()) { try { const path = prefOn('naracal-kind-folders') ? kindPath(doc) : []; await store.saveIntoFolder(doc, path); store.state.dirty = false; setStatus(`${locLabel(path)}에 저장됨 ${tnow()} · ${store.state.fileName}`); updateSaveBadge(); } catch (e) { console.warn(e); } }  /* 공방 파일로 바로 저장 */
+  if (await store.folderReady()) { try { const path = savePath(doc); if (path.length) await store.ensureDir(path); await store.saveIntoFolder(doc, path); store.state.dirty = false; setStatus(`${locLabel(path)}에 저장됨 ${tnow()} · ${store.state.fileName}`); updateSaveBadge(); } catch (e) { console.warn(e); } }  /* 공방 파일로 바로 저장 */
   toast(`「${doc.name}」 공방 파일로 ${pages.length}쪽을 보냈습니다 — 글자·사진·장식을 눌러 다듬으세요${fromNwf ? ` (소식지 파일은 따로 저장되어 있어요 — 내용 채우기를 누르면 소식지 파일로 돌아가 이어서 저장됩니다)` : ''}`);
 }
 // ---- 소식지 템플릿 연동: 공방에서 꾸민 표지·본문 바탕을 소식지 엔진 템플릿으로 ----
@@ -2896,7 +2896,7 @@ async function videoVoices(ps, total) {
   const A = doc.audio; if (A && A.src && !A.mute) await add(A.src, { at: Number(A.start || 0), off: Number(A.from || 0), vol: A.vol == null ? 0.8 : A.vol, vk: A.vk, fin: Number(A.fin || 0), fout: A.fout != null ? Number(A.fout) : (A.fade === false ? 0 : 2.5), loop: true, _bg: true }, '배경 음악');
   for (const t of tracks()) { if (t.type !== 'audio' || t.mute) continue; for (const it of t.items || []) if (!it.dis) await add(it.ref, { at: Number(it.at || 0), off: Number(it.off || 0), len: it.dur ? Number(it.dur) : null, vol: it.vol == null ? 1 : it.vol, vk: it.vk, fin: Math.max(0.01, Number(it.fin || 0)), fout: Math.max(0.01, Number(it.fout || 0)), _sfx: !duckTrack(t) || !duckItem(it) }, it.name || '소리'); }
   const { list } = VIDEO.timing(doc, ps);
-  for (const x of list) for (const el of x.pg.els) { if (el.type !== 'video' || el.hidden || el.mute || Number(el.speed || 1) !== 1) continue; if (NC.media.isLocal(el.src) && mediaMissing.has(el.src.slice(2))) continue; const d0 = el.anim ? Number(el.anim.d || 0) : 0, tin = Number(el.tin || 0), tout = Number(el.tout || el.dur || 0); try { const v = await voiceSrc(el.src); const info = v.blob ? await NC.astream.probe(v.blob).catch(() => null) : null; if (info && info.noAudio) continue; out.push(Object.assign(v, { at: x.t0 + d0, off: tin, len: Math.max(0.05, Math.min(tout - tin, x.dur - d0)), vol: el.vol == null ? 1 : el.vol, fin: 0.01, fout: 0.01, _sfx: hasVoice() })); } catch (e) {} }
+  for (const x of list) for (const el of x.pg.els) { if (el.type !== 'video' || el.hidden || el.mute || Number(el.speed || 1) !== 1) continue; if (NC.media.isLocal(el.src) && mediaMissing.has(el.src.slice(2))) continue; const d0 = el.anim ? Number(el.anim.d || 0) : 0, tin = Number(el.tin || 0), tout = Number(el.tout || el.dur || 0); try { const xd = VIDEO.voiceX(list, x, el), v = await voiceSrc(el.src); const info = v.blob ? await NC.astream.probe(v.blob).catch(() => null) : null; if (info && info.noAudio) continue; out.push(Object.assign(v, { at: x.t0 + d0 - xd.head, off: tin - xd.head, len: Math.max(0.05, Math.min(tout - tin, x.dur - d0)) + xd.head + xd.tail, vol: el.vol == null ? 1 : el.vol, fin: xd.fin, fout: xd.fout, _sfx: hasVoice() })); } catch (e) {} }
   if (A && A.duck && out.length && out[0]._bg) out[0].duck = { iv: duckSpans(out.slice(1), total), k: A.duckK == null ? 0.3 : Number(A.duckK), r: 0.35 };  /* 말소리 나올 때 음악 줄이기 */
   if (miss.length && !mediaMissing.size) toast(`소리를 읽지 못한 것: ${miss.join(', ')} — 원본이 이 PC에 있는지 확인하세요`, true);
   out.miss = miss;  // 영상 저장 결과 줄에도 남김(알림은 곧 덮이므로)
@@ -2983,6 +2983,7 @@ function renderVideoSide(body) {
     h = `<div class="pk-lb">⏱ 영상 길이</div><label class="vd-chk"><input type="checkbox" id="vdOpen" ${V.lenOpen ? 'checked' : ''}> 자유롭게 편집 <small>(최종 길이는 내보낼 때 정함)</small></label>
     <div ${V.lenOpen ? 'hidden' : ''}><div class="pk-lb">기본 장면 길이</div>${proxyPick('#vdDur', Number(V.dur), [2, 3, 4, 5, 6, 7, 8, 10].map(v => [v, '', v + '초']), 'txt')}<select id="vdDur" hidden>${[2, 3, 4, 5, 6, 7, 8, 10].map(v => `<option value="${v}" ${Number(V.dur) === v ? 'selected' : ''}>${v}초</option>`).join('')}</select></div>
     <div class="grid2"></div><div class="pk-lb">◆ 기본 넘김 효과 <small>장면이 바뀔 때 — 쪽마다 바꾸려면 타임라인의 ◆</small></div><div class="pk trmini">${VIDEO.TRANS_CATS.map(([ck, ct, vs]) => vs.map(v => { const nm = (VIDEO.TRANS.find(t => t[0] === v) || [0, v])[1], u = trStill(v), on = V.trans === v; return `<button type="button" class="pk-b${on ? ' on' : ''}" data-proxy="#vdTrans" data-val="${v}" title="${esc(ct + ' — ' + nm)}"><span class="pk-ic">${u ? `<img src="${u}" alt="">` : '◆'}</span><span class="pk-t">${esc(nm)}</span></button>`; }).join('')).join('')}</div><select id="vdTrans" hidden>${VIDEO.TRANS.map(([v, t]) => `<option value="${v}" ${V.trans === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <label class="vd-chk"><input type="checkbox" id="vdXover" ${V.xover ? 'checked' : ''}> 넘김을 앞뒤 장면에 겹치기 <small>(전체 길이가 늘지 않음 — 파이널컷 방식)</small></label>
     <div class="grid2"></div><div class="pk-lb">⇄ 기본 넘김 길이</div>${proxyPick('#vdTurn', Number(V.turn), [[0.3, '🐇', '0.3초', '아주 빠르게'], [0.5, '', '0.5초', '빠르게'], [0.8, '▶', '0.8초', '보통'], [1, '', '1초'], [1.2, '🐢', '1.2초', '천천히']], 'txt')}<select id="vdTurn" hidden>${[0.3, 0.5, 0.8, 1, 1.2].map(v => `<option value="${v}" ${Number(V.turn) === v ? 'selected' : ''}>${v}</option>`).join('')}</select>
     <div class="pk-lb">🎞 화질</div>${proxyPick('#vdQ', V.q === '720' || V.q === '2160' ? V.q : '1080', [['720', '📱', '720p', '가볍게 — 휴대폰·단톡방'], ['1080', '💻', '1080p', '기본 — 유튜브·밴드'], ['2160', '📺', '4K', '큰 TV']], 'txt')}<select id="vdQ" hidden><option value="1080" ${V.q !== '720' && V.q !== '2160' ? 'selected' : ''}>1080</option><option value="720" ${V.q === '720' ? 'selected' : ''}>720</option><option value="2160" ${V.q === '2160' ? 'selected' : ''}>2160</option></select>
     <div class="grid2"><div><div class="pk-lb">초당 장면 수</div>${proxyPick('#vdFps', Number(V.fps || 30), [[24, '🎬', '24', '24fps — 영화 느낌'], [30, '▶', '30', '30fps — 기본'], [60, '✨', '60', '60fps — 부드럽게']], 'txt')}<select id="vdFps" hidden><option value="30" ${Number(V.fps || 30) === 30 ? 'selected' : ''}>30</option><option value="60" ${Number(V.fps) === 60 ? 'selected' : ''}>60</option><option value="24" ${Number(V.fps) === 24 ? 'selected' : ''}>24</option></select></div><label class="vd-chk" style="align-self:end"><input type="checkbox" id="vdLoop" ${V.loop ? 'checked' : ''}> 끝나면 첫 장면으로 <small>(TV 반복)</small></label></div>
@@ -3008,7 +3009,7 @@ function renderVideoSide(body) {
     const tf = t.closest('[data-tfx]'); if (tf) { const v = tf.dataset.tfx; if (selT.length) { applyTo(selT, 'anim', v); toast('글자 효과를 넣었습니다'); } else { const el = addText('h', { text: '제목을 입력하세요', noEdit: true }); el.anim = { t: v, d: 0.2, s: 1.4 }; commit(); renderAll(); } return; }
     const tlp = t.closest('[data-tloop]'); if (tlp) { const els = selAny.length ? selAny : []; if (!els.length) { toast('먼저 요소를 고르세요', true); return; } applyTo(els, 'animLoop', tlp.dataset.tloop); return; }
     const mf = t.closest('[data-mfx]'); if (mf) { if (!selAny.length) { toast('먼저 요소를 고르세요 (또는 아래 «차례로 나타나기»)', true); return; } const [k, v] = mf.dataset.mfx.split(':'); applyTo(selAny, k, v); return; }
-    const tx = t.closest('[data-trx]'); if (tx) { tlTiming(() => { page().vtrans = tx.dataset.trx; }); delete page().vsplit; commit(); renderSide(); renderTimeline(); const { list } = tlScenes(), x = list.find(q => q.i === cur); if (x && x.turn && tlOn()) { tl.T = x.t0 + Math.max(0, x.dur - 0.3); tlPlay(); setTimeout(() => { if (tl.playing) tlPause(); }, (x.turn + 1.0) * 1000); } return; }
+    const tx = t.closest('[data-trx]'); if (tx) { tlTiming(() => { page().vtrans = tx.dataset.trx; }); delete page().vsplit; commit(); renderSide(); renderTimeline(); const { list } = tlScenes(), x = list.find(q => q.i === cur); if (x && x.xt && tlOn()) { tl.T = x.t0 + Math.max(0, x.dur - (x.xo ? x.xt / 2 : 0) - 0.3); const end9 = x.t0 + x.dur + (x.xo ? x.xt / 2 : x.xt) + 0.4; tlPlay().then(() => { if (tl.playing) tl.stopAt = end9; }); } return; }
     const vtp = t.closest('[data-vtpl]'); if (vtp) { applyVideoTpl(vtp.dataset.vtpl); return; }
     const vts = t.closest('[data-vts]'); if (vts) { vtSize = vts.dataset.vts; renderSide(); return; }
     const vrs = t.closest('[data-vresp]'); if (vrs) { applyRespToVideo(vrs.dataset.vresp); return; }
@@ -3030,6 +3031,7 @@ function renderVideoSide(body) {
   body.onchange = async e => {
     const t = e.target;
     if (t.dataset.vin != null) { doc.pages[Number(t.dataset.vin)].vOff = !t.checked || undefined; commit(); renderSide(); renderTimeline(); return; }
+    if (t.id === 'vdXover') { const on = t.checked; tlTiming(() => { doc.video = Object.assign(vset(), { xover: on }); }); commit(); renderSide(); renderTimeline(); toastUndo(on ? '넘김을 앞뒤 장면에 겹칩니다 — 전체 길이가 늘지 않습니다' : '넘김 시간만큼 전체 길이가 늘어납니다 (예전 방식)'); return; }
     if (t.id === 'vdOpen') { setV('lenOpen', t.checked); tl.fit = true; renderTimeline(); toast(t.checked ? '길이를 정하지 않고 자유롭게 편집합니다 — 최종 길이는 「내보내기」에서 정합니다' : '장면마다 기본 길이를 씁니다'); }
     else if (t.id === 'vdDur') setV('dur', Number(t.value)); else if (t.id === 'vdTrans') setV('trans', t.value); else if (t.id === 'vdTurn') setV('turn', Number(t.value)); else if (t.id === 'vdQ') setV('q', t.value); else if (t.id === 'vdFps') setV('fps', Number(t.value)); else if (t.id === 'vdLoop') setV('loop', t.checked);
     else if (['vdFrom', 'vdFin', 'vdFout'].includes(t.id)) { doc.audio[{ vdFrom: 'from', vdFin: 'fin', vdFout: 'fout' }[t.id]] = Math.max(0, Number(t.value) || 0); delete doc.audio.fade; commit(); renderTimeline(); }
@@ -3071,33 +3073,33 @@ async function placeAudio(m) {
 // 동영상 크기·길이·첫 장면(편집 화면·썸네일용 작은 그림)
 function videoInfo(url) { return new Promise((res, rej) => { const v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.src = url; v.onerror = () => rej(new Error('이 동영상 형식은 브라우저에서 열 수 없습니다 (MP4·H.264로 바꿔 넣어 주세요)')); let probe = false, realDur = 0; v.onloadedmetadata = () => { if (!isFinite(v.duration)) { probe = true; v.currentTime = 1e9; return; } v.currentTime = Math.min(0.5, v.duration / 3 || 0); }; v.onseeked = () => { if (probe) { probe = false; realDur = isFinite(v.duration) ? v.duration : (v.currentTime || 0); if (!(realDur > 0)) { rej(new Error('이 동영상은 길이를 알 수 없습니다 (화면 녹화 webm 등) — MP4로 바꿔 넣어 주세요')); return; } v.currentTime = Math.min(0.5, realDur / 3); return; } /* 11/26 영상 조: 브라우저 녹화 webm은 길이가 Infinity — 끝으로 한 번 밀어 길이를 읽음 */ const W = v.videoWidth, H = v.videoHeight, k = Math.min(1, 640 / Math.max(W, H)), c = document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(H * k); let poster = ''; try { c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); poster = c.toDataURL('image/jpeg', 0.8); } catch (e) {} res({ w: W, h: H, dur: realDur || (isFinite(v.duration) ? v.duration : 0), poster }); }; }); }
 
-/* ---- 영상 편집은 '영상용 사본'에서 (원본 문서 보호) ---- */
+/* ---- 영상은 영상 규격의 새 문서에서만 ---- */
 function videoNeedsGate() {
-  const empty = !doc.pages.some(p => p.els && p.els.length), vfmt = ['story', 'video', 'shorts'].includes(doc.fmt), r = doc.w / doc.h, vsize = Math.abs(r - 16 / 9) < 0.01 || Math.abs(r - 9 / 16) < 0.01;
+  const empty = !doc.pages.some(p => p.els && p.els.length), vfmt = ['video', 'shorts'].includes(doc.fmt), r = doc.w / doc.h, vsize = Math.abs(r - 16 / 9) < 0.01 || Math.abs(r - 9 / 16) < 0.01;
   /* 영상 크기로 시작한 문서는 '처음부터 영상'. 아직 아무것도 없으면 길이도 정하지 않음(길이 자유) */
-  if (vfmt || (empty && (vsize || (doc.video && doc.video.born)))) { const fresh = empty && !(doc.tracks || []).some(t => (t.items || []).length) && !doc.audio; if (!(doc.video && doc.video.born)) doc.video = Object.assign(vset(), { born: 'video' }, fresh ? { lenOpen: true } : {}); else if (fresh && doc.video.lenOpen == null) doc.video.lenOpen = true; return false; }
+  if (vfmt || (empty && (vsize || (doc.video && doc.video.born)))) { const fresh = empty && !(doc.tracks || []).some(t => (t.items || []).length) && !doc.audio; if (!(doc.video && doc.video.born)) doc.video = Object.assign(vset(), { born: 'video' }, fresh ? { lenOpen: true, xover: true, trans: 'fade' } : {}); else if (fresh && doc.video.lenOpen == null) doc.video.lenOpen = true; return false; }
   if (doc.news && doc.news.tv) return false;
   return !(doc.video && (doc.video.isCopy || doc.video.born));
 }
 function videoGate(then) { if (!videoNeedsGate()) { if (then) then(); return true; } openVideoGate(then); return false; }
-/* 12/10 팀장님 「영상 작업을 하면 바로 16:9 새 문서가 선택되게」: 16:9 새 영상 문서가 처음부터 골라져 있음(Enter·시작하기) — 지금 문서는 그대로 저장되어 남음 */
-const VG_PICK = [['169', '16:9 새 영상', '가로 1920×1080 · 유튜브·TV', 16, 9], ['916', '9:16 새 영상', '세로 1080×1920 · 숏츠·릴스', 9, 16], ['copy', '지금 문서로 영상', '', 0, 0]];
-function vgPickHTML(pick) { return `<div class="vg-pick" role="radiogroup" aria-label="어떤 영상을 만들까요">${VG_PICK.map(([k, t, d, w, h]) => `<button type="button" role="radio" class="vg-card${k === pick ? ' on' : ''}" data-vg="${k}" aria-checked="${k === pick}"><span class="vg-shape">${w ? `<i style="aspect-ratio:${w}/${h};${w > h ? 'width:64px' : 'height:54px'}">${w}:${h}</i>` : '<i class="cp"></i>'}</span><b>${t}${k === '169' ? ' <em>추천</em>' : ''}</b><small>${k === 'copy' ? `${doc.pages.length}쪽을 장면으로 — 사본에서` : d}</small></button>`).join('')}</div>`; }
+/* 12/10 팀장님 「기존 디자인으로 영상을 만드는 일은 없다 — 유튜브·쇼츠 등 영상 규격의 새 문서로만」: [번호, 이름, 설명, 비율, 가로, 세로, 문서 크기 번호, 템플릿 크기] */
+const VG_PICK = [['yt', '유튜브', '가로 16:9 · 1920×1080', '16:9', 1920, 1080, 'video', '169'], ['shorts', '유튜브 쇼츠', '세로 9:16 · 1080×1920', '9:16', 1080, 1920, 'shorts', '916'], ['reels', '릴스 · 틱톡', '세로 9:16 · 1080×1920', '9:16', 1080, 1920, 'shorts', '916'], ['feed', '인스타 피드', '세로 4:5 · 1080×1350', '4:5', 1080, 1350, '', '45'], ['square', '밴드 · 카톡', '정사각 1:1 · 1080×1080', '1:1', 1080, 1080, '', ''], ['tv', '도장 TV · 행사', '가로 16:9 · 1920×1080', '16:9', 1920, 1080, 'video', '169']];
+const vgShape = (w, h, r) => `<i style="aspect-ratio:${w}/${h};${w > h ? 'width:64px' : 'height:54px'}">${r}</i>`;
+function vgPickHTML(pick) { return `<div class="vg-pick" role="radiogroup" aria-label="어디에 올릴 영상인가요">${VG_PICK.map(([k, t, d, r, w, h]) => `<button type="button" role="radio" class="vg-card${k === pick ? ' on' : ''}" data-vg="${k}" aria-checked="${k === pick}"><span class="vg-shape">${vgShape(w, h, r)}</span><b>${t}${k === 'yt' ? ' <em>기본</em>' : ''}</b><small>${d}</small></button>`).join('')}</div>`; }
 async function newVideoDoc(k, then) {
   if (newVideoDoc.busy) return; newVideoDoc.busy = true; const g = $('#dlgVgate'); if (g && g.open) g.close();
-  try { const tall = k === '916', was = doc.name || '디자인', had = docHas(doc); if (await createDesign(PX(tall ? 1080 : 1920), PX(tall ? 1920 : 1080), '새 영상', tall ? 'shorts' : 'video') === false) return; if (had) toast(`${tall ? '9:16' : '16:9'} 새 영상 문서입니다 — 「${was}」은(는) 그대로 남아 있습니다 (열기에서 다시 열 수 있어요)`); if (then && !tlOn()) then(); } finally { newVideoDoc.busy = false; }
+  try { const P = VG_PICK.find(x => x[0] === k) || VG_PICK[0]; if (await createDesign(PX(P[4]), PX(P[5]), `새 ${P[1].split(' · ')[0]} 영상`, P[6], true) === false) return; if (P[7]) vtSize = P[7]; if (then) { if (!tlOn()) tlShow(true); then(); } } finally { newVideoDoc.busy = false; }
 }
-function vgStart(k, then) { if (k === 'copy') return makeVideoCopy(then); return newVideoDoc(k, then); }
-function vgDirect(then) { const d = $('#dlgVgate'); if (!window.confirm('원본 문서가 영상 편집으로 바뀔 수 있습니다. 그래도 이 문서에서 바로 편집할까요?')) return; doc.video = Object.assign(vset(), { born: 'design' }); commit(); if (d && d.open) d.close(); sideTab = 'video'; if (then) then(); else tlShow(true); renderRail(); renderSide(); vModeSync(); }
 function openVideoGate(then) {
-  let d = $('#dlgVgate'), pick = '169';
-  if (!d) { d = document.createElement('dialog'); d.id = 'dlgVgate'; d.className = 'nw-dlg'; d.innerHTML = `<div class="dhead"><h2>영상 편집 시작</h2><button class="btn sm" data-close>닫기</button></div><div class="dbody" id="vgBody"></div>`; document.body.appendChild(d); d.querySelector('[data-close]').onclick = () => d.close(); }
-  $('#vgBody').innerHTML = `${vgPickHTML(pick)}<p class="hint" style="margin:10px 0 12px">지금 문서 <b>「${esc(doc.name || '디자인')}」</b>은(는) 바뀌지 않고 그대로 남습니다.</p>
-  <div class="row" style="justify-content:flex-end;align-items:center"><button class="btn" id="vgDirect" title="권장하지 않음 — 장면을 지우거나 자르면 이 문서의 쪽이 함께 바뀝니다" style="margin-right:auto">이 문서에서 바로 편집</button><button class="btn" id="vgCancel">취소</button><button class="btn primary" id="vgGo">영상 편집 시작</button></div>`;
+  let d = $('#dlgVgate'), pick = 'yt';
+  if (!d) { d = document.createElement('dialog'); d.id = 'dlgVgate'; d.className = 'nw-dlg'; d.innerHTML = `<div class="dhead"><h2>새 영상 만들기</h2><button class="btn sm" data-close>닫기</button></div><div class="dbody" id="vgBody"></div>`; document.body.appendChild(d); d.querySelector('[data-close]').onclick = () => d.close(); }
+  const keep = docHas(doc);
+  $('#vgBody').innerHTML = `<p style="margin:0 0 10px;font-weight:700">어디에 올릴 영상인가요?</p>${vgPickHTML(pick)}<p class="hint" style="margin:10px 0 12px">고른 규격의 빈 영상이 새로 열립니다.${keep ? ` 지금 문서 <b>「${esc(doc.name || '디자인')}」</b>은(는) 그대로 남습니다.` : ''}</p>
+  <div class="row" style="justify-content:flex-end;align-items:center"><button class="btn" id="vgCancel">취소</button><button class="btn primary" id="vgGo">새 영상 시작</button></div>`;
   const sel_ = k => { pick = k; $$('#vgBody [data-vg]').forEach(b => { const on = b.dataset.vg === k; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); };
-  const go = () => { d.close(); vgStart(pick, then); };
+  const go = () => { d.close(); newVideoDoc(pick, then); };
   $('#vgBody').querySelectorAll('[data-vg]').forEach(b => { b.onclick = () => { sel_(b.dataset.vg); $('#vgGo').focus(); }; b.ondblclick = go; });
-  $('#vgCancel').onclick = () => d.close(); $('#vgDirect').onclick = () => vgDirect(then); $('#vgGo').onclick = go;
+  $('#vgCancel').onclick = () => d.close(); $('#vgGo').onclick = go;
   if (!d.open) d.showModal(); $('#vgGo').focus();
 }
 /* 영상 편집 모드(12/10 팀장님): 화면의 모든 메뉴가 어두워지고(dark.js), 처음 들어갈 때 「영상 편집」이 잠깐 보임. 영상 문서이거나 타임라인이 열려 있는 동안 */
@@ -3106,26 +3108,45 @@ function vDocEnter() {
   if (isVideoDoc()) { sideTab = 'video'; vTab = 'media'; itabSel = '영상'; tl.T = 0; tl.range = null; tl.fit = true; tl.selIts.clear(); tl.V = null; tl.Vkey = ''; tl.Vscene = ''; tl.strips = {}; tl.vf = null; setTimeout(() => { if (!isVideoDoc() || newsMode) return; renderRail(); renderSide(); if (!tl.open) tlShow(true); else { renderTimeline(); if (pgmOn()) tlDraw().catch(() => {}); } vModeSync(); }, 0); }
   else if (tl.open && tlOnlyVideo) { if (tl.playing) tlPause(); tlShow(false); if (sideTab === 'video') { sideTab = 'pages'; renderRail(); renderSide(); } if (itabSel === '영상') itabSel = ''; }
 }
+/* ---- 디자인 공방 · 영상 공방 (12/10 팀장님: 왼쪽 위 제목에서 두 프로그램을 고름. 같은 계정이지만 영상은 드라이브 「영상」 폴더에 따로) ---- */
+const STUDIO = { design: '디자인 공방', video: '영상 공방' }, VDIR = '영상';
+const studioOf = d => d && ((d.video && (d.video.isCopy || d.video.lenOpen || d.video.born === 'video')) || ['video', 'shorts'].includes(d.fmt)) ? 'video' : 'design';
+const studioNow = () => isVideoDoc() ? 'video' : 'design';
+const studioSegHTML = s => Object.keys(STUDIO).map(k => `<button type="button" data-studio="${k}" aria-pressed="${k === s}" title="${k === s ? STUDIO[k] + ' — 지금 쓰는 중' : STUDIO[k] + '으로 바꾸기 (지금 문서는 저장해 두고 하던 ' + (k === 'video' ? '영상' : '디자인') + '을 엽니다)'}">${STUDIO[k].split(' ')[0]}<i> 공방</i></button>`).join('');
+function studioSync() { const s = studioNow(), b = $('#studioSeg'); if (!b || b.dataset.s === s) return; b.dataset.s = s; b.innerHTML = studioSegHTML(s); document.title = '나라차 ' + STUDIO[s]; try { fitTopbar(); } catch (e) {} }
+const studioLast = s => { try { return JSON.parse(localStorage.getItem('naracal-studio-last-' + s) || 'null'); } catch (e) { return null; } };
+/* 공방마다 마지막에 쓰던 문서를 기억 (이 PC) */
+async function studioNote() { const d = doc; if (!d || !d.docId || !docHas(d)) return; const s = studioOf(d), path = store.state.handle ? await curDocPath() : null; if (doc !== d) return; try { localStorage.setItem('naracal-studio-last-' + s, JSON.stringify({ id: d.docId, name: d.name || '', path, file: store.state.handle ? store.state.fileName : '' })); } catch (e) {} }
+/* 영상 공방에 들어가면 「예전 영상 열기 / 새 영상 만들기」를 고르는 창부터(12/10 팀장님). 고르기 전까지 지금 문서는 그대로 */
+async function goStudio(s, resume) {
+  if (goStudio.busy) return; if (!resume && (s === studioNow() || s === 'video')) { if (typeof tlPause === 'function' && tl.playing) tlPause(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); openDrive(null, 'home', s); return; }
+  goStudio.busy = true;
+  try {
+    if (typeof tlPause === 'function' && tl.playing) tlPause(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); clearTimeout(studioNoteT); await studioNote(); setStatus(STUDIO[s] + '으로 바꾸는 중…');
+    const r = studioLast(s), w = s === 'video' ? '영상' : '디자인'; let L = [];
+    if (r && r.id && r.id !== doc.docId) {
+      if (r.file && await store.folderReady()) { try { const h = await (await store.dirAt(r.path || [])).getFileHandle(r.file), j = JSON.parse(await (await h.getFile()).text()); if (j && j.pages && j.docId === r.id && studioOf(j) === s) { if (!(await keepCurrentDoc())) { setStatus(''); return; } if (newsMode) setNewsMode(false); await openFolderDoc(h, `${STUDIO[s]} — 하던 ${w} 「${j.name || ''}」`); return; } } catch (e) { console.warn('하던 문서 열기', e); } }
+      L = await prevDocList().catch(() => []); const i = L.findIndex(x => x.docId === r.id && studioOf(x) === s); if (i >= 0) { if (newsMode) { if (!(await keepCurrentDoc())) { setStatus(''); return; } setNewsMode(false); } await restorePrevDoc(i, `${STUDIO[s]} — 하던 ${w} 「${L[i].name || ''}」`); return; }
+    }
+    /* 하던 문서가 없으면: 영상은 규격 고르기(유튜브 16:9가 골라져 있음), 디자인은 빈 A4와 홈 */
+    if (s === 'video') { setStatus(''); toast('하던 영상 파일을 찾지 못했습니다 — 아래 목록에서 골라 주세요', true); openDrive(null, 'home', 'video'); }
+    else { if (await createDesign(210, 297, '새 문서', '') === false) { setStatus(''); return; } openDrive(null, 'home'); }
+  } catch (e) { toast('바꾸지 못했습니다: ' + e.message, true); } finally { goStudio.busy = false; studioSync(); }
+}
+let studioNoteT = 0;
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#studioSeg [data-studio]'); if (b) { e.preventDefault(); goStudio(b.dataset.studio); } });
+/* 저장할 폴더: 영상은 늘 「영상」, 나머지는 종류별 폴더(설정을 켰을 때) */
+const savePath = d => docKind(d) === 'video' ? [VDIR] : prefOn('naracal-kind-folders') ? kindPath(d) : [];
+/* 내 드라이브를 공방별로: 「영상」 폴더 안은 바로 알고, 종류 폴더 밖 문서는 파일을 한 번 읽어 판단(한 번 읽으면 기억) */
+const isVidEntry = x => (x.path || [])[0] === VDIR || (!kindOfPath(x.path) && kindCache.get((x.path || []).join('/') + '/' + x.name + '@' + x.lastModified) === 'video');
+async function studioDocs(list, full) { if (drv.studio !== 'video') return list.filter(x => !isVidEntry(x)); if (full) await Promise.all(list.map(kindOfEntry)); return list.filter(isVidEntry); }
 function vModeSync() {
+  studioSync();
   const on = !!(doc && !newsMode && (tl.open || isVideoDoc())), b = document.body, was = b.classList.contains('vdark'); if (b.classList.contains('vrail') !== isVRail() && vModeSync.ready) { try { renderRail(); } catch (e) {} } if (on === was) return;
   if (NC.dark) NC.dark.set(on); else b.classList.toggle('vdark', on); try { renderRail(); } catch (e) {}
   const mt = document.querySelector('meta[name=theme-color]'); if (mt) mt.content = on ? '#14171d' : '#1E2B5A';
-  if (on && vModeSync.ready && !matchMedia('(prefers-reduced-motion: reduce)').matches) { const o = document.createElement('div'); o.className = 'vmode-in'; o.innerHTML = `<div>${tli('film', 30)}<b>영상 편집</b></div>`; b.appendChild(o); setTimeout(() => o.remove(), 1150); }
+  if (on && vModeSync.ready && !matchMedia('(prefers-reduced-motion: reduce)').matches) { const o = document.createElement('div'); o.className = 'vmode-in'; o.innerHTML = `<div>${tli('film', 30)}<b>영상 공방</b></div>`; b.appendChild(o); setTimeout(() => o.remove(), 1150); }
   vModeSync.ready = true;
-}
-async function makeVideoCopy(then) {
-  const g = $('#dlgVgate'); if (g && g.open) g.close();
-  try { if (await keepCurrentDoc() === false) return; } catch (e) {}
-  gcAssets();
-  const srcName = doc.name || '디자인', srcId = doc.docId || '';
-  const nd = clone(doc); nd.docId = ''; delete nd.saveId; delete nd.lineage; delete nd.savedAt; nd.name = srcName + ' 영상';
-  nd.video = Object.assign(vset(), { isCopy: true, born: 'copy', lenOpen: true, fromName: srcName, fromId: srcId, fromPages: clone(doc.pages) });
-  try { await store.disconnect(); } catch (e) {}
-  doc = nd; hist = []; histMeta = []; hptr = -1; cur = 0; sel = []; $('#pname').value = doc.name; commit(); updateSaveBadge();
-  sideTab = 'video'; renderRail(); zoom = 0; renderAll();  /* 사본의 1장면을 바로 그림 (11/24 검토: 원본에서 보던 쪽이 남아 엉뚱한 쪽을 고치는 것처럼 보였음) */
-  if (await store.folderReady()) { try { await saveNow(); } catch (e) {} }
-  else { setStatus('영상용 사본을 만들었습니다 · 저장(Ctrl+S)을 눌러 저장 위치를 고르세요 (그 전까지는 이 브라우저에 임시 저장)'); toast(`영상용 사본 "${doc.name}"을 만들었습니다. 원본은 그대로 남습니다. 저장(Ctrl+S)으로 위치를 골라 두세요.`); }
-  if (then) then(); else tlShow(true);
 }
 // 사본에서: 원본 문서의 쪽을 다시 가져오기(장면 내용만 바꾸고 소리·자막 트랙은 유지)
 async function reimportFromSource() {
@@ -3186,9 +3207,9 @@ function addSfx(ref, name, quiet) {
 
 /* ======================= 영상 편집용 왼쪽 메뉴 (12/10 팀장님 「맨 왼쪽 메뉴들도 영상 편집과 관련된 구성으로」 + 편집 전문가 설계) =======================
    영상 패널은 모두 sideTab 'video'를 그대로 쓰고 vTab만 바꿈(레일 키 'v:보관함'). 일반 문서의 메뉴는 예전 그대로 */
-const VRAIL = [['v:media', '보관함', 'i-folder'], ['pages', '장면', 'i-film'], ['v:tpl', '템플릿', 'i-tpl'], '|', ['v:audio', '소리', 'i-music'], ['v:cap', '자막', 'i-cap'], ['text', '텍스트', 'i-text'], ['elems', '요소', 'i-elems'], ['naracha', '나라차', 'i-naracha'], '|', ['v:motion', '움직임', 'i-anim'], ['v:trans', '넘김', 'i-trans'], ['v:color', '색감', 'i-theme']];
-const VRAIL_ALIAS = { photo: 'naracha', upload: 'text', bg: 'pages', layers: 'pages', ai: 'naracha', tpl: 'v:tpl', chart: 'elems', book: 'pages', project: 'v:media' };
-const VRAIL_TIP = { 'v:media': '미디어 보관함 — 동영상·음악·사진을 불러와 타임라인으로 끌어 놓기', pages: '장면 — 순서 바꾸기·복제·배경·레이어·영상 설정', 'v:tpl': '영상 템플릿', 'v:audio': '소리 — 배경 음악·효과음·음량', 'v:cap': '자막 — 시간 순서로 보며 고치기', text: '텍스트 — 장면에 글자 얹기', elems: '요소 — 도형·아이콘·그림 얹기', naracha: '나라차 — 로고·라차 그림·이름표', 'v:motion': '움직임 — 나타나기·사라지기·글자 효과', 'v:trans': '넘김 — 장면이 바뀌는 효과', 'v:color': '색감 — 밝기·대비·채도·필터' };
+const VRAIL = [['v:media', '보관함', 'i-folder'], ['pages', '장면', 'i-film'], ['v:tpl', '템플릿', 'i-tpl'], '|', ['v:audio', '소리', 'i-music'], ['v:cap', '자막', 'i-cap'], ['text', '텍스트', 'i-text'], ['elems', '요소', 'i-elems'], ['photo', '사진', 'i-img'], ['upload', '업로드', 'i-upload'], ['bg', '배경', 'i-bg'], ['ai', 'AI 도구', 'i-ai'], ['naracha', '나라차', 'i-naracha'], '|', ['v:motion', '움직임', 'i-anim'], ['v:trans', '넘김', 'i-trans'], ['v:color', '색감', 'i-theme'], ['layers', '레이어', 'i-layers']];
+const VRAIL_ALIAS = { tpl: 'v:tpl', chart: 'elems', book: 'pages', project: 'v:media' };
+const VRAIL_TIP = { 'v:media': '미디어 보관함 — 동영상·음악·사진을 불러와 타임라인으로 끌어 놓기', pages: '장면 — 순서 바꾸기·복제·배경·레이어·영상 설정', 'v:tpl': '영상 템플릿', 'v:audio': '소리 — 배경 음악·효과음·음량', 'v:cap': '자막 — 시간 순서로 보며 고치기', text: '텍스트 — 장면에 글자 얹기', elems: '요소 — 도형·아이콘·그림 얹기', photo: '사진 — 무료 사진을 장면에 얹기', upload: '업로드 — 내 그림을 장면에 얹기', bg: '배경 — 장면 배경 색·그림', ai: 'AI 도구 — 문구·그림 만들기', layers: '레이어 — 장면에 얹은 것의 앞뒤 순서', naracha: '나라차 — 로고·라차 그림·이름표', 'v:motion': '움직임 — 나타나기·사라지기·글자 효과', 'v:trans': '넘김 — 장면이 바뀌는 효과', 'v:color': '색감 — 밝기·대비·채도·필터' };
 function vRailKey() { if (sideTab === 'video') return vTab === 'text' ? 'v:motion' : vTab === 'set' ? 'pages' : 'v:' + vTab; return VRAIL_ALIAS[sideTab] || (NARA_TABS.includes(sideTab) ? 'naracha' : sideTab); }
 const isVRail = () => { try { return isVideoDoc(); } catch (e) { return false; } };
 function vGo(k) { if (k.startsWith('v:')) { sideTab = 'video'; vTab = k.slice(2); } else sideTab = k; renderRail(); renderSide(); }
@@ -3562,8 +3583,8 @@ function tlCtx(e) {
   const t = e.target; if (!t.closest || t.closest('.vtl-bar, .tl-grip, input, textarea')) return; e.preventDefault(); e.stopPropagation(); if (!tl.open) return; if (tl.playing) tlPause(); tlSkimEnd();
   const inn = $('#tlInner'), T = tlFrame(Math.max(0, (e.clientX - inn.getBoundingClientRect().left) / tl.pxs)), { list: L } = tlScenes(), H = s => ({ html: `<div class="ctx-h">${esc(s)}</div>` }), row = (h, bs) => ({ html: `<div class="ctx-h">${h}</div><div class="ctx-row">${bs.map(([k, x, on]) => `<button data-ctx="tlc-${k}"${on ? ' class="on"' : ''}>${x}</button>`).join('')}</div>` }), P = ['tlc-paste', '붙여넣기', 'Ctrl+V', !tlBuf];
   const C = tlCx = { T }; let m;
-  if ((m = t.closest('[data-tr]'))) { const i = C.i = Number(m.dataset.tr), pg = doc.pages[i], x = L.find(q => q.i === i), has = !!(x && x.turn);
-    return openCtx(e, [H(`${i + 1}번 → ${i + 2}번 장면 넘김`), ['tlc-trpick', has ? '넘김 효과 바꾸기…' : '넘김 효과 넣기…'], ...(has ? [row('길이', [0.4, 0.8, 1.4].map(v => [`trlen:${v}`, v + '초', Math.abs(x.turn - v) < 0.01])), ['tlc-trall', '모든 장면에 같은 넘김'], '-', ['tlc-trno', '넘김 없애기']] : [])]); void pg; }
+  if ((m = t.closest('[data-tr]'))) { const i = C.i = Number(m.dataset.tr), pg = doc.pages[i], x = L.find(q => q.i === i), has = !!(x && x.xt);
+    return openCtx(e, [H(`${i + 1}번 → ${i + 2}번 장면 넘김`), ['tlc-trpick', has ? '넘김 효과 바꾸기…' : '넘김 효과 넣기…'], ...(has ? [row('길이', [0.4, 0.8, 1.4].map(v => [`trlen:${v}`, v + '초', Math.abs(Number(pg.vturn || vset().turn) - v) < 0.01])), ['tlc-trall', '모든 장면에 같은 넘김'], '-', ['tlc-trno', '넘김 없애기']] : [])]); void pg; }
   if ((m = t.closest('[data-mk]'))) { C.mk = m.dataset.mk; return openCtx(e, [H('마커'), ['tlc-mkgo', '재생 헤드를 여기로'], ['tlc-mkname', '이름 바꾸기…'], '-', ['tlc-mkdel', '마커 지우기']]); }
   if ((m = t.closest('[data-it]'))) {
     const f = tlFind(m.dataset.it); if (!f) return; const { t: tr, it } = f, multi = tl.selIts.size > 1 && tl.selIts.has(it.id); C.id = it.id; tl.selAu = false; tl.selScene = false; tl.selIt = it.id; tl.selTr = tr.id; if (!multi) tl.selIts.clear(); renderTimeline();
@@ -3775,7 +3796,9 @@ function tlRipple(cut, d) { if (d) tlRippleSnap(cut)(d); }
 // 연결된 클립(파이널컷 방식): 자막·소리·오버레이는 놓인 장면(주 줄거리 클립)에 붙어 있음 → 장면을 옮기거나 지우면 함께 따라감(지운 장면에 붙은 클립은 함께 지움)
 /* 장면 길이·넘김을 바꾸는 곳(속성·넘김 창·영상 설정)에서도 붙은 클립이 장면을 따라가게: 처음 바꿀 때 위치를 기억, commit 때 잊음 */
 let tlTimingSnap = null;
-function tlTiming(fn) { if (!tlTimingSnap) tlTimingSnap = tlConnSnap(); const r = fn(); tlTimingSnap(); return r; }
+/* 아직 넘김이 하나도 없는 영상이면 겹치는 넘김(길이가 그대로인 새 방식)으로. 넘김을 이미 쓰던 영상은 만든 길이를 지키려고 예전 방식 그대로 */
+function xoverAuto() { if (!isVideoDoc() || (doc.video && doc.video.xover != null) || tlScenes().list.some(x => x.xt)) return; doc.video = Object.assign({}, doc.video, { xover: true }); }
+function tlTiming(fn) { xoverAuto(); if (!tlTimingSnap) tlTimingSnap = tlConnSnap(); const r = fn(); tlTimingSnap(); return r; }
 function tlConnSnap() {
   const { list } = tlScenes(), recs = []; if (!list.length) return () => 0;
   const sceneAt = t => list.find(q => t >= q.t0 - 1e-6 && t < q.t0 + q.dur + q.turn - 1e-6) || list[list.length - 1];
@@ -4024,7 +4047,7 @@ function renderTimeline() {
   for (let t = 0; t <= total + stepS; t += minor) { const major = Math.abs(t / stepS - Math.round(t / stepS)) < 1e-6; ruler += `<i class="${major ? 'mj' : ''}" style="left:${t * px}px">${major ? `<span>${fmtTC(t, fps)}</span>` : ''}</i>`; }
   (doc.markers || []).forEach(m => { ruler += `<b class="tl-mk" data-mk="${esc(m.id)}" style="left:${Number(m.t) * px}px" title="${esc(m.name || '마커')} · ${fmtTC(Number(m.t), fps)} — 눌러서 이동, 두 번 눌러 이름 바꾸기·지우기"></b>`; });
   const strips = tl.strips || {};
-  const scenes = list.map((x, k) => { const w = Math.max(6, (x.dur + x.turn) * px - 3), fs = strips[x.pg.id]; const film = fs && fs.length ? fs.map(u => `<img src="${u}" alt="" draggable="false">`).join('') : `<div class="tl-th tbox" data-w="${doc.w}" data-h="${doc.h}">${sheetHTML(x.pg, 'thumb')}</div>`; return `<div class="tl-clip${x.i === cur ? ' on' : ''}${freeEnd && k === list.length - 1 ? ' free' : ''}" data-ci="${x.i}" data-k="${k}" style="left:${x.t0 * px}px;width:${w}px"><div class="tl-film">${film}</div>${sceneVid(x.pg) && !sceneVid(x.pg).mute && Number(sceneVid(x.pg).speed || 1) === 1 && NC.media.isLocal(sceneVid(x.pg).src) ? `<canvas class="tl-sw" data-sw="${x.pg.id}" data-len="${x.dur + x.turn}"></canvas>` : ''}<span class="tl-cl">${tli('film', 11)} ${x.i + 1}${x.pg.label ? ' · ' + esc(x.pg.label) : ''} ${x.free ? '' : `<b>${fmtTC(x.dur, fps).slice(3)}</b>`}</span>${x.turn ? `<button class="tl-tr" data-tr="${x.i}" style="left:${x.dur * px - 10}px;width:${Math.max(20, x.turn * px)}px" title="넘김: ${esc((VIDEO.TRANS.find(t => t[0] === x.trans) || [0, ''])[1])} ${x.turn}초 — 눌러서 바꾸기">⇄</button>` : (k < list.length - 1 ? `<button class="tl-tr none" data-tr="${x.i}" style="left:${x.dur * px - 10}px" title="넘김 효과 넣기">＋</button>` : '')}<div class="tl-lh" data-lh="${x.i}" title="끌어서 장면 길이 (앞)"></div><div class="tl-rh" data-rh="${x.i}" title="끌어서 장면 길이 (뒤 장면이 밀리고 당겨짐) · Alt를 누른 채 끌면 경계만 옮김(롤 편집 — 다음 장면 앞이 줄고 전체 길이는 그대로)"></div></div>`; }).join('');
+  const scenes = list.map((x, k) => { const w = Math.max(6, (x.dur + x.turn) * px - 3), fs = strips[x.pg.id]; const film = fs && fs.length ? fs.map(u => `<img src="${u}" alt="" draggable="false">`).join('') : `<div class="tl-th tbox" data-w="${doc.w}" data-h="${doc.h}">${sheetHTML(x.pg, 'thumb')}</div>`; return `<div class="tl-clip${x.i === cur ? ' on' : ''}${freeEnd && k === list.length - 1 ? ' free' : ''}" data-ci="${x.i}" data-k="${k}" style="left:${x.t0 * px}px;width:${w}px"><div class="tl-film">${film}</div>${sceneVid(x.pg) && !sceneVid(x.pg).mute && Number(sceneVid(x.pg).speed || 1) === 1 && NC.media.isLocal(sceneVid(x.pg).src) ? `<canvas class="tl-sw" data-sw="${x.pg.id}" data-len="${x.dur + x.turn}"></canvas>` : ''}<span class="tl-cl">${tli('film', 11)} ${x.i + 1}${x.pg.label ? ' · ' + esc(x.pg.label) : ''} ${x.free ? '' : `<b>${fmtTC(x.dur, fps).slice(3)}</b>`}</span>${x.xt ? `<button class="tl-tr${x.xo ? ' xo' : ''}" data-tr="${x.i}" style="left:${x.xo ? x.dur * px - Math.max(20, x.xt * px) / 2 : x.dur * px - 10}px;width:${Math.max(20, x.xt * px)}px" title="넘김: ${esc((VIDEO.TRANS.find(t => t[0] === x.trans) || [0, ''])[1])} ${x.xt}초 — 눌러서 바꾸기">⇄</button>` : (k < list.length - 1 ? `<button class="tl-tr none" data-tr="${x.i}" style="left:${x.dur * px - 10}px" title="넘김 효과 넣기">＋</button>` : '')}<div class="tl-lh" data-lh="${x.i}" title="끌어서 장면 길이 (앞)"></div><div class="tl-rh" data-rh="${x.i}" title="끌어서 장면 길이 (뒤 장면이 밀리고 당겨짐) · Alt를 누른 채 끌면 경계만 옮김(롤 편집 — 다음 장면 앞이 줄고 전체 길이는 그대로)"></div></div>`; }).join('');
   let anims = '';
   list.forEach(x => { let lane = 0; x.pg.els.forEach(el => { if (el.hidden || !VIDEO.moves(el) || el.type === 'video') return; const a = el.anim, o = el.animOut, l = el.animLoop, d = a ? Number(a.d || 0) : 0, s2 = a ? Number(a.s || 0.8) : 0, so = o ? Number(o.s || 0.6) : 0, at = o ? Number(o.at || 0) : 0; const L = lane++ % 3, y = 4 + L * 15, x0 = (x.t0 + d) * px, endT = x.t0 + x.dur - at, w = Math.max(6, (endT - x.t0 - d) * px); anims += `<div class="tl-an${sel.includes(el.id) ? ' on' : ''}" data-ael="${el.id}" data-ap="${x.i}" style="left:${x0}px;top:${y}px;width:${w}px" title="${esc(elName(el))} — 끌면 시작 시각, 오른쪽 끝을 끌면 나타나는 시간"><i class="in" style="width:${Math.min(w, s2 * px)}px"></i>${l ? '<i class="lp"></i>' : ''}${o ? `<i class="out" style="width:${Math.min(w, so * px)}px"></i>` : ''}<span>${esc(elName(el))}</span>${a ? '<em class="tl-ah" data-ah="1"></em>' : ''}</div>`; }); });
   let audio = '<button class="tl-add" id="tlAddMusic">＋ 배경 음악 넣기</button>';
@@ -4180,7 +4203,7 @@ async function tlEnsureV() {
   const key = tlKey(), sk = tlSceneKey();
   if (tl.V && tl.Vkey === key) return tl.V;
   if (tl.building && tl.building.key === key) return tl.building.p;
-  if (tl.V && tl.Vscene === sk && !tl.building) { /* 장면은 그대로 — 자막·소리만 다시 */ const V0 = tl.V, p0 = (async () => { { const tm = VIDEO.timing(doc, videoPages()); if (tm.list.length === V0.scenes.length) { V0.scenes.forEach((s9, i9) => { s9.dur = tm.list[i9].dur; }); V0.total = tm.total; } } /* 길이 자유: 소리·자막을 늘리면 끝도 함께 늘어남 */  V0.voices = await videoVoices(videoPages(), V0.total); await videoOverlays(V0); tl.Vkey = key; tl.building = null; return V0; })(); tl.building = { key, p: p0 }; try { return await p0; } catch (e) { tl.building = null; throw e; } }
+  if (tl.V && tl.Vscene === sk && !tl.building) { /* 장면은 그대로 — 자막·소리만 다시 */ const V0 = tl.V, p0 = (async () => { VIDEO.setTimes(V0, VIDEO.timing(doc, videoPages())); /* 길이 자유: 소리·자막을 늘리면 끝도 함께 늘어남 */  V0.voices = await videoVoices(videoPages(), V0.total); await videoOverlays(V0); tl.Vkey = key; tl.building = null; return V0; })(); tl.building = { key, p: p0 }; try { return await p0; } catch (e) { tl.building = null; throw e; } }
   const msg = $('#tlMsg');
   const p = (async () => { const V = await videoBuild('720', (k, n) => { if (msg) msg.textContent = `미리보기 준비 ${Math.round(k / Math.max(1, n) * 100)}%`; }); if (msg) msg.textContent = ''; tl.V = V; tl.Vkey = key; tl.Vscene = sk; tl.building = null; tlStrips(); return V; })();
   tl.building = { key, p }; try { return await p; } catch (e) { tl.building = null; if (msg) msg.textContent = '미리보기 실패: ' + e.message; throw e; }
@@ -4449,7 +4472,7 @@ function transSamples(i) {
   const AR = doc.w / doc.h, TW = AR >= 1 ? 104 : Math.max(30, Math.round(76 * AR)), TH = AR >= 1 ? Math.max(30, Math.min(78, Math.round(104 / AR))) : 76;
   const mk = () => { const c = document.createElement('canvas'); c.width = TW; c.height = TH; return c; }, a = mk(), b = mk();
   try { const V = tl.V; if (V && tl.Vkey === tlKey()) { const { list } = tlScenes(), k = list.findIndex(s0 => s0.i === i); if (k >= 0) { const s0 = list[k], s1 = list[k + 1] || list[0], big = document.createElement('canvas'); big.width = V.W; big.height = V.H; const bx = big.getContext('2d');
-    VIDEO.drawAt(bx, V, Math.max(0, s0.t0 + s0.dur - 0.05)); a.getContext('2d').drawImage(big, 0, 0, TW, TH); VIDEO.drawAt(bx, V, Math.min(V.total - 0.01, s1.t0 + 0.05)); b.getContext('2d').drawImage(big, 0, 0, TW, TH); big.width = big.height = 0; return { a, b, TW, TH, real: true }; } } } catch (e) {}
+    VIDEO.drawAt(bx, V, Math.max(0, s0.t0 + s0.dur - (s0.xo ? s0.xt / 2 : 0) - 0.05)); a.getContext('2d').drawImage(big, 0, 0, TW, TH); VIDEO.drawAt(bx, V, Math.min(V.total - 0.01, s1.t0 + (s0.xo ? s0.xt / 2 : 0) + 0.05)); b.getContext('2d').drawImage(big, 0, 0, TW, TH); big.width = big.height = 0; return { a, b, TW, TH, real: true }; } } } catch (e) {}
   const card = (c, col, t) => { const g = c.getContext('2d'); g.fillStyle = col; g.fillRect(0, 0, TW, TH); g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = 5; for (let k = -TH; k < TW; k += 13) { g.beginPath(); g.moveTo(k, TH); g.lineTo(k + TH, 0); g.stroke(); } g.fillStyle = '#fff'; g.font = `800 ${Math.round(Math.min(TW, TH) * 0.5)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, TW / 2, TH / 2 + 1); };
   card(a, '#24304f', 'A'); card(b, '#d8453a', 'B'); return { a, b, TW, TH };
 }
@@ -4482,7 +4505,7 @@ function openTransPop(i, anchor) {
     m.querySelectorAll('.tr-tile').forEach(still);
     m.querySelector('#trTurn').oninput = e => { tlTiming(() => { pg.vturn = Number(e.target.value); }); $('#trTv').textContent = pg.vturn + '초'; renderTimeline(); }; m.querySelector('#trTurn').onchange = () => { commit(); draw(); };
   };
-  const previewMain = () => { const { list } = tlScenes(), x = list.find(s2 => s2.i === i); if (x) { tl.T = x.t0 + Math.max(0, x.dur - 0.3); tlPlay(); setTimeout(() => { if (tl.playing && tl.T > x.t0 + x.dur + x.turn + 0.3) tlPause(); }, (x.turn + 0.9) * 1000); } };
+  const previewMain = () => { const { list } = tlScenes(), x = list.find(s2 => s2.i === i); if (x) { const hf = x.xo ? x.xt / 2 : 0; tl.T = x.t0 + Math.max(0, x.dur - hf - 0.3); const end9 = x.t0 + x.dur + (x.xo ? hf : x.xt) + 0.4; tlPlay().then(() => { if (tl.playing) tl.stopAt = end9; }); } };
   draw(); document.body.appendChild(m);
   const place = () => { m.style.maxHeight = Math.max(280, r.top - 16) + 'px'; const pr = pgmOn() && $('#pgm') ? $('#pgm').getBoundingClientRect() : null; let lf = Math.max(8, Math.min(innerWidth - m.offsetWidth - 8, r.left - 200)); if (pr && lf + m.offsetWidth > pr.left - 8 && pr.left - m.offsetWidth - 8 >= 8) lf = pr.left - m.offsetWidth - 8; /* 나란히 보기: 오른쪽 결과 화면을 가리지 않게 왼쪽으로 */ m.style.left = lf + 'px'; m.style.top = Math.max(8, r.top - m.offsetHeight - 8) + 'px'; }; place();
   const close = () => { stopAnim(); m.remove(); document.removeEventListener('pointerdown', out, true); document.removeEventListener('keydown', escK, true); const b0 = document.querySelector(`.tl-tr[data-tr="${i}"]`) || $('#vtl'); if (b0 && b0.focus) b0.focus({ preventScroll: true }); }, out = e => { if (!m.contains(e.target)) close(); }, escK = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
@@ -4720,7 +4743,7 @@ async function openNewsCal(where) {
 function naraBack() { return '<button class="btn sm nara-back" data-narab title="나라차 기능 모음으로">‹ 나라차</button>'; }
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-narab]')) { sideTab = 'naracha'; if (newsMode) setNewsMode(false); renderRail(); renderSide(); } });
 const railList = () => isVRail() ? VRAIL : RAIL;
-function renderRail() { const vr9 = isVRail(), vk9 = vr9 ? vRailKey() : ''; document.body.classList.toggle('vrail', vr9); $('#rail').innerHTML = (railList().map(r => r === '|' ? '<div class="rail-sep" aria-hidden="true"></div>' : r).map(r => typeof r === 'string' ? r : (([k, t, ic]) => `<button data-tab="${k}" aria-selected="${vr9 ? vk9 === k : sideTab === k || (k === 'naracha' && NARA_TABS.includes(sideTab)) || (SUB_TABS[sideTab] && SUB_TABS[sideTab][0] === k && k !== 'calendar')}" title="${vr9 ? VRAIL_TIP[k] || t : k === 'naracha' ? '나라차 — 캘린더·소식지·상장 등 나라차 전용 기능 모음' : t}"${k === 'naracha' ? ' class="rail-nara"' : ''}><svg class="ic"><use href="#${ic}"/></svg><span>${t}</span></button>`)(r)).join('') + '<div class="rail-sp"></div><button data-rx="manual" class="rail-x" title="매뉴얼 — 나라차 운영 상황별 따라 하기 (그림으로)"><svg class="ic"><use href="#i-book"/></svg><span>매뉴얼</span></button><button data-rx="settings" class="rail-x" title="설정 — 화면·영상·저장·도장 정보·출력·정리"><svg class="ic"><use href="#i-settings"/></svg><span>설정</span></button>'); $$('#rail [data-rx]').forEach(b => b.onclick = () => { focusOut(); if (b.dataset.rx === 'settings') openSettings(); else openManual(); }); $$('#rail button[data-tab]').forEach(b => b.onclick = () => { focusOut(); if (document.body.classList.contains('fold-l')) setFold('l', false, true); else if (b.getAttribute('aria-selected') === 'true' && !b._fromCode) { setFold('l', true); return; } b._fromCode = false; /* 영상 집중 보기에서 왼쪽 메뉴를 누르면 패널이 보이는 보기로 */ { const k9 = b.dataset.tab; if (k9.startsWith('v:')) { sideTab = 'video'; vTab = k9.slice(2); } else sideTab = k9; } if (sideTab !== 'news' && newsMode) setNewsMode(false); renderRail(); renderSide(); if (sideTab === 'video') { if (!tlOn()) tlShow(true); } else if (tlOn() && tlOnlyVideo && !isVideoDoc()) { if (tl.playing) tlPause(); tlShow(false); } }); }
+function renderRail() { const vr9 = isVRail(), vk9 = vr9 ? vRailKey() : ''; document.body.classList.toggle('vrail', vr9); $('#rail').innerHTML = (railList().map(r => r === '|' ? '<div class="rail-sep" aria-hidden="true"></div>' : r).map(r => typeof r === 'string' ? r : (([k, t, ic]) => `<button data-tab="${k}" aria-selected="${vr9 ? vk9 === k : sideTab === k || (k === 'naracha' && NARA_TABS.includes(sideTab)) || (SUB_TABS[sideTab] && SUB_TABS[sideTab][0] === k && k !== 'calendar')}" title="${vr9 ? VRAIL_TIP[k] || t : k === 'naracha' ? '나라차 — 캘린더·소식지·상장 등 나라차 전용 기능 모음' : t}"${k === 'naracha' ? ' class="rail-nara"' : ''}><svg class="ic"><use href="#${ic}"/></svg><span>${t}</span></button>`)(r)).join('') + '<div class="rail-sp"></div><button data-rx="manual" class="rail-x" title="매뉴얼 — 나라차 운영 상황별 따라 하기 (그림으로)"><svg class="ic"><use href="#i-book"/></svg><span>매뉴얼</span></button><button data-rx="settings" class="rail-x" title="설정 — 화면·영상·저장·도장 정보·출력·정리"><svg class="ic"><use href="#i-settings"/></svg><span>설정</span></button>'); $$('#rail [data-rx]').forEach(b => b.onclick = () => { focusOut(); if (b.dataset.rx === 'settings') openSettings(); else openManual(); }); $$('#rail button[data-tab]').forEach(b => b.onclick = () => { focusOut(); if (document.body.classList.contains('fold-l')) setFold('l', false, true); else if (b.getAttribute('aria-selected') === 'true' && !b._fromCode) { setFold('l', true); return; } b._fromCode = false; if (b.dataset.tab === 'video' && !isVideoDoc() && videoNeedsGate()) { goStudio('video'); return; }  /* 디자인 공방에서 「영상」 = 영상 공방으로 */ /* 영상 집중 보기에서 왼쪽 메뉴를 누르면 패널이 보이는 보기로 */ { const k9 = b.dataset.tab; if (k9.startsWith('v:')) { sideTab = 'video'; vTab = k9.slice(2); } else sideTab = k9; } if (sideTab !== 'news' && newsMode) setNewsMode(false); renderRail(); renderSide(); if (sideTab === 'video') { if (!tlOn()) tlShow(true); } else if (tlOn() && tlOnlyVideo && !isVideoDoc()) { if (tl.playing) tlPause(); tlShow(false); } }); }
 /* 매뉴얼 (그림으로 따라 하기) — 준비되기 전까지는 도움말 */
 let manCur = (() => { try { return localStorage.getItem('naracal-man-last') || 'start'; } catch (e) { return 'start'; } })();
 function openManual(id) {
@@ -4923,7 +4946,7 @@ function renderSide0() {
   } else if (sideTab === 'book') {
     if (BK()) BK().renderSide(body); else body.innerHTML = '<p class="hint">도서 편집을 불러오지 못했습니다 — 새로 고침(F5)</p>';
   } else if (sideTab === 'video') {
-    if (videoNeedsGate()) { body.innerHTML = `<div class="wz-card"><b style="font-size:14px">🎬 영상 편집 시작</b><p class="hint" style="margin:6px 0 10px">16:9 새 영상 문서에서 편집합니다. 지금 문서 「${esc(doc.name || '디자인')}」은(는) 그대로 남습니다.</p><button class="btn primary full" id="vgOpen">16:9 새 영상으로 시작</button><button class="btn full" id="vgDirect2" style="margin-top:6px">다르게 시작… (9:16 · 지금 문서로)</button></div>`; $('#vgOpen').onclick = () => newVideoDoc('169'); $('#vgDirect2').onclick = () => openVideoGate(); return; }
+    if (videoNeedsGate()) { body.innerHTML = `<div class="wz-card"><b style="font-size:14px">🎬 영상 공방</b><p class="hint" style="margin:6px 0 10px">영상은 유튜브·쇼츠 같은 영상 규격의 새 문서에서 만듭니다. 지금 문서 「${esc(doc.name || '디자인')}」은(는) 그대로 남습니다.</p><button class="btn primary full" id="vgOpen">새 영상 만들기</button><button class="btn full" id="vgDirect2" style="margin-top:6px">예전 영상 열기</button></div>`; $('#vgOpen').onclick = () => openVideoGate(); $('#vgDirect2').onclick = () => goStudio('video'); return; }
     renderVideoSide(body);
     if (doc.video && doc.video.isCopy) body.insertAdjacentHTML('afterbegin', `<div class="vg-badge">영상용 사본 · 원본: <b>${esc(doc.video.fromName || '')}</b> (원본 문서는 바뀌지 않습니다) <button class="btn sm" id="vgReimport">원본 장면 다시 가져오기</button></div>`), ($('#vgReimport').onclick = reimportFromSource);
   } else if (sideTab === 'tpl') {
@@ -6613,7 +6636,7 @@ $('#pname').addEventListener('change', async () => {
   const pth = await curDocPath(); if (!pth) return; for await (const [n] of (await store.dirAt(pth)).entries()) if (n === name) return;
   try { await h.move(name); store.state.fileName = h.name; await store.idbSet('fileHandle', h); updateSaveBadge(); } catch (e) { console.warn('파일 이름 바꾸기', e); }
 });
-$('#btnNew').onclick = openNewDesign;
+$('#btnNew').onclick = () => isVideoDoc() ? openVideoGate() : openNewDesign();
 $('#btnOpen').onclick = () => openDrive();
 // 왼쪽 위 로고 = 메인 화면(내 드라이브: 내 문서 목록·새 문서 만들기). 지금 문서는 자동 저장 그대로
 $('#brandHome').onclick = () => { if (typeof tlPause === 'function' && tl.playing) tlPause(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); openDrive(null, 'home'); };  /* 11/24 팀장님 「로고를 누르면 '열기'가 아니라 다른 동작」 → 홈(무엇을 만들까 · 최근 문서 · 지금 작업으로) */
@@ -6987,7 +7010,7 @@ async function putDocToDrive(d) {
     if (same) return true;
     const t = new Date(), p2 = n => String(n).padStart(2, '0'); j.name = `${j.name || '문서'} (브라우저 작업 ${p2(t.getMonth() + 1)}-${p2(t.getDate())} ${p2(t.getHours())}${p2(t.getMinutes())})`; j.docId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); j.saveId = ''; j.lineage = [];
   }
-  const path = prefOn('naracal-kind-folders') && typeof kindPath === 'function' ? (() => { try { return kindPath(j) || []; } catch (e) { return []; } })() : [];
+  const path = (() => { try { return savePath(j) || []; } catch (e) { return []; } })();
   const nm = await store.writeBlobAt(path, String(j.name || '문서').replace(/[\\/:*?"<>|]/g, '_').slice(0, 80) + '.design.json', new Blob([JSON.stringify(j)], { type: 'application/json' }));
   return !!nm;
 }
@@ -7005,7 +7028,7 @@ async function stashPrev(d) { /* 다른 문서(지금 화면이 아닌 것)를 �
   const cp = JSON.parse(JSON.stringify(d)); cp._keptAt = Date.now(); let L = []; try { L = (await store.idbGet('doc-prevs')) || []; } catch (e) {}
   L = store.prevTrim([cp].concat(L.filter(x => x && !(x.docId && x.docId === cp.docId && !x._why)))); await store.idbSet('doc-prevs', L); await store.idbSet('doc-prev', cp); return cp.name || '디자인';
 }
-const docHas = d => !!d && ((d.pages || []).some(p => p.els && p.els.length) || !!d.newsIssue);   /* 12/1 점검: 소식지 파일(쪽은 비고 내용 칸만)도 내용 있는 문서로 */
+const docHas = d => !!d && ((d.pages || []).some(p => p.els && p.els.length) || !!d.newsIssue || (d.tracks || []).some(t => (t.items || []).length) || !!(d.audio && d.audio.src) || Object.keys(d.media || {}).length > 0);   /* 12/1 점검: 소식지 파일(쪽은 비고 내용 칸만)도 내용 있는 문서로 */
 async function keepCurrentDoc() {
   try { flushNudge(); } catch (e) {}
   try { if (nwfT) nwfFlush(); } catch (e) {}
@@ -7025,7 +7048,7 @@ const keepNote = () => store.state.handle ? '지금 문서는 파일에 저장�
 async function prevDocList() { let L = []; try { L = ((await store.idbGet('doc-prevs')) || []).filter(x => x && x.pages); } catch (e) {}
   try { const ix = (await store.idbGet('doc-slots')) || []; for (const x of ix) { if (!x || !x.id || x.id === doc.docId || L.some(y => y.docId === x.id)) continue; const s2 = await store.idbGet('doc@' + x.id); if (s2 && s2.pages) L.push(Object.assign(s2, { _keptAt: x.t, _tab: true })); } } catch (e) {}  /* 다른 탭에서 쓰던 문서 */
   return L; }
-async function restorePrevDoc(pick) {
+async function restorePrevDoc(pick, msg) {
   let j = null; const L = await prevDocList();
   if (pick != null) j = L[pick]; else if (L.length > 1) { /* 여러 개면 고르게 */
     let d = $('#dlgPrev'); if (d) d.remove(); d = document.createElement('dialog'); d.id = 'dlgPrev'; d.className = 'nw-dlg';
@@ -7034,7 +7057,7 @@ async function restorePrevDoc(pick) {
   else j = L[0];
   if (!j) { try { j = await store.idbGet('doc-prev'); } catch (e) {} }
   if (!j || !j.pages) { toast('되살릴 직전 문서가 없습니다', true); return; }
-  if (!(await keepCurrentDoc())) return; await store.disconnect(); delete j._keptAt; delete j._tab; await loadDoc(j, `직전 문서 "${j.name || '디자인'}"를 되살렸습니다 (방금 보던 문서는 다시 '직전 문서'로 보관)`); updateSaveBadge();
+  if (!(await keepCurrentDoc())) return; await store.disconnect(); delete j._keptAt; delete j._tab; await loadDoc(j, msg || `직전 문서 "${j.name || '디자인'}"를 되살렸습니다 (방금 보던 문서는 다시 '직전 문서'로 보관)`); updateSaveBadge(); if (!store.state.handle) setStatus('브라우저에 저장되어 있습니다 · 파일로 남기려면 저장(Ctrl+S)');
 }
 /* 문서 닫기 (11/25 팀장님 「현재 열고 편집하는 파일을 닫기하는 메뉴」): 고친 것은 파일에 저장(파일이 없으면 「직전 문서」로 보관) → 파일 연결을 끊고 빈 문서 → 홈(내 드라이브) */
 async function closeDoc() {
@@ -7051,14 +7074,14 @@ async function closeDoc() {
   setStatus(''); toast(saved || hadFile ? `「${name}」${eul(name)} 저장하고 닫았습니다 — 다시 열려면 내 드라이브에서` : has ? `「${name}」을(를) 닫았습니다 — 저장 ▾ → 「직전 문서 되살리기」로 다시 열 수 있습니다` : `「${name}」을(를) 닫았습니다`);
   openDrive(null, 'home');
 }
-async function createDesign(w, h, name, fmtId) {
+async function createDesign(w, h, name, fmtId, vid) {
   if (fmtId) { const r = recentFormats().filter(x => x !== fmtId); r.unshift(fmtId); try { localStorage.setItem('naracal-recent-formats', JSON.stringify(r.slice(0, 6))); } catch (e) {} }
   if (await keepCurrentDoc() === false) return false;  /* 지금 문서를 보관하지 못해 「그대로 머물기」를 고르면 새 문서를 만들지 않음 */
-  const isV = ['video', 'shorts'].includes(fmtId);
+  const isV = !!vid || ['video', 'shorts'].includes(fmtId);
   const inDir = await store.folderReady();
   await store.disconnect();
-  doc = newDoc(['custom', name, w, h]); if (isV) doc.video = Object.assign(vset(), { born: 'video', lenOpen: true }); doc.name = name; doc.fmt = fmtId || ''; doc.docId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); { const f = FORMATS.find(x => x[0] === fmtId); if (f) doc.bleed = bleedFor(f); } tl.T = 0; tl.range = null; hist = []; histMeta = []; hptr = -1; cur = 0; sel = []; $('#pname').value = doc.name; commit(); clearTimeout(fileTimer);
-  const into = inDir && $('#dlgDrive') && drv.view === 'drive' ? drv.path : null;
+  doc = newDoc(['custom', name, w, h]); if (isV) doc.video = Object.assign(vset(), { born: 'video', lenOpen: true, xover: true, trans: 'fade' }); doc.name = name; doc.fmt = fmtId || ''; doc.docId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); { const f = FORMATS.find(x => x[0] === fmtId); if (f) doc.bleed = bleedFor(f); } tl.T = 0; tl.range = null; hist = []; histMeta = []; hptr = -1; cur = 0; sel = []; $('#pname').value = doc.name; commit(); clearTimeout(fileTimer);
+  let into = inDir && $('#dlgDrive') && drv.view === 'drive' ? drv.path : null; if (into && into.length && (into[0] === VDIR) !== isV) into = null;  /* 영상은 「영상」 폴더에만, 디자인은 그 밖에 */
   if (into && into.length) { try { await store.saveIntoFolder(doc, into); rememberLoc(into); setStatus(`${into.length ? into.join(' › ') + ' 폴더' : '동기화 폴더'}에 저장됨 · ${store.state.fileName}`); } catch (e) { toast('폴더에 저장하지 못했습니다: ' + e.message, true); } }
   else if (inDir) setStatus('아직 저장 위치를 고르지 않았습니다 · 저장(Ctrl+S)을 누르면 위치를 고릅니다 (그 전까지는 이 브라우저에 임시 저장)');
   else setStatus('브라우저에 저장됩니다 · 파일로 저장하려면 저장(Ctrl+S)');
@@ -7072,15 +7095,16 @@ async function createDesign(w, h, name, fmtId) {
 let drv = { path: [], view: 'drive', tab: 'all', q: '', sort: 'date' };
 const thumbCache = new Map();
 async function curDocPath() { try { const r = await store.state.dir.resolve(store.state.handle); return r ? r.slice(0, -1) : null; } catch (e) { return null; } }
-function openDrive(path, view) {
+function openDrive(path, view, st9) {
   if (path) drv.path = path; if (view) { drv.view = view; drv.q = ''; } else if (drv.view === 'home') drv.view = 'drive';
-  let d = $('#dlgDrive');
+  let d = $('#dlgDrive'); if (!d || !d.open) drv.studio = path && path.length && path[0] !== store.TRASH ? (path[0] === VDIR ? 'video' : 'design') : st9 || studioNow();
   if (!d) {
     d = document.createElement('dialog'); d.id = 'dlgDrive'; d.className = 'nd drive';
-    d.innerHTML = `<div class="ndhead"><h2>내 드라이브</h2><button class="btn" id="dvImport" title="포토샵 PSD · 인디자인 IDML · 일러스트 AI · PDF"><svg class="ic"><use href="#i-upload"/></svg>다른 프로그램 파일 가져오기</button><button class="btn primary" id="dvNew"><svg class="ic"><use href="#i-new"/></svg>새 문서 만들기</button><button class="btn sm" data-close>닫기</button></div>
+    d.innerHTML = `<div class="ndhead"><h2>내 드라이브</h2><span class="studio" id="dvStudio" role="group" aria-label="어느 공방 문서를 볼지"></span><button class="btn" id="dvImport" title="포토샵 PSD · 인디자인 IDML · 일러스트 AI · PDF"><svg class="ic"><use href="#i-upload"/></svg>다른 프로그램 파일 가져오기</button><button class="btn primary" id="dvNew"><svg class="ic"><use href="#i-new"/></svg>새 문서 만들기</button><button class="btn sm" data-close>닫기</button></div>
     <div class="ndbody"><nav id="dvNav"></nav><div class="ndmain" id="dvMain"></div></div>`;
     document.body.appendChild(d); d.querySelector('[data-close]').onclick = () => d.close();
-    $('#dvNew').onclick = () => { d.close(); openNewDesign(); }; $('#dvImport').onclick = () => { d.close(); openImport(); };
+    $('#dvStudio').onclick = e => { const b = e.target.closest('[data-studio]'); if (!b) return; drv.studio = b.dataset.studio; drv.path = []; drv.q = ''; if (!['home', 'drive', 'recent', 'local'].includes(drv.view)) drv.view = 'home'; renderDrive(); };
+    $('#dvNew').onclick = () => { d.close(); if (drv.studio === 'video') openVideoGate(); else openNewDesign(); }; $('#dvImport').onclick = () => { d.close(); openImport(); };
     d.addEventListener('click', driveClick); d.addEventListener('contextmenu', driveContext); document.addEventListener('keydown', driveKey);  /* 문서 전체에서 받음 — 메뉴를 닫으면 초점이 창 밖으로 빠져도 F2·Delete가 들음 */ d.addEventListener('cancel', e => { if ($('#dvPop') || (drv.sel && drv.sel.size) || document.querySelector('#dvMain input.dvren')) { e.preventDefault(); } }); d.addEventListener('close', () => { drv.sel = new Set(); $('#dvPop') && $('#dvPop').remove(); $('#dvSelBar') && $('#dvSelBar').remove(); }); d.addEventListener('dragstart', driveDrag); d.addEventListener('dragover', e => { let z = e.target.closest('[data-dropdir],[data-droptrash]'); if (z && z.dataset.dropdir && drv.view === 'drive' && z.dataset.dropdir === JSON.stringify(drv.path)) z = null; if (!z) d.querySelectorAll('.over').forEach(x => x.classList.remove('over')); if (z) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; d.querySelectorAll('.over').forEach(x => { if (x !== z) x.classList.remove('over'); }); z.classList.add('over'); } }); d.addEventListener('dragend', () => { d.classList.remove('dvdragging'); d.querySelectorAll('.over').forEach(x => x.classList.remove('over')); });
     d.addEventListener('dragleave', e => { const t = e.target.closest('[data-dropdir],[data-droptrash]'); if (t && !t.contains(e.relatedTarget)) t.classList.remove('over'); }); d.addEventListener('drop', driveDrop);
   }
@@ -7092,43 +7116,51 @@ const NAV_IC = { home: '<path d="M4 11 12 4l8 7M6 9.5V20h12V9.5"/><path d="M10 2
   sync: '<path d="M20 11a8 8 0 0 0-14.9-3.5M4 4v3.5h3.5M4 13a8 8 0 0 0 14.9 3.5M20 20v-3.5h-3.5"/>', fold: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>' };
 async function renderDriveNav(ready) {
   const nav = $('#dvNav'); if (!nav) return; const dd = p => `data-dropdir="${esc(JSON.stringify(p))}"`;
-  let tree = ''; if (ready) { const all = (await store.allFolders().catch(() => [[]])).filter(p => p.length && p[0] !== store.TRASH).sort((a, b) => a.join('\u0001').localeCompare(b.join('\u0001'), 'ko'));
-    const here = drv.view === 'drive' ? drv.path : [], open = p => p.length === 1 || (here.length >= p.length - 1 && p.slice(0, -1).every((x, i) => here[i] === x));
+  let tree = ''; if (ready) { const all = (await store.allFolders().catch(() => [[]])).filter(p => p.length && p[0] !== store.TRASH && (p[0] === VDIR) === (drv.studio === 'video') && !(drv.studio === 'video' && p.length === 1)).sort((a, b) => a.join('\u0001').localeCompare(b.join('\u0001'), 'ko'));
+    const here = drv.view === 'drive' ? drv.path : [], open = p => p.length === (drv.studio === 'video' ? 2 : 1) || (here.length >= p.length - 1 && p.slice(0, -1).every((x, i) => here[i] === x));
     const has = p => all.some(q => q.length > p.length && p.every((x, i) => q[i] === x));
-    tree = all.filter(open).map(p => { const on = drv.view === 'drive' && here.join('/') === p.join('/'); return `<button class="dvtf ${on ? 'on' : ''}" data-dvpath="${esc(JSON.stringify(p))}" ${dd(p)} style="padding-left:${18 + p.length * 14}px" title="${esc(p.join(' › '))}"><svg viewBox="0 0 24 24">${NAV_IC.fold}</svg><span>${esc(p[p.length - 1])}</span>${has(p) ? '<i class="dvtw">›</i>' : ''}</button>`; }).join(''); }
-  const btn = (k, t, extra) => `<button data-dvnav="${k}" class="${drv.view === k && !(k === 'drive' && drv.path.length) ? 'on' : drv.view === k ? 'half' : ''}" ${extra || ''}><svg viewBox="0 0 24 24">${NAV_IC[k]}</svg><span>${t}</span></button>`;
-  nav.innerHTML = btn('home', '홈') + btn('drive', '내 드라이브', dd([])) + (tree ? `<div class="dvtree-nav">${tree}</div>` : '') + btn('recent', '최근 문서') + (ready ? '' : btn('local', '이 브라우저에만'))  /* 11/27 팀장님: 드라이브(폴더)에 연결된 PC에선 감춤 — 모든 문서는 드라이브가 기본 */
-    + `<div class="dvkinds"><small>종류별</small>${DOC_KINDS.map(([k, t, ic]) => `<button data-dvkind="${k}" class="${drv.view === 'kind' && drv.kind === k ? 'on' : ''}" ${ready ? dd([t]) : ''} title="${esc(t)} — 끌어 놓으면 「${esc(t)}」 폴더로"><span class="dvk-ic">${DOC_KIND_SVG[k] ? `<svg viewBox="0 0 24 24">${DOC_KIND_SVG[k]}</svg>` : ic}</span><span>${esc(t)}</span></button>`).join('')}</div>`
+    tree = all.filter(open).map(p => { const on = drv.view === 'drive' && here.join('/') === p.join('/'); return `<button class="dvtf ${on ? 'on' : ''}" data-dvpath="${esc(JSON.stringify(p))}" ${dd(p)} style="padding-left:${18 + (p.length - (drv.studio === 'video' ? 1 : 0)) * 14}px" title="${esc(p.join(' › '))}"><svg viewBox="0 0 24 24">${NAV_IC.fold}</svg><span>${esc(p[p.length - 1])}</span>${has(p) ? '<i class="dvtw">›</i>' : ''}</button>`; }).join(''); }
+  const vs = drv.studio === 'video', btn = (k, t, extra) => `<button data-dvnav="${k}" class="${drv.view === k && !(k === 'drive' && drv.path.length > (vs ? 1 : 0)) ? 'on' : drv.view === k ? 'half' : ''}" ${extra || ''}><svg viewBox="0 0 24 24">${NAV_IC[k]}</svg><span>${t}</span></button>`;
+  nav.innerHTML = btn('home', '홈') + btn('drive', vs ? '내 영상' : '내 드라이브', dd(vs ? [VDIR] : [])) + (tree ? `<div class="dvtree-nav">${tree}</div>` : '') + btn('recent', vs ? '최근 영상' : '최근 문서') + (ready ? '' : btn('local', '이 브라우저에만'))  /* 11/27 팀장님: 드라이브(폴더)에 연결된 PC에선 감춤 — 모든 문서는 드라이브가 기본 */
+    + (vs ? '' : `<div class="dvkinds"><small>종류별</small>${DOC_KINDS.filter(K9 => K9[0] !== 'video').map(([k, t, ic]) => `<button data-dvkind="${k}" class="${drv.view === 'kind' && drv.kind === k ? 'on' : ''}" ${ready ? dd([t]) : ''} title="${esc(t)} — 끌어 놓으면 「${esc(t)}」 폴더로"><span class="dvk-ic">${DOC_KIND_SVG[k] ? `<svg viewBox="0 0 24 24">${DOC_KIND_SVG[k]}</svg>` : ic}</span><span>${esc(t)}</span></button>`).join('')}</div>`)
     + `<div class="dvnav-end">${btn('trash', '휴지통', ready ? 'data-droptrash="1" title="끌어 놓으면 휴지통으로"' : '')}<hr>${btn('sync', '저장·동기화 설정')}</div>`;
 }
 async function renderDrive() {
   drv.sel = new Set(); $('#dvSelBar') && $('#dvSelBar').remove(); $('#dvPop') && $('#dvPop').remove();
   const ready = await store.folderReady(); try { drv.curP = await curDocPath(); } catch (e) { drv.curP = null; }
-  { const h2 = $('#dlgDrive h2'); if (h2) h2.textContent = drv.view === 'home' ? '홈' : '내 드라이브'; }
+  const VS = drv.studio === 'video'; drv.rootAll = false;
+  if (drv.view === 'kind' && (VS || drv.kind === 'video')) { drv.studio = 'video'; drv.view = 'drive'; drv.path = []; return renderDrive(); }
+  if (drv.view === 'drive') { if (VS && drv.path[0] !== VDIR) drv.path = [VDIR]; else if (!VS && drv.path[0] === VDIR) drv.path = []; }
+  { const h2 = $('#dlgDrive h2'); if (h2) h2.textContent = VS ? (drv.view === 'home' ? '영상 공방' : '내 영상') : drv.view === 'home' ? '디자인 공방' : '내 드라이브'; const sg = $('#dvStudio'); if (sg) sg.innerHTML = Object.keys(STUDIO).map(k => `<button type="button" data-studio="${k}" aria-pressed="${k === drv.studio}" title="${STUDIO[k]}에서 만든 문서 보기">${STUDIO[k].split(' ')[0]}</button>`).join(''); const nb = $('#dvNew'); if (nb) nb.lastChild.textContent = VS ? '새 영상 만들기' : '새 문서 만들기'; const ib = $('#dvImport'); if (ib) ib.hidden = VS; }
   await renderDriveNav(ready);
   const main = $('#dvMain');
-  const homeTop = () => { const HK = ['print', 'sns', 'pres', 'video', 'sign', 'cal', 'news', 'doc'].map(k => ND_GROUPS.find(g => g[0] === k)).filter(Boolean);
+  const homeTop = () => { const HK = ['print', 'sns', 'pres', 'sign', 'cal', 'news', 'doc'].map(k => ND_GROUPS.find(g => g[0] === k)).filter(Boolean);
     const blankNow = !doc.pages.some(p => p.els.length);  /* 빈 문서(닫은 뒤 등)면 「지금 작업 중」 칸을 감춤 */  /* 문서를 닫은 뒤(빈 새 문서)에는 「지금 작업 중」 칸을 감춤 (11/25) */
-    return `<div class="dvhome">${blankNow ? '' : `<div class="dvh-back"><div><small>지금 작업 중</small><b>${esc(doc.name || '이름 없는 문서')}</b><small>${doc.pages.length}쪽 · ${esc(fmtLabel(FORMATS.find(x => x[0] === doc.fmt) || ['', '', '', doc.w, doc.h, isPxDoc() ? 'px' : 'mm']))}</small></div><button class="btn primary" data-dvhome="back">작업으로 돌아가기</button></div>`}
-      <h3>무엇을 만들어 볼까요?</h3><div class="dvh-kinds">${HK.map(([k, t, ic]) => `<button data-dvhome="new:${k}"><span class="dvh-ic"><svg viewBox="0 0 24 24">${ic}</svg></span><span>${t}</span></button>`).join('')}<button data-dvhome="new:rec"><span class="dvh-ic"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span>모든 크기 보기</span></button></div>
-      <div class="dvh-tools"><button class="btn" data-dvhome="tpl"><svg class="ic"><use href="#i-tpl"/></svg>템플릿에서 고르기</button><button class="btn" data-dvnav="drive"><svg class="ic"><use href="#i-folder"/></svg>내 드라이브 열기</button></div></div>`; };
+    return `<div class="dvhome">${blankNow || drv.studio !== studioNow() ? '' : `<div class="dvh-back"><div><small>지금 작업 중</small><b>${esc(doc.name || '이름 없는 문서')}</b><small>${doc.pages.length}쪽 · ${esc(fmtLabel(FORMATS.find(x => x[0] === doc.fmt) || ['', '', '', doc.w, doc.h, isPxDoc() ? 'px' : 'mm']))}</small></div><button class="btn primary" data-dvhome="back">작업으로 돌아가기</button></div>`}
+${VS ? `      <h3>새 영상 만들기 <small class="hint" style="font-weight:400">— 어디에 올릴 영상인가요?</small></h3><div class="dvh-kinds dvh-vid">${VG_PICK.map(([k, t, d9, r, w, h9]) => `<button data-dvhome="vg:${k}"><span class="vg-shape">${vgShape(w, h9, r)}</span><span>${t}</span><small>${d9}</small></button>`).join('')}</div>
+      <div class="dvh-tools"><button class="btn" data-dvhome="vtpl"><svg class="ic"><use href="#i-tpl"/></svg>영상 템플릿에서 고르기</button></div></div>` : `      <h3>무엇을 만들어 볼까요?</h3><div class="dvh-kinds">${HK.map(([k, t, ic]) => `<button data-dvhome="new:${k}"><span class="dvh-ic"><svg viewBox="0 0 24 24">${ic}</svg></span><span>${t}</span></button>`).join('')}<button data-dvhome="new:rec"><span class="dvh-ic"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span>모든 크기 보기</span></button></div>
+      <div class="dvh-tools"><button class="btn" data-dvhome="tpl"><svg class="ic"><use href="#i-tpl"/></svg>템플릿에서 고르기</button><button class="btn" data-dvnav="drive"><svg class="ic"><use href="#i-folder"/></svg>내 드라이브 열기</button></div></div>`}`; };
+  const vTools = () => !VS ? '' : `<div class="dvh-tools" style="margin:0 0 10px">${(() => { const r9 = studioLast('video'); return r9 && r9.id && r9.id !== doc.docId ? `<button class="btn primary" data-dvhome="last"><svg class="ic"><use href="#i-film"/></svg>하던 영상 이어서 「${esc((r9.name || '영상').slice(0, 24))}」</button>` : ''; })()}<button class="btn" data-dvnav="drive"><svg class="ic"><use href="#i-folder"/></svg>내 영상 모두 보기</button></div>`;
   if (drv.view === 'local') { const L = await prevDocList(); const tm = x => x._keptAt ? new Date(x._keptAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
-    main.innerHTML = `<h3 style="margin:0 0 4px">이 브라우저에만 있는 문서</h3><p class="hint">파일·드라이브에 저장하지 않은 채 다른 문서로 넘어간 문서와, 같은 브라우저의 다른 탭에서 쓰던 문서입니다. 열어서 <b>저장</b>하면 드라이브에 들어갑니다. (이 PC 브라우저에만 있으므로 다른 PC에서는 보이지 않습니다)</p>${L.length ? `<div class="dvlocal">${L.map((x, i) => `<button class="btn full" data-dvlocal="${i}" style="justify-content:space-between;margin-bottom:6px"><span>${esc(x.name || '디자인')} <small>${x.pages.length}쪽${x._tab ? ' · 다른 탭에서 쓰던 문서' : x.docId && x.docId === doc.docId ? ' · 지금 연 문서의 예전 상태' : ''}</small></span><small>${tm(x)}</small></button>`).join('')}</div>` : '<div class="dvempty"><p class="hint">없습니다 — 모든 문서가 파일·드라이브에 저장되어 있습니다.</p></div>'}`; return; }
+    main.innerHTML = `<h3 style="margin:0 0 4px">이 브라우저에만 있는 문서</h3><p class="hint">파일·드라이브에 저장하지 않은 채 다른 문서로 넘어간 문서와, 같은 브라우저의 다른 탭에서 쓰던 문서입니다. 열어서 <b>저장</b>하면 드라이브에 들어갑니다. (이 PC 브라우저에만 있으므로 다른 PC에서는 보이지 않습니다)</p>${L.some(x => studioOf(x) === drv.studio) ? `<div class="dvlocal">${L.map((x, i) => studioOf(x) !== drv.studio ? '' : `<button class="btn full" data-dvlocal="${i}" style="justify-content:space-between;margin-bottom:6px"><span>${esc(x.name || '디자인')} <small>${x.pages.length}쪽${x._tab ? ' · 다른 탭에서 쓰던 문서' : x.docId && x.docId === doc.docId ? ' · 지금 연 문서의 예전 상태' : ''}</small></span><small>${tm(x)}</small></button>`).join('')}</div>` : '<div class="dvempty"><p class="hint">없습니다 — 모든 문서가 파일·드라이브에 저장되어 있습니다.</p></div>'}`; return; }
   if (!ready && drv.view === 'home') { const L = await prevDocList().catch(() => []); const tm = x => x._keptAt ? new Date(x._keptAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
     /* 폴더를 연결하지 않았으면 이 브라우저에 남아 있는 문서를 바로 보여 줌 (눌러서 열기) */
-    main.innerHTML = homeTop() + `<h3 style="margin-top:22px">최근 문서 <small class="hint" style="font-weight:400">— 이 브라우저에 있는 문서</small></h3>${L.length ? `<div class="dvlocal">${L.slice(0, 6).map((x, i) => `<button class="btn full" data-dvlocal="${i}" style="justify-content:space-between;margin-bottom:6px"><span>${esc(x.name || '디자인')} <small>${x.pages.length}쪽${x._tab ? ' · 다른 탭에서 쓰던 문서' : x.docId && x.docId === doc.docId ? ' · 지금 연 문서의 예전 상태' : ''}</small></span><small>${tm(x)}</small></button>`).join('')}</div>` : ''}<p class="hint">동기화 폴더(구글 드라이브)를 연결하면 저장한 디자인이 모두 여기 보이고 두 PC에서 같이 씁니다. <button class="btn sm" data-dvnav="sync">동기화 폴더 연결</button>${L.length > 6 ? ` <button class="btn sm" data-dvnav="local">이 브라우저 문서 모두 보기 (${L.length})</button>` : ''}</p>`; return; }
+    main.innerHTML = homeTop() + `<h3 style="margin-top:22px">${VS ? '예전 영상 열기' : '최근 문서'} <small class="hint" style="font-weight:400">— 이 브라우저에 있는 ${VS ? '영상' : '문서'}</small></h3>${vTools()}${VS && !L.some(q9 => studioOf(q9) === 'video') ? '<p class="hint">아직 없습니다.</p>' : ''}${L.some(x => studioOf(x) === drv.studio) ? `<div class="dvlocal">${L.map((x, i) => studioOf(x) !== drv.studio ? '' : `<button class="btn full" data-dvlocal="${i}" style="justify-content:space-between;margin-bottom:6px"><span>${esc(x.name || '디자인')} <small>${x.pages.length}쪽${x._tab ? ' · 다른 탭에서 쓰던 문서' : x.docId && x.docId === doc.docId ? ' · 지금 연 문서의 예전 상태' : ''}</small></span><small>${tm(x)}</small></button>`).join('')}</div>` : ''}<p class="hint">동기화 폴더(구글 드라이브)를 연결하면 저장한 ${VS ? '영상 편집이' : '디자인이'} 모두 여기 보이고 두 PC에서 같이 씁니다. <button class="btn sm" data-dvnav="sync">동기화 폴더 연결</button>${L.length > 6 ? ` <button class="btn sm" data-dvnav="local">이 브라우저 문서 모두 보기 (${L.length})</button>` : ''}</p>`; return; }
   if (!ready) { main.innerHTML = `<div class="dvempty"><h3>동기화 폴더가 연결되어 있지 않습니다</h3><p class="hint">구글 드라이브의 나라차디자인공방 폴더를 연결하면 폴더별로 디자인을 정리할 수 있습니다.</p><button class="btn primary" data-dvnav="sync">동기화 폴더 연결</button> <button class="btn" data-dvact="other">다른 위치의 파일 열기</button></div>`; return; }
-  main.innerHTML = '<p class="hint"><span class="spin"></span> 불러오는 중…</p>';
+  main.innerHTML = (drv.view === 'home' ? homeTop() : '') + '<p class="hint" style="margin-top:14px"><span class="spin"></span> 불러오는 중…</p>';
   const cur = store.state.handle ? store.state.fileName : null, curPath = await curDocPath();
   const isCur = x => !!x._cur;
   let folders = [], docs = [], title = '', crumbs = '';
   const q = drv.q.trim().toLowerCase();
-  if (drv.view === 'home') { docs = (await store.walkDocs().catch(() => [])).sort((a, b) => b.lastModified - a.lastModified).slice(0, 8); }
+  if (drv.view === 'home') { docs = (await studioDocs(await store.walkDocs().catch(() => []), VS)).sort((a, b) => b.lastModified - a.lastModified).slice(0, 8); }
   else if (drv.view === 'trash') { const r = await store.listDir([store.TRASH]).catch(() => ({ folders: [], docs: [] })); folders = r.folders; docs = r.docs; title = '휴지통'; }
   else if (drv.view === 'kind' && !q) { const all = await store.walkDocs(), ks = await Promise.all(all.map(kindOfEntry)), K = kindInfo(drv.kind); docs = all.filter((x, i) => ks[i] === drv.kind).sort((a, b) => b.lastModified - a.lastModified); title = `<span class="dvk-ic" style="display:inline-grid;vertical-align:-3px">${DOC_KIND_SVG[drv.kind] ? `<svg viewBox="0 0 24 24" style="width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round">${DOC_KIND_SVG[drv.kind]}</svg>` : K[2]}</span> ${esc(K[1])} <small class="hint" style="font-weight:400">— 모든 폴더에서 이 종류 문서를 모았습니다</small>`; drv.exp = await store.listFiles([K[1], EXPORT_DIR]); drv.stray = docs.filter(x => kindOfPath(x.path) !== drv.kind); }
-  else if (drv.view === 'recent' || q) { docs = (await store.walkDocs()).sort((a, b) => b.lastModified - a.lastModified); if (!q) docs = docs.slice(0, 30); title = q ? `"${esc(drv.q)}" 검색 결과` : '최근 문서'; }
-  else { const r = await store.listDir(drv.path).catch(() => { drv.path = []; return store.listDir([]); }); folders = r.folders; docs = r.docs;
-    if (!drv.path.length && drv.tab !== 'folder') { docs = (await store.walkDocs().catch(() => docs)).sort((a, b) => b.lastModified - a.lastModified); drv.rootAll = true; } else drv.rootAll = false;  /* 11/27 팀장님 「내 드라이브를 누르면 전체가 나와야」·「세로 엽서를 저장했는데 전체에 안 보임」(종류 폴더 안에 저장돼 맨 위엔 없었음) → 맨 위에서는 모든 폴더의 문서를 함께(어느 폴더인지는 이름 아래) */
+  else if (drv.view === 'recent' || q) { docs = (await studioDocs(await store.walkDocs(), VS)).sort((a, b) => b.lastModified - a.lastModified); if (!q) docs = docs.slice(0, 30); title = q ? `"${esc(drv.q)}" 검색 결과` : VS ? '최근 영상' : '최근 문서'; }
+  else if (VS) { const r = await store.listDir(drv.path).catch(() => { drv.path = [VDIR]; return store.listDir([VDIR]).catch(() => ({ folders: [], docs: [] })); }); folders = r.folders; docs = r.docs;
+    if (drv.path.length === 1 && drv.tab !== 'folder') { docs = (await studioDocs(await store.walkDocs().catch(() => docs), true)).sort((a, b) => b.lastModified - a.lastModified); drv.rootAll = true; drv.kind = 'video'; drv.stray = docs.filter(x => (x.path || [])[0] !== VDIR); }
+    crumbs = drv.path.map((p, i) => `<button data-crumb="${i + 1}">${i ? esc(p) : '내 영상'}</button>`).join('<span>›</span>'); }
+  else { const r = await store.listDir(drv.path).catch(() => { drv.path = []; return store.listDir([]); }); folders = r.folders.filter(f => drv.path.length || f.name !== VDIR); docs = r.docs;
+    if (!drv.path.length && drv.tab !== 'folder') { docs = (await studioDocs(await store.walkDocs().catch(() => docs))).sort((a, b) => b.lastModified - a.lastModified); drv.rootAll = true; } else drv.rootAll = false;  /* 11/27 팀장님 「내 드라이브를 누르면 전체가 나와야」·「세로 엽서를 저장했는데 전체에 안 보임」(종류 폴더 안에 저장돼 맨 위엔 없었음) → 맨 위에서는 모든 폴더의 문서를 함께(어느 폴더인지는 이름 아래) */
     crumbs = [`<button data-crumb="0">내 드라이브</button>`].concat(drv.path.map((p, i) => `<button data-crumb="${i + 1}">${esc(p)}</button>`)).join('<span>›</span>'); }
   if (q) { docs = docs.filter(x => x.name.toLowerCase().includes(q)); folders = []; }
   if (drv.sort === 'name') docs.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
@@ -7140,10 +7172,10 @@ async function renderDrive() {
   /* 11/27 팀장님 「전체 문서를 볼 때 어느 폴더에 들어 있는지 직관적으로」: 카드 아래 폴더 띠 — 폴더 그림·맨 위 폴더마다 다른 색·누르면 그 폴더로 */
   const dvLocH = path => { const top = path[0] || '', hue = top ? [...top].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7) : 215;
     return `<button type="button" class="dvloc${path.length ? '' : ' root'}" style="--h:${hue}" data-dvpath="${esc(JSON.stringify(path))}" title="${path.length ? `「${esc(path.join(' › '))}」 폴더에 있습니다 — 누르면 그 폴더로` : '내 드라이브 맨 위(폴더 밖)에 있습니다'}"><svg class="ic"><use href="#i-folder"/></svg><span>${path.length ? path.map(esc).join('<i>›</i>') : '내 드라이브'}</span></button>`; };
-  const dcardH = (x, i) => `<div class="dvdoc ${isCur(x) ? 'cur' : ''}" data-dvdoc="${i}" draggable="${trash ? 'false' : 'true'}"><div class="dvthumb" data-thumb="${i}"></div><div class="dvmeta"><b title="${nm(x)}">${nm(x)}</b><small>${when(x.lastModified)}${isCur(x) ? ' · <em>작업 중</em>' : ''}</small>${trash ? (x.path.length > 1 ? `<small class="dvloc-t">${esc(x.path.slice(1).join(' › '))}</small>` : '') : drv.view !== 'drive' || (drv.rootAll && !drv.path.length) ? dvLocH(x.path) : ''}</div><button class="dvmore" data-dvmenu="doc:${i}" title="더보기">⋯</button></div>`;
+  const dcardH = (x, i) => `<div class="dvdoc ${isCur(x) ? 'cur' : ''}" data-dvdoc="${i}" draggable="${trash ? 'false' : 'true'}"><div class="dvthumb" data-thumb="${i}"></div><div class="dvmeta"><b title="${nm(x)}">${nm(x)}</b><small>${when(x.lastModified)}${isCur(x) ? ' · <em>작업 중</em>' : ''}</small>${trash ? (x.path.length > 1 ? `<small class="dvloc-t">${esc(x.path.slice(1).join(' › '))}</small>` : '') : drv.view !== 'drive' || drv.rootAll ? dvLocH(x.path) : ''}</div><button class="dvmore" data-dvmenu="doc:${i}" title="더보기">⋯</button></div>`;
   for (const x of docs) x._cur = await isCurDoc(x);
   drv.docs = docs; drv.folders = folders;
-  if (drv.view === 'home') { main.innerHTML = homeTop() + `<h3 style="margin-top:22px">최근 문서</h3>${docs.length ? `<div class="dvdocs">${docs.map(dcardH).join('')}</div>` : '<p class="hint">아직 문서가 없습니다.</p>'}`;
+  if (drv.view === 'home') { main.innerHTML = homeTop() + `<h3 style="margin-top:22px">${VS ? '예전 영상 열기' : '최근 문서'}</h3>${vTools()}${docs.length ? `<div class="dvdocs">${docs.map(dcardH).join('')}</div>` : `<p class="hint">아직 ${VS ? '영상이' : '문서가'} 없습니다.</p>`}`;
     const ob = new IntersectionObserver(ents => ents.forEach(en => { if (!en.isIntersecting) return; ob.unobserve(en.target); fillThumb(en.target, docs[Number(en.target.dataset.thumb)]); }), { root: main, rootMargin: '200px' }); main.querySelectorAll('[data-thumb]').forEach(t => ob.observe(t)); return; }
   main.innerHTML = `${crumbs ? `<div class="crumbs">${crumbs}</div>` : `<h3 style="margin-top:4px">${title}</h3>`}
   <div class="dvbar"><div class="chips">${[['all', '전체'], ['folder', '폴더'], ['design', '문서']].map(([k, t]) => `<button data-dvtab="${k}" class="${drv.tab === k ? 'on' : ''}">${t}</button>`).join('')}</div>
@@ -7152,9 +7184,10 @@ async function renderDrive() {
     ${drv.view === 'drive' && !q ? '<button class="btn" data-dvact="mkdir"><svg class="ic" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 10v6M9 13h6"/></svg>새 폴더</button>' : ''}
     ${trash && (folders.length || docs.length) ? '<button class="btn danger" data-dvact="empty">휴지통 비우기</button>' : ''}</div>
   ${trash ? '<p class="hint">오른쪽 클릭 → <b>원래 자리로 되살리기</b>(휴지통에 넣은 그 폴더로 — 다른 PC가 넣은 것은 내 드라이브 맨 위로). <b>영구 삭제</b>하면 되돌릴 수 없습니다.</p>' : drv.view === 'drive' && !q ? `<p class="hint">${!drv.path.length && drv.tab !== 'folder' ? '맨 위에서는 <b>모든 폴더의 문서</b>를 함께 보여 줍니다(문서 이름 아래에 있는 폴더) · ' : ''}<b>오른쪽 클릭</b> = 파일 메뉴 · <b>${isMac ? '⌘' : 'Ctrl'}/Shift+클릭</b> = 여러 개 · <b>끌어서</b> 폴더·왼쪽 메뉴(종류·휴지통)로 옮기기</p>` : ''}
-  ${drv.view === 'drive' && drv.path.length && !q ? `<div class="dvfolder up" data-crumb="${drv.path.length - 1}" data-dropdir="${esc(JSON.stringify(drv.path.slice(0, -1)))}"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/></svg><div><b>상위 폴더로</b><small>${esc(drv.path.length > 1 ? drv.path[drv.path.length - 2] : '내 드라이브')}</small></div></div>` : ''}
+  ${drv.view === 'drive' && drv.path.length > (VS ? 1 : 0) && !q ? `<div class="dvfolder up" data-crumb="${drv.path.length - 1}" data-dropdir="${esc(JSON.stringify(drv.path.slice(0, -1)))}"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/></svg><div><b>상위 폴더로</b><small>${esc(drv.path.length > 1 ? drv.path[drv.path.length - 2] : '내 드라이브')}</small></div></div>` : ''}
   ${folders.length ? `<div class="dvfolders">${folders.map(fcardH).join('')}</div>` : ''}
   ${docs.length ? `<div class="dvdocs">${docs.map(dcardH).join('')}</div>` : !folders.length ? `<div class="dvempty2"><svg viewBox="0 0 24 24"><path d="${trash ? 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13' : 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'}"/></svg><p>${trash ? '휴지통이 비어 있습니다.' : q ? `「${esc(drv.q)}」에 맞는 디자인이 없습니다.` : drv.path.length ? '이 폴더는 비어 있습니다 — 디자인을 끌어다 놓아 옮기거나, 여기에 새로 만드세요.' : '아직 문서가 없습니다.'}</p>${trash ? '' : q ? '<button class="btn" data-dvact="clearq">검색 지우기</button>' : '<button class="btn primary" data-dvact="newhere">여기에 새 문서</button>'}</div>` : ''}`;
+  if (VS && drv.rootAll && drv.stray && drv.stray.length) main.insertAdjacentHTML('beforeend', `<div class="dvgather"><span>🎬 영상인데 「${VDIR}」 폴더 밖에 있는 문서가 <b>${drv.stray.length}개</b> 있습니다.</span><button class="btn sm" data-dvgather="1">「${VDIR}」 폴더로 모으기</button></div>`);
   if (drv.view === 'kind' && !q) { const K = kindInfo(drv.kind), sz = n => n > 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
     main.insertAdjacentHTML('beforeend', `${drv.stray.length ? `<div class="dvgather"><span>${K[2]} 이 종류인데 「${esc(K[1])}」 폴더 밖에 있는 문서가 <b>${drv.stray.length}개</b> 있습니다.</span><button class="btn sm" data-dvgather="1">「${esc(K[1])}」 폴더로 모으기</button></div>` : ''}
       <h3 style="margin:18px 0 6px">내보낸 파일 <small class="hint" style="font-weight:400">— 내 드라이브 › ${esc(K[1])} › ${EXPORT_DIR} (PNG·JPG·PDF·영상)</small></h3>
@@ -7186,7 +7219,7 @@ async function fillThumb(box, x) {
 }
 async function driveClick(e) {
   const t = e.target;
-  const hm = t.closest('[data-dvhome]'); if (hm) { const v = hm.dataset.dvhome, d = $('#dlgDrive'); d.close(); if (v.startsWith('new:')) { ndState.nav = v.slice(4); ndState.q = ''; openNewDesign(); } else if (v === 'tpl') { if (document.body.classList.contains('fold-l')) setFold('l', false, true); sideTab = 'tpl'; renderRail(); renderSide(); } else if (v === 'import') openImport(); return; }
+  const hm = t.closest('[data-dvhome]'); if (hm) { const v = hm.dataset.dvhome, d = $('#dlgDrive'); d.close(); if (v === 'last') { goStudio('video', true); } else if (v.startsWith('vg:')) { newVideoDoc(v.slice(3)); } else if (v === 'vtpl') { (async () => { if (!isVideoDoc()) { await newVideoDoc('yt'); if (!isVideoDoc()) return; } if (document.body.classList.contains('fold-l')) setFold('l', false, true); vGo('v:tpl'); })(); } else if (v.startsWith('new:')) { ndState.nav = v.slice(4); ndState.q = ''; openNewDesign(); } else if (v === 'tpl') { if (document.body.classList.contains('fold-l')) setFold('l', false, true); sideTab = 'tpl'; renderRail(); renderSide(); } else if (v === 'import') openImport(); return; }
   const nav = t.closest('[data-dvnav]'); if (nav) { const v = nav.dataset.dvnav; if (v === 'sync') { stackOpen(openSaveDialog, () => { if ($('#dlgDrive').open) renderDrive(); }); return; } /* 저장 설정을 내 드라이브 위에 겹쳐 열고, 닫으면 내 드라이브로 (폴더가 바뀌었을 수 있어 다시 그림) */ drv.view = v; drv.q = ''; if (v === 'drive') { drv.path = []; drv.tab = 'all'; } renderDrive(); return; }  /* 11/27 팀장님: 「내 드라이브」를 누르면 늘 맨 위 전체로 (예전엔 보던 폴더에 머묾) */
   const tp = t.closest('[data-dvpath]'); if (tp) { drv.path = JSON.parse(tp.dataset.dvpath); drv.view = 'drive'; drv.q = ''; renderDrive(); return; }
   const kb = t.closest('[data-dvkind]'); if (kb) { drv.view = 'kind'; drv.kind = kb.dataset.dvkind; drv.q = ''; renderDrive(); return; }
@@ -7443,16 +7476,16 @@ function pickSaveLocation(o) {
       <div class="loc-head"><b>저장 위치</b><span id="locCur"></span></div>
       <div class="loc-tree" id="locTree"><p class="hint" style="padding:12px">폴더를 읽는 중…</p></div>
       <div class="loc-tools"><button class="btn sm" id="locNew"><svg class="ic"><use href="#i-plus"/></svg>새 폴더</button><button class="btn sm" id="locRen">이름 바꾸기</button><button class="btn sm danger" id="locDel"><svg class="ic"><use href="#i-del"/></svg>삭제</button></div>
-      ${o.def ? `<p class="hint">${kindInfo(docKind())[2]} 이 문서는 <b>${esc(kindInfo(docKind())[1])}</b> 종류라 「${esc(o.def.join(' › '))}」 폴더를 미리 골라 두었습니다 — 다른 폴더를 눌러 바꿀 수 있습니다.</p>` : ''}
+      ${o.def ? `<p class="hint">${kindInfo(docKind())[2]} 이 문서는 <b>${esc(kindInfo(docKind())[1])}</b> 종류라 「${esc(o.def.join(' › '))}」 폴더에 ${o.def[0] === VDIR ? '따로 저장합니다 — 디자인 공방 문서와 섞이지 않습니다(안에 새 폴더를 만들어 나눌 수 있습니다). 동영상·음악 원본은 이 PC에만 있고 편집 내용만 저장됩니다' : '를 미리 골라 두었습니다 — 다른 폴더를 눌러 바꿀 수 있습니다'}.</p>` : ''}
       ${o.note ? `<p class="hint">${esc(o.note)}</p>` : ''}
       <div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn" data-close>취소</button><button class="btn primary" id="locOk"><svg class="ic"><use href="#i-save"/></svg>${esc(o.ok || '저장')}</button></div></div>`;
     document.body.appendChild(d); d.querySelectorAll('[data-close]').forEach(b => b.onclick = () => finish(null)); d.addEventListener('close', () => { if (!done) { done = true; resolve(null); } d.remove(); }); d.showModal();
     const key = p => JSON.stringify(p), same = (a, b) => key(a) === key(b);
-    const load = async () => { try { all = await store.allFolders(); } catch (e) { all = [[]]; } if (!all.some(p => same(p, sel))) sel = []; draw(); };
+    const load = async () => { try { all = await store.allFolders(); } catch (e) { all = [[]]; } const vd = docKind() === 'video'; all = all.filter(p => vd ? p[0] === VDIR : p[0] !== VDIR); if (!all.some(p => same(p, sel))) sel = vd ? [VDIR] : []; draw(); };  /* 영상은 「영상」 폴더 안에만, 디자인은 그 밖에 */
     const draw = () => {
       const rows = all.slice().sort((a, b) => a.join('\u0001').localeCompare(b.join('\u0001'), 'ko'));
       $('#locTree').innerHTML = rows.map(p => `<button type="button" class="loc-row${same(p, sel) ? ' on' : ''}" data-p='${esc(key(p))}' style="padding-left:${10 + p.length * 18}px"><svg class="ic"><use href="#${p.length ? 'i-folder' : 'i-pages'}"/></svg><span>${esc(p.length ? p[p.length - 1] : '내 드라이브')}</span>${busy && same(p, busy) ? '<em>지금 문서</em>' : ''}</button>`).join('');
-      $('#locCur').textContent = locLabel(sel); const root = !sel.length;
+      $('#locCur').textContent = locLabel(sel); const root = !sel.length || same(sel, [VDIR]);
       $('#locRen').disabled = root; $('#locDel').disabled = root;
       const on = $('#locTree .on'); if (on) on.scrollIntoView({ block: 'nearest' });
     };
@@ -7491,7 +7524,7 @@ async function saveNow() {
   try {
     if (store.state.handle) { clearTimeout(fileTimer); if (store.state.needPerm) { if (!(await store.requestPermission())) { toast('파일 권한을 허락하지 않아 저장하지 못했습니다 (작업은 이 브라우저에 남아 있습니다)', true); return; } store.state.needPerm = false; } if (await saveFileNow()) toast('저장했습니다'); else if (!store.state.conflict) toast('아직 저장하지 못했습니다 — 파일 권한이나 동기화 상태를 확인해 주세요(위 저장 표시를 누르면 다시 시도)', true); return; }  /* 실패했는데 '저장했습니다'가 뜨던 것 */
     if (await relinkByDocId()) return;  /* 같은 문서의 파일이 이미 있으면 새로 만들지 않음 */
-    if (await store.folderReady()) { const loc = await pickSaveLocation({ title: '저장', name: doc.name || '새 문서', ok: '여기에 저장', def: prefOn('naracal-kind-folders') ? kindPath() : null }); if (!loc) return; doc.name = loc.name; $('#pname').value = doc.name; await store.saveIntoFolder(doc, loc.path); rememberLoc(loc.path); setStatus(`${locLabel(loc.path)}에 저장됨 ${tnow()} · ${store.state.fileName}`); updateSaveBadge(); toast(`${locLabel(loc.path)}에 저장했습니다. 이제 바뀔 때마다 자동 저장됩니다.`); return; }
+    if (await store.folderReady()) { const loc = await pickSaveLocation({ title: docKind() === 'video' ? '영상 저장' : '저장', name: doc.name || '새 문서', ok: '여기에 저장', def: savePath().length ? savePath() : null }); if (!loc) return; doc.name = loc.name; $('#pname').value = doc.name; await store.saveIntoFolder(doc, loc.path); rememberLoc(loc.path); setStatus(`${locLabel(loc.path)}에 저장됨 ${tnow()} · ${store.state.fileName}`); updateSaveBadge(); toast(`${locLabel(loc.path)}에 저장했습니다. 이제 바뀔 때마다 자동 저장됩니다.`); return; }
     if (store.state.supported) { await store.connectNew(doc); updateSaveBadge(); setStatus(`파일에 저장됨 ${tnow()} · ${store.state.fileName}`); toast('저장했습니다. 이제 바뀔 때마다 자동 저장됩니다.'); return; }
     store.download(doc); toast('이 브라우저는 파일 저장을 지원하지 않아 내려받았습니다');
   } catch (e) { if (e.name !== 'AbortError') toast('저장하지 못했습니다: ' + e.message, true); }
@@ -7499,7 +7532,7 @@ async function saveNow() {
 async function saveAs() {
   const inDir = await store.folderReady();
   let nm, loc = null;
-  if (inDir) { loc = await pickSaveLocation({ title: '새 이름으로 저장', name: (doc.name || '새 문서'), ok: '새 이름으로 저장', def: prefOn('naracal-kind-folders') ? kindPath() : null, note: '지금 파일은 마지막으로 저장된 상태로 그대로 남고, 이제부터 새 파일에서 작업합니다.' }); if (!loc) return; nm = loc.name; }
+  if (inDir) { loc = await pickSaveLocation({ title: '새 이름으로 저장', name: (doc.name || '새 문서'), ok: '새 이름으로 저장', def: savePath().length ? savePath() : null, note: '지금 파일은 마지막으로 저장된 상태로 그대로 남고, 이제부터 새 파일에서 작업합니다.' }); if (!loc) return; nm = loc.name; }
   else { nm = window.prompt('새 이름으로 저장합니다. 문서 이름을 입력하세요.\n(지금 파일은 마지막으로 저장된 상태로 그대로 남습니다)', doc.name || '새 문서'); if (nm == null || !nm.trim()) return; }
   gcAssets();
   try {
@@ -7516,7 +7549,7 @@ async function duplicateDoc() {
   const copy = Object.assign(clone(doc), { name: (doc.name || '새 문서') + ' 사본' });
   try {
     if (await store.folderReady()) {
-      const h = await store.copyIntoFolder(copy);
+      const h = await store.copyIntoFolder(copy, docKind(copy) === 'video' ? [VDIR] : null);
       if (window.confirm(`사본 "${h.name.replace(/\.design\.json$/i, '')}"${eul(h.name.replace(/\.design\.json$/i, ''))} 동기화 폴더에 만들었습니다.\n\n확인: 사본을 열어 작업합니다\n취소: 지금 문서에서 계속 작업합니다`)) await openFolderDoc(h, '사본을 열었습니다');
       else toast('사본을 만들었습니다 (열기 목록에 있습니다)');
     } else { store.download(copy); toast('사본을 파일로 내려받았습니다 — 지금 화면은 원본 그대로입니다. 사본을 고치려면 위 \'열기\'로 내려받은 파일을 여세요'); }
@@ -8781,7 +8814,7 @@ function saveBlob(b, name) { lastSaveName = name; const a = document.createEleme
 const DOC_KIND_SVG = { image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>', video: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>', book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16"/>', calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', news: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5"/>', cert: '<circle cx="12" cy="9" r="5"/><path d="m9 13.5-2 7.5 5-3 5 3-2-7.5"/>', att: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="m8 12 3 3 5-6"/>' };
 const DOC_KINDS = [['image', '이미지·인쇄물', '🖼'], ['video', '영상', '🎬'], ['book', '도서', '📚'], ['calendar', '캘린더', '📅'], ['news', '소식지', '📰'], ['cert', '상장·증서', '🏅'], ['att', '출석부', '✅']];
 const EXPORT_DIR = '내보낸 파일';
-function docKind(d) { d = d || doc; if (!d) return 'image'; if ((d.book && d.book.bookMode) || d.bookCover) return 'book'; if (d.cert) return 'cert'; if (d.att) return 'att'; if (d.news || d.newsIssue) return 'news'; const P = d.pages || []; if (['story', 'video', 'shorts'].includes(d.fmt) || (d.video && d.video.born) || P.some(p => (p.els || []).some(e => e.type === 'video'))) return 'video'; if (d.calendar && P.some(p => p.kind)) return 'calendar'; return 'image'; }
+function docKind(d) { d = d || doc; if (!d) return 'image'; if (studioOf(d) === 'video') return 'video';  /* 영상 공방 문서는 무엇으로 만들었든(소식지·상장 사본도) 영상 */ if ((d.book && d.book.bookMode) || d.bookCover) return 'book'; if (d.cert) return 'cert'; if (d.att) return 'att'; if (d.news || d.newsIssue) return 'news'; const P = d.pages || []; if (d.calendar && P.some(p => p.kind)) return 'calendar'; return 'image'; }
 const kindInfo = k => DOC_KINDS.find(x => x[0] === k) || DOC_KINDS[0];
 const kindPath = d => [kindInfo(docKind(d))[1]];
 const kindOfPath = p => { const k = DOC_KINDS.find(x => x[1] === (p || [])[0]); return k ? k[0] : null; };
@@ -8789,9 +8822,9 @@ const prefOn = k => { try { return localStorage.getItem(k) !== '0'; } catch (e) 
 const setPref = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch (e) {} };
 async function exportCopy(b, name) { if (!prefOn('naracal-export-copy') || !b) return; try { if (!(await store.folderReady())) return; const k = kindInfo(docKind()), nm = await store.writeBlobAt([k[1], EXPORT_DIR], name, b); if (nm) setStatus(`내 드라이브 › ${k[1]} › ${EXPORT_DIR}에도 저장했습니다 · ${nm}`); } catch (e) { console.warn('내보낸 파일 사본 실패', e); } }
 /* 드라이브 문서의 종류: 종류 폴더 안이면 그 폴더, 아니면 파일을 한 번 읽어 판단(이름·수정 시각으로 기억) */
-const kindCache = (() => { try { return new Map(Object.entries(JSON.parse(localStorage.getItem('naracal-kind-cache') || '{}'))); } catch (e) { return new Map(); } })();
+const kindCache = (() => { try { return new Map(Object.entries(JSON.parse(localStorage.getItem('naracal-kind-cache2') || '{}'))); } catch (e) { return new Map(); } })();
 async function kindOfEntry(x) { const kp = kindOfPath(x.path); if (kp) return kp; const key = x.path.join('/') + '/' + x.name + '@' + x.lastModified; if (kindCache.has(key)) return kindCache.get(key);
-  let k = 'image'; try { const f = await x.handle.getFile(); k = docKind(JSON.parse(await f.text())); } catch (e) {} kindCache.set(key, k); try { const o = Object.fromEntries([...kindCache].slice(-400)); localStorage.setItem('naracal-kind-cache', JSON.stringify(o)); } catch (e) {} return k; }
+  let k = 'image'; try { const f = await x.handle.getFile(); k = docKind(JSON.parse(await f.text())); } catch (e) {} kindCache.set(key, k); try { const o = Object.fromEntries([...kindCache].slice(-400)); localStorage.setItem('naracal-kind-cache2', JSON.stringify(o)); } catch (e) {} return k; }
 async function printVector(pages, opt) {
   const PO = pages.map(i => typeof i === 'number' ? doc.pages[i] : i);  /* 메일머지 쪽 사본도 받음 */
   const b = opt && opt.noBleed ? 0 : Math.max(0, Number(doc.bleed) || 0); /* 프린터 출력은 도련 없이 종이 크기 그대로 */

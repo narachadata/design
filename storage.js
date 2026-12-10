@@ -292,8 +292,8 @@ NC.store = (function () {
     return name;
   }
   // 사본: 폴더에 새 파일로만 쓰고, 지금 작업 파일은 그대로 둠
-  async function copyIntoFolder(data) {
-    const h = await state.dir.getFileHandle(await uniqueName(data.name), { create: true });
+  async function copyIntoFolder(data, path) {
+    const dir = path && path.length ? await ensureDir(path) : state.dir, h = await dir.getFileHandle(await uniqueName(data.name, dir), { create: true });
     const w = await h.createWritable(); await w.write(JSON.stringify(Object.assign({}, data, { saveId: '', lineage: [], docId: rid(), savedBy: pcName(), savedAt: Date.now() }))); await w.close(); // 사본은 버전 기록을 따로
     return h;
   }
