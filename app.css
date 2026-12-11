@@ -2930,6 +2930,7 @@ button.tl-time{border:0;background:transparent;padding:2px 4px;border-radius:5px
 body.vdark .tsb{background:whitesmoke}
 .toast.act button{white-space:nowrap;flex:none}
 @media (max-width:1440px){.src-pane .mon-bar{gap:1px;padding:0 4px}.src-pane .mon-bar .tb{width:25px}.src-pane .mon-bar .btn.sm{padding-left:7px;padding-right:7px;font-size:11.5px}}
+.mv-pts{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 6px}.mv-pts .btn.on{background:var(--ui-accent,#2F5BEA);color:#fff;border-color:transparent}.mv-one{border:1px solid rgba(127,127,127,.25);border-radius:8px;padding:6px 8px;margin-bottom:6px}.mv-hd{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;margin-bottom:4px}.mv-hd b{margin-right:auto}.mv-hd input{width:56px}.mv-r{display:grid;grid-template-columns:52px 1fr 44px;gap:6px;align-items:center;font-size:12px;margin:2px 0}.mv-r input{width:100%;min-width:0}.mv-r small{text-align:right;opacity:.75}
 .mv-grid{display:grid;grid-template-columns:auto 1fr 1fr;gap:4px 8px;align-items:center;font-size:12px;margin:4px 0}.mv-grid label{display:flex;flex-direction:column;align-items:stretch;gap:0;min-width:0}.mv-grid input[type=range]{width:100%;min-width:0}.mv-grid small{text-align:right;color:var(--ui-muted);white-space:nowrap}
 
 /* 영상 효과 모음 (12/10) */

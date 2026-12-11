@@ -153,9 +153,17 @@ NC.video = (function () {
   // 층 하나를 장면 시각 t(초)에 그림 (D = 장면 길이)
   /* 시작 모습 → 끝 모습(키프레임 두 점): mv = { a: [좌우%, 위아래%, 크기%, 불투명도%, 기울기°], b: 같은 꼴, d: 시작 초, l: 걸리는 초(0 = 장면 끝까지), e: 0이면 일정한 빠르기, p: 나눈 조각의 구간 } */
   const MV0 = [0, 0, 100, 100, 0];
+  /* 움직임 점들: 시작(a) · 사이 점 k=[[때(0~1), 모습], …] · 끝(b). 모습 = [좌우%, 위아래%, 크기%, 불투명도%, 기울기°]
+     사이 점이 없으면 예전처럼 처음과 끝을 부드럽게, 있으면 점과 점 사이마다 부드럽게(e:0이면 일정한 빠르기) */
+  function mvPts(m) { const L = [[0, m.a || MV0]]; (m.k || []).filter(q => q && q[0] > 0 && q[0] < 1 && Array.isArray(q[1])).sort((p, q) => p[0] - q[0]).forEach(q => L.push(q)); L.push([1, m.b || MV0]); return L; }
+  function mvAt(m, u) {
+    const L = mvPts(m); u = clamp01(u); let i = 0; while (i < L.length - 2 && u > L[i + 1][0]) i++;
+    const [f0, A] = L[i], [f1, B] = L[i + 1]; let w = f1 > f0 ? clamp01((u - f0) / (f1 - f0)) : 1; if (m.e !== 0) w = w * w * (3 - 2 * w);
+    return [0, 1, 2, 3, 4].map(k => Number(A[k] == null ? MV0[k] : A[k]) + (Number(B[k] == null ? MV0[k] : B[k]) - Number(A[k] == null ? MV0[k] : A[k])) * w);
+  }
   function poseMove(m, t, D, W, H) {
-    const a = m.a || MV0, b = m.b || MV0, d = Number(m.d || 0), l = Number(m.l || 0) || Math.max(0.1, D - d); let u = clamp01((t - d) / l); if (m.p) u = m.p[0] + (m.p[1] - m.p[0]) * u; if (m.e !== 0) u = u * u * (3 - 2 * u);
-    const v = k => Number(a[k]) + (Number(b[k]) - Number(a[k])) * u; return { al: clamp01(v(3) / 100), dx: v(0) / 100 * W, dy: v(1) / 100 * H, s: Math.max(0, v(2) / 100), rot: v(4) * Math.PI / 180 };
+    const d = Number(m.d || 0), l = Number(m.l || 0) || Math.max(0.1, D - d); let u = clamp01((t - d) / l); if (m.p) u = m.p[0] + (m.p[1] - m.p[0]) * u;
+    const P = mvAt(m, u), v = k => P[k]; return { al: clamp01(v(3) / 100), dx: v(0) / 100 * W, dy: v(1) / 100 * H, s: Math.max(0, v(2) / 100), rot: v(4) * Math.PI / 180 };
   }
   function drawLayer(x, L, t, D, W, H) {
     if (!L.cv && !L.video) return;
@@ -396,7 +404,9 @@ NC.video = (function () {
     const u = T - o.at, d = Number(o.dur || 3); if (u < 0 || u > d || !o.img || !o.img.naturalWidth) return;
     const fade = Math.min(1, o.fi === 0 ? 1 : u / 0.3, o.fo === 0 ? 1 : (d - u) / 0.3), w = W * Number(o.scale || 0.18), h = w * o.img.naturalHeight / o.img.naturalWidth, m = Math.min(W, H) * 0.04, p = o.pos || 'tr';
     const px = p[1] === 'l' ? m : p[1] === 'r' ? W - w - m : (W - w) / 2, py = p[0] === 't' ? (o.safe ? H * 0.12 : m) : p[0] === 'b' ? H - h - (o.safe ? H * 0.2 : m) : (H - h) / 2;
-    x.save(); x.globalAlpha = Math.max(0, fade) * (o.opacity == null ? 1 : Number(o.opacity)); x.drawImage(o.img, px, py, w, h); x.restore();
+    x.save(); x.globalAlpha = Math.max(0, fade) * (o.opacity == null ? 1 : Number(o.opacity));
+    if (o.mv) { const q = poseMove(o.mv, u, d, W, H); if (q.al <= 0.002 || q.s <= 0.002) { x.restore(); return; } x.globalAlpha *= q.al; x.translate(px + w / 2 + q.dx, py + h / 2 + q.dy); if (q.rot) x.rotate(q.rot); x.scale(q.s, q.s); x.drawImage(o.img, -w / 2, -h / 2, w, h); }  /* 로고 움직임 (여러 점) */
+    else x.drawImage(o.img, px, py, w, h); x.restore();
   }
   /* 효과(vfx.js): 장면에 건 것 → 덮는 영상 → 영상 전체·효과 줄 → 로고·자막 → 자막 위에도 거는 효과 */
   const fxOn = V => window.NC && NC.vfx && !V.noVfx;
@@ -820,5 +830,5 @@ NC.video = (function () {
     let n = 0; list.slice(0, 8).forEach((u, k) => { const an = { t: u.t, d: Math.round(0.18 * k * 100) / 100, s: 0.7 }; u.els.forEach(e => { e.anim = Object.assign({}, an); n++; }); });
     return n;
   }
-  return { spAt, spSrc, spLen, note: NOTE, limiter, mixVoices, aacPriming, aacEdit, trans, TRANS_CATS, TRANS_DIRS, TRANS_NOTE, TRANS_MIX, vkAt, thudTimes, ANIMS, TEXT_ANIMS, OUTS, LOOPS, KBS, CAMS, TRANS, DEF, outSize, build, timing, setFin, finalTotal, trackEnd, drawAt, sceneStarts, at, player, record, encode, canFast, setTimes, voiceX, decode, peaks, hasAnim, moves, autoAnimate, defragMulti, ctx, schedule, scheduleSfx, playVoices, mixVoices, syncVideos, seekVideos, CAP_STYLES, drawCaption };
+  return { mvAt, mvPts, spAt, spSrc, spLen, note: NOTE, limiter, mixVoices, aacPriming, aacEdit, trans, TRANS_CATS, TRANS_DIRS, TRANS_NOTE, TRANS_MIX, vkAt, thudTimes, ANIMS, TEXT_ANIMS, OUTS, LOOPS, KBS, CAMS, TRANS, DEF, outSize, build, timing, setFin, finalTotal, trackEnd, drawAt, sceneStarts, at, player, record, encode, canFast, setTimes, voiceX, decode, peaks, hasAnim, moves, autoAnimate, defragMulti, ctx, schedule, scheduleSfx, playVoices, mixVoices, syncVideos, seekVideos, CAP_STYLES, drawCaption };
 })();
