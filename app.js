@@ -3484,15 +3484,67 @@ async function capTimes(lines) {
   const len = lines.map(s => Math.max(2, s.replace(/[\s*]/g, '').length)), sum = len.reduce((p, q) => p + q, 0), toT = s => { for (const r of R) { const d = r[1] - r[0]; if (s <= d + 1e-6) return r[0] + s; s -= d; } return R[R.length - 1][1]; }, edges = []; { let s = 0; R.forEach(r => { s += r[1] - r[0]; edges.push(s); }); }
   let acc = 0; return lines.map((text, i) => { let s0 = acc, s1 = acc + len[i] / sum * talk; const e = edges.reduce((b, q) => Math.abs(q - s1) < Math.abs(b - s1) ? q : b, edges[0]); if (Math.abs(e - s1) < Math.min(0.7, len[i] / sum * talk * 0.4)) s1 = e; /* 쉬는 곳 가까이면 쉬는 곳에서 끊음 */ if (i === lines.length - 1) s1 = talk; acc = Math.max(s1, s0 + 0.2); const at = toT(s0 + 0.001), end = toT(acc); return { text, at, dur: Math.max(0.5, end - at) }; });
 }
+/* ---- 자동 자막: 동영상·녹음의 목소리를 듣고 글로 (12/12 팀장님 허락 · vasr.js 일꾼 · 소리는 PC 밖으로 나가지 않음) ---- */
+const ASR = { busy: false, cancel: false, w: null, msg: '', p: 0 };
+const ASR_FIX = [[/택관도|태관도|태건도|태권두|택권도/g, '태권도'], [/품세/g, '품새'], [/관장임/g, '관장님'], [/사범임/g, '사범님']];
+function asrText(s) { s = String(s || '').replace(/\s+/g, ' ').trim(); ASR_FIX.forEach(([a, b]) => { s = s.replace(a, b); }); return s.replace(/[.。]+$/, '').trim(); }
+function asrUI(msg, p) { ASR.msg = msg || ''; ASR.p = p || 0; const b = $('#capAutoSt'); if (!b) return; b.hidden = !msg; if (msg) b.innerHTML = `<div class="cap-auto-t">${esc(msg)}</div><div class="cap-auto-bar"><i style="width:${Math.round(Math.max(0.02, Math.min(1, ASR.p)) * 100)}%"></i></div><button class="btn sm" data-cap="autostop">멈추기</button>`; const k = $('[data-cap="auto"]'); if (k) k.disabled = !!msg; }
+/* 말하는 곳 찾기: 30ms마다 소리 크기 → 말 덩어리를 28초 안쪽으로 묶음 (조용한 곳은 듣지 않아 없는 말을 지어내지 않게) */
+function asrSegs(a, SR) {
+  const F = Math.round(SR * 0.03), n = Math.floor(a.length / F), e = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let s = 0; for (let j = i * F, k = j + F; j < k; j++) s += a[j] * a[j]; e[i] = Math.sqrt(s / F); }
+  const srt = Array.from(e).filter(x => x > 1e-5).sort((p, q) => p - q), segs = []; if (!srt.length) return { segs, vr: () => 0 };
+  const th = Math.max(0.003, srt[Math.floor(srt.length * 0.1)] * 2.5, srt[Math.floor(srt.length * 0.95)] * 0.08), on = i => e[i] > th, fs = F / SR;
+  const runs = []; for (let i = 0; i < n; i++) { if (!on(i)) continue; let j = i; while (j + 1 < n && (on(j + 1) || (j + 17 < n && Array.from(e.subarray(j + 1, j + 17)).some(x => x > th)))) j++; if ((j - i + 1) * fs >= 0.15) runs.push([Math.max(0, i * fs - 0.25), Math.min(n * fs, (j + 1) * fs + 0.25)]); i = j; }
+  const quiet = (a0, b0) => { let k = Math.round(b0 / fs), lo = Math.round(a0 / fs); for (let i = lo; i < Math.round(b0 / fs); i++) if (e[i] < e[k]) k = i; return k * fs; };
+  runs.forEach(r => { const g = segs[segs.length - 1]; if (g && r[1] - g.a <= 28) { g.b = Math.max(g.b, r[1]); return; } let a0 = r[0]; while (r[1] - a0 > 28) { const c = quiet(a0 + 20, a0 + 28); segs.push({ a: a0, b: c }); a0 = c; } segs.push({ a: a0, b: r[1] }); });
+  return { segs, vr: (a0, b0) => { const i0 = Math.max(0, Math.floor(a0 / fs)), i1 = Math.min(n, Math.ceil(b0 / fs)); let c = 0; for (let i = i0; i < i1; i++) if (on(i)) c++; return i1 > i0 ? c / (i1 - i0) : 0; } };
+}
+/* 긴 말은 둘로 (한 자막 26자 안쪽): 문장이 끝나는 곳(. ? !)이 있으면 거기서, 없으면 가운데 띄어쓰기에서 */
+function asrSplit(t, a, b) { t = t.replace(/[.。]+$/, '').trim(); if (t.length <= 26 || !t.includes(' ')) return [{ text: t, at: a, dur: b - a }]; const m = t.length / 2, near = L => L.reduce((k, i) => k < 0 || Math.abs(i - m) < Math.abs(k - m) ? i : k, -1), sp = [], ends = []; for (let i = 4; i < t.length - 4; i++) if (t[i] === ' ') { sp.push(i); if (/[.?!]/.test(t[i - 1])) ends.push(i); } const k = near(ends.length ? ends : sp.length ? sp : [t.indexOf(' ')]), x = t.slice(0, k).trim(), y = t.slice(k + 1).trim(), c = a + (b - a) * x.length / (x.length + y.length); return [...asrSplit(x, a, c), ...asrSplit(y, c, b)]; }
+function asrStop() { ASR.cancel = true; if (ASR.w) { try { ASR.w.terminate(); } catch (e) {} ASR.w = null; } if (ASR.no) ASR.no('cancel'); }
+function asrCall(msg, want, onDl) { return new Promise((ok, no) => { ASR.no = no; const w = ASR.w; if (!w) { no('cancel'); return; } w.onmessage = e => { const m = e.data || {}; if (m.type === 'dl') { if (onDl) onDl(m.p); return; } if (m.type === 'err') { no(new Error(m.msg)); return; } if (m.type === want) ok(m); }; w.onerror = e => no(new Error((e && e.message) || '음성 인식 일꾼을 열지 못했습니다')); w.postMessage(msg); }); }
+async function capAuto() {
+  if (ASR.busy) return; const V = await tlEnsureV().catch(() => null), vs = ((V && V.voices) || []).filter(v => v._ref && !v._bg), main = vs.filter(v => !v._sfx), use = main.length ? main : vs;
+  if (!use.length) { toast('목소리가 든 동영상이나 녹음이 없습니다 — 장면에 동영상을 넣거나 목소리를 녹음한 뒤 누르세요', true); return; }
+  if (V.total > 1800) { toast('30분이 넘는 영상은 자동 자막을 만들 수 없습니다 — 나눠서 만들어 주세요', true); return; }
+  let got = false; try { got = localStorage.getItem('nc-asr-got') === '1'; } catch (e) {}
+  if (!got && !window.confirm('처음 한 번만 음성 인식 파일(약 250MB)을 받습니다.\n인터넷이 빠르면 1분쯤, 느리면 몇 분 걸리고, 다음부터는 받지 않고 바로 합니다.\n동영상·목소리는 이 PC 밖으로 나가지 않습니다.\n\n받을까요?')) return;
+  ASR.busy = true; ASR.cancel = false; const SR = 16000; let done = 0;
+  try {
+    asrUI('목소리를 모으는 중…', 0.01); const out = new Float32Array(Math.ceil(V.total * SR) + 48000); let p = 0;
+    const ok = await VIDEO.mixVoices(use, V.total, async (L, R, t0) => { let q = Math.round(t0 * SR); for (let i = 0; i + 2 < L.length && q < out.length; i += 3) out[q++] = (L[i] + L[i + 1] + L[i + 2] + R[i] + R[i + 1] + R[i + 2]) / 6; p = Math.max(p, q); }, x => asrUI('목소리를 모으는 중…', x * 0.08), () => ASR.cancel);
+    if (!ok || ASR.cancel) throw 'cancel';
+    const S = asrSegs(out.subarray(0, p), SR); if (!S.segs.length) { toast('목소리를 찾지 못했습니다 — 소리가 너무 작거나 꺼져 있는지 보세요', true); return; }
+    ASR.w = new Worker('vasr.js?v=' + (window.NARACAL_VER || ''), { type: 'module' });
+    asrUI(got ? '음성 인식 준비 중…' : '음성 인식 파일 받는 중… (처음 한 번만)', 0.08);
+    await asrCall({ type: 'load' }, 'ready', d => { if (d && d.status === 'progress_total' && d.total) asrUI(`음성 인식 파일 받는 중… ${Math.round(d.loaded / 1e6)} / ${Math.round(d.total / 1e6)}MB (처음 한 번만)`, 0.08 + 0.17 * d.loaded / d.total); });
+    try { localStorage.setItem('nc-asr-got', '1'); } catch (e) {}
+    const all = S.segs.reduce((s, g) => s + g.b - g.a, 0), L = []; let past = 0;
+    for (let i = 0; i < S.segs.length; i++) {
+      if (ASR.cancel) throw 'cancel'; const g = S.segs[i]; asrUI(`목소리를 글로 바꾸는 중… ${i + 1} / ${S.segs.length}`, 0.25 + 0.75 * past / all);
+      const r = await asrCall({ type: 'run', id: i, audio: out.slice(Math.round(g.a * SR), Math.round(g.b * SR)), lang: 'korean' }, 'out');
+      (r.chunks || []).forEach(c => { const ts = c.ts || [], a = g.a + Number(ts[0] || 0), b = Math.min(g.b, ts[1] != null ? g.a + Number(ts[1]) : g.b), t = asrText(c.text); if (!t || b - a < 0.2 || S.vr(a, b) < 0.12) return; const z = L[L.length - 1], y = L[L.length - 2]; if (z && y && z.text === t && y.text === t) return; /* 같은 말 세 번 넘게 되풀이 = 지어낸 말 */ L.push(...asrSplit(t, a, b)); });
+      past += g.b - g.a;
+    }
+    L.forEach((q, i) => { const nx = L[i + 1]; if (nx && q.at + q.dur > nx.at) q.dur = Math.max(0.3, nx.at - q.at); });
+    if (!L.length) { toast('말을 알아듣지 못했습니다 — 목소리가 음악·소음보다 커야 합니다', true); return; }
+    capPutAll(L); done = L.length; toastUndo(`자동 자막 ${L.length}개를 만들었습니다 — 틀린 글자는 목록에서 바로 고치세요`);
+  } catch (e) {
+    if (e === 'cancel' || ASR.cancel) toast('자동 자막을 멈췄습니다'); else { toast('자동 자막을 만들지 못했습니다 — ' + (/fetch|network|Failed to/i.test(String((e && e.message) || e)) ? '인터넷 연결을 확인하고 다시 눌러 주세요' : String((e && e.message) || e).slice(0, 80)), true); console.warn('자동 자막', e); }
+  } finally { if (ASR.w) { try { ASR.w.terminate(); } catch (e) {} ASR.w = null; } ASR.busy = false; ASR.no = null; asrUI(''); }  /* 일꾼은 끝나면 닫아 메모리를 돌려줌 (8GB PC) */
+  return done;
+}
 function capSrtIn() { const i = document.createElement('input'); i.type = 'file'; i.accept = '.srt,.vtt,text/plain'; i.onchange = async () => { const f = i.files[0]; if (!f) return; const u9 = await f.arrayBuffer(); let s; try { s = new TextDecoder('utf-8', { fatal: true }).decode(u9); } catch (e) { s = new TextDecoder('euc-kr').decode(u9); }  /* 옛 윈도 한글 자막 파일도 */ s = s.replace(/\r/g, ''), T = q => { const m = /(?:(\d+):)?(\d+):(\d+)[.,](\d+)/.exec(q); return m ? Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]) + Number('0.' + m[4]) : 0; }, L = []; s.split(/\n\s*\n/).forEach(b => { const ls = b.split('\n'), k = ls.findIndex(q => q.includes('-->')); if (k < 0) return; const [p, q] = ls[k].split('-->'), at = T(p), end = T(q), text = ls.slice(k + 1).join('\n').replace(/<[^>]+>/g, '').trim(); if (text && end > at) L.push({ text, at, dur: end - at }); }); if (!L.length) { toast('자막을 찾지 못했습니다 — SRT 파일인지 확인하세요', true); return; } capPutAll(L); toastUndo(`자막 ${L.length}개를 불러왔습니다`); }; i.click(); }
 function capSrtOut() { const L = capAll().filter(q => !q.it.dis && capSay(q.it)); if (!L.length) { toast('내보낼 자막이 없습니다', true); return; } const T = s => { s = Math.max(0, s); const ms = Math.round(s * 1000); return `${String(Math.floor(ms / 3600000)).padStart(2, '0')}:${String(Math.floor(ms / 60000) % 60).padStart(2, '0')}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`; }; saveBlob(new Blob(['\ufeff' + L.map(({ it }, i) => `${i + 1}\r\n${T(Number(it.at || 0))} --> ${T(Number(it.at || 0) + Number(it.dur || 3))}\r\n${String(it.text || '').replace(/\*([^*\n]+)\*/g, '$1')}`).join('\r\n\r\n') + '\r\n'], { type: 'text/plain' }), `${docFileName('자막')}.srt`); toast(`자막 ${L.length}개를 SRT 파일로 저장했습니다`); }
 function renderCapSide(body) {
   if (capView === 'tpl') { renderCapTpl(body); return; } body.classList.remove('cap-pick');
   if (!$('#capList') || !body.contains($('#capList'))) body.innerHTML = `<div class="seg cap-seg"><button data-capv="list" aria-pressed="true">자막 목록</button><button data-capv="tpl" aria-pressed="false">자막 템플릿</button></div><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm primary" data-cap="add" title="재생 헤드 자리에 자막 (⌥C)">＋ 자막</button><button class="btn sm" data-cap="title">큰 제목</button><button class="btn sm" data-cap="lower">이름표</button></div>
+  <button class="btn sm full cap-autobtn" data-cap="auto" title="동영상·녹음의 목소리를 듣고 자막을 만듭니다 (소리는 PC 밖으로 나가지 않음)">말을 자막으로 (자동)</button><div id="capAutoSt" class="cap-autost" hidden></div>
   <details class="fx" style="margin-top:8px"><summary>여러 줄 한꺼번에 넣기</summary><textarea id="capBulk" rows="5" placeholder="한 줄에 자막 하나씩 적으세요"></textarea><button class="btn sm full primary" data-cap="bulkv" title="목소리가 나오는 때를 찾아 자막 길이를 나눕니다">말소리에 맞춰 넣기</button><button class="btn sm full" data-cap="bulk" style="margin-top:6px">재생 헤드부터 2.5초씩 넣기</button></details>
   <details class="fx"><summary>자막 파일 (SRT)</summary><div class="row" style="gap:6px"><button class="btn sm" data-cap="srtin">불러오기…</button><button class="btn sm" data-cap="srtout">내보내기</button></div><p class="hint" style="margin:6px 0 0">유튜브·다른 프로그램에서 쓰는 자막 파일입니다.</p></details>
   <h3>자막 목록 <small>글을 바로 고치세요 · Enter = 다음 자막</small></h3><div id="capList"></div>`;
-  capRefresh();
+  capRefresh(); if (ASR.busy) asrUI(ASR.msg, ASR.p);
   body.onclick = e => {
     const cv9 = e.target.closest('[data-capv]'); if (cv9) { capView = cv9.dataset.capv; renderSide(); return; }
     const b = e.target.closest('[data-cap]'); if (!b) return; const k = b.dataset.cap, f = capFind(b);
@@ -3501,7 +3553,7 @@ function renderCapSide(body) {
       const put = L => { capPutAll(L); $('#capBulk').value = ''; toastUndo(`자막 ${L.length}개를 ${k === 'bulkv' ? '말소리에 맞춰' : '차례로'} 넣었습니다`); };
       if (k === 'bulk') { const T0 = tlFrame(tl.T); put(x.map((text, i) => ({ text, at: T0 + i * 2.5, dur: 2.5 }))); return; }
       capTimes(x).then(L => { if (!L) { toast('목소리를 찾지 못했습니다 — 동영상 소리나 목소리 트랙이 있어야 합니다. 「2.5초씩 넣기」를 쓰세요', true); return; } put(L); }); return; }
-    if (k === 'srtin') { capSrtIn(); return; } if (k === 'srtout') { capSrtOut(); return; }
+    if (k === 'auto') { capAuto(); return; } if (k === 'autostop') { asrStop(); return; } if (k === 'srtin') { capSrtIn(); return; } if (k === 'srtout') { capSrtOut(); return; }
     if (!f) return; const { t, it } = f;
     if (k === 'go') { tlPause(); tl.selIt = it.id; tl.selTr = t.id; tl.selScene = false; tlSeek(Number(it.at || 0) + 0.04); renderTimeline(); tlFollow(); }
     else if (k === 'in') { const end = Number(it.at || 0) + Number(it.dur || 3); it.at = tlFrame(tl.T); it.dur = Math.max(0.2, Math.round((end - it.at > 0.2 ? end - it.at : Number(it.dur || 3)) * 100) / 100); commit(); renderTimeline(); }
@@ -12827,7 +12879,7 @@ function setFold(side, on, quiet) {
   let pending = null, since = 0, timer = 0, left = 0;
   const tried = () => { try { return sessionStorage.getItem('nc-reloaded-to') || ''; } catch (e) { return ''; } };
   async function check() { if (pending) return; try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return; const j = await r.json(); if (j.ver && j.ver > cur_ && j.ver !== tried()) { pending = j.ver; since = Date.now(); start(); } } catch (e) {} }
-  const hardBusy = () => drag || pen || $('#cellEd') || store.state.saving || $('#dlPanel') || (typeof tl !== 'undefined' && (tl.playing || tl.starting)) || (typeof recState !== 'undefined' && recState) || /…\s*$/.test(($('#status') || {}).textContent || '');
+  const hardBusy = () => drag || pen || $('#cellEd') || store.state.saving || $('#dlPanel') || (typeof tl !== 'undefined' && (tl.playing || tl.starting)) || (typeof recState !== 'undefined' && recState) || (typeof ASR !== 'undefined' && ASR.busy) || /…\s*$/.test(($('#status') || {}).textContent || '');
   const softBusy = () => !!document.querySelector('dialog[open]');
   async function reloadNow() { if (!pending) return; clearInterval(timer); try { if (editing) endEdit(); } catch (e) {} try { clearTimeout(nudgeTimer); } catch (e) {} try { if (store.state.handle && store.state.dirty) { clearTimeout(fileTimer); await saveFileNow(); } } catch (e) {} try { await store.idbSet('doc', doc); } catch (e) {} try { sessionStorage.setItem('nc-reloaded-to', pending); } catch (e) {} { const u = new URL(location.href); u.searchParams.set('v', pending); location.href = u.href; } }
   function showBtn(txt) {

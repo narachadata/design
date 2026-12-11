@@ -2816,6 +2816,7 @@ body.vrail .rail button.rail-nara::before,body.vrail .rail button.rail-nara::aft
 
 /* ===== 영상 템플릿(12/10): 자막 모양 카드·소리 묶음·장면/분위기 ===== */
 .cap-seg{margin-bottom:8px}.cap-seg button{flex:1}
+.cap-autobtn{margin-top:6px}.cap-autost{margin-top:6px;padding:8px;border-radius:8px;background:var(--panel2,rgba(127,127,127,.08));font-size:12px}.cap-autost[hidden]{display:none}.cap-auto-t{margin-bottom:6px}.cap-auto-bar{height:6px;border-radius:3px;background:rgba(127,127,127,.25);overflow:hidden;margin-bottom:6px}.cap-auto-bar i{display:block;height:100%;background:var(--ui-accent,#2F5BEA);transition:width .3s}
 .chips-row{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 8px}
 .chips-row button{border:1px solid var(--ui-line2);background:#fff;color:var(--ui-fg2);border-radius:999px;padding:5px 10px;font:600 12px/1.2 var(--font-ui);cursor:pointer}
 .chips-row button:hover{border-color:var(--ui-accent)}.chips-row button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:whitesmoke}
