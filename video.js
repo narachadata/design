@@ -93,7 +93,9 @@ NC.video = (function () {
       const gap = V.xover ? 0 : turn, r = { pg, i, t0: t, dur, turn: gap, xt: turn, xo: !!V.xover, trans: tr, free: !!(V.lenOpen && !fixed) }; t += dur + gap; return r; });
     /* 겹치는 넘김(12/10, 파이널컷처럼): 넘김은 자르는 자리를 가운데 두고 앞뒤 장면에 반씩 걸침 → 전체 길이가 그대로. turn=길이에 더해지는 시간(예전 방식만), xt=화면에서 넘어가는 시간 */
     if (V.xover) list.forEach((r, k) => { const nx = list[k + 1] || (V.loop && list.length > 1 ? list[0] : null); r.xt = nx ? r2(Math.min(r.xt, r.dur, nx.dur)) : 0; if (r.xt < 0.06) r.xt = 0; });
-    return { list, total: typeof FIN === 'number' ? Math.min(FIN, t) : t, open };
+    /* 12/11 팀장님 「영상 길이는 처음부터 제한하지 말고 가져온 미디어 길이만큼 — 길이는 편집이 끝난 뒤에」: 편집하는 동안은 장면보다 긴 음악·소리·자막의 끝까지 시간표를 늘림 (내보낼 때 길이는 FIN이 정함) */
+    const tail = FIN == null && NOTE.tail && !(V.loop && V.xover) ? r2(NOTE.tail(doc) || 0) : 0;
+    return { list, total: typeof FIN === 'number' ? Math.min(FIN, t) : Math.max(t, tail), open };
   }
   const isTextFx = el => el.type === 'text' && el.anim && TEXT_ANIMS.some(t => t[0] === el.anim.t);
   function linesOf(units) { const L = []; units.forEach((u, i) => { const l = L[u.line] || (L[u.line] = { x0: Infinity, x1: -Infinity, y: Infinity, y1: -Infinity, first: i, last: i }); l.x0 = Math.min(l.x0, u.x); l.x1 = Math.max(l.x1, u.x + u.w); l.y = Math.min(l.y, u.y); l.y1 = Math.max(l.y1, u.y + u.h); l.last = i; }); return L.filter(Boolean); }
