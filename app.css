@@ -1434,7 +1434,7 @@ dialog.mandlg .dhead h2 small{font-size:12.5px;font-weight:500;color:var(--ui-mu
 #manZoom .mk{width:32px;height:32px;font-size:15px;line-height:32px}
 @media (max-width:760px){.manbody{grid-template-columns:1fr}#manNav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--ui-line,#e3e6ee)}#manNav button{flex:none}}
 /* 숏츠용 새 움직임 미리보기 아이콘 (마우스를 올리면 움직임) */
-.anim-grid button:hover .am-slam,.vfx-grid button:hover .am-slam{animation:amSlam .7s cubic-bezier(.2,.8,.3,1) infinite}
+.anim-grid button:hover .am-slam,.vfx-grid button:hover .am-slam,.anim-grid button:hover .am-thud,.vfx-grid button:hover .am-thud,.anim-grid button:hover .am-wordthud,.vfx-grid button:hover .am-wordthud,.anim-grid button:hover .am-charthud{animation:amSlam .7s cubic-bezier(.2,.8,.3,1) infinite}
 .anim-grid button:hover .am-punch,.vfx-grid button:hover .am-punch{animation:amPunch .7s ease-out infinite}
 .anim-grid button:hover .am-stretch,.vfx-grid button:hover .am-stretch{animation:amStretch .9s ease-out infinite}
 .anim-grid button:hover .am-swipe,.vfx-grid button:hover .am-swipe{animation:amSwipe .6s cubic-bezier(.1,.9,.2,1) infinite}

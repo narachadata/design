@@ -3,8 +3,8 @@
 // (움직이는 층은 요소 상자 크기로 잘라 둠) 매 프레임 층을 변형해 겹쳐 그림. 무작위 효과는 시각으로 정해 미리보기와 저장본이 같음.
 window.NC = window.NC || {};
 NC.video = (function () {
-  const ANIMS = [['none', '없음'], ['fade', '나타나기'], ['rise', '떠오르기'], ['drop', '내려오기'], ['left', '왼쪽에서'], ['right', '오른쪽에서'], ['zoom', '커지며'], ['zoomout', '작아지며'], ['pop', '톡 튀어나오기'], ['bounce', '통통 튀며'], ['spin', '돌며 나타나기'], ['flip', '뒤집으며'], ['blur', '흐릿하게'], ['wipe', '펼치기'], ['slam', '쾅 내려찍기'], ['punch', '줌 펀치'], ['stretch', '쫀득 늘어나기'], ['swipe', '휙 들어오기'], ['mask', '가림막에서 올라오기'], ['glitch', '지지직'], ['flash', '번쩍'], ['roll', '굴러오기'], ['tilt', '기울며 들어오기']];
-  const TEXT_ANIMS = [['type', '타자기'], ['char', '한 글자씩'], ['word', '단어씩'], ['line', '한 줄씩'], ['wordpop', '단어씩 톡 (숏츠 자막)'], ['wordslam', '단어씩 쾅'], ['charpop', '한 글자씩 톡'], ['charup', '한 글자씩 올라오기']];
+  const ANIMS = [['none', '없음'], ['fade', '나타나기'], ['rise', '떠오르기'], ['drop', '내려오기'], ['left', '왼쪽에서'], ['right', '오른쪽에서'], ['zoom', '커지며'], ['zoomout', '작아지며'], ['pop', '톡 튀어나오기'], ['bounce', '통통 튀며'], ['spin', '돌며 나타나기'], ['flip', '뒤집으며'], ['blur', '흐릿하게'], ['wipe', '펼치기'], ['slam', '쾅 내려찍기'], ['thud', '꽝! 구름 피어오르기'], ['punch', '줌 펀치'], ['stretch', '쫀득 늘어나기'], ['swipe', '휙 들어오기'], ['mask', '가림막에서 올라오기'], ['glitch', '지지직'], ['flash', '번쩍'], ['roll', '굴러오기'], ['tilt', '기울며 들어오기']];
+  const TEXT_ANIMS = [['type', '타자기'], ['char', '한 글자씩'], ['word', '단어씩'], ['line', '한 줄씩'], ['wordpop', '단어씩 톡 (숏츠 자막)'], ['wordslam', '단어씩 쾅'], ['wordthud', '단어씩 꽝! 구름'], ['charthud', '한 글자씩 꽝! 구름'], ['charpop', '한 글자씩 톡'], ['charup', '한 글자씩 올라오기']];
   const OUTS = [['none', '없음'], ['fade', '사라지기'], ['rise', '위로 사라지기'], ['drop', '아래로 사라지기'], ['left', '왼쪽으로'], ['right', '오른쪽으로'], ['zoom', '작아지며'], ['zoomout', '커지며 사라지기'], ['spin', '돌며 사라지기'], ['blur', '흐릿하게'], ['wipe', '걷어 내기'], ['pop', '톡 작아지며'], ['punch', '펑 커지며'], ['swipe', '휙 나가기'], ['mask', '아래로 숨기'], ['glitch', '지지직 사라지기'], ['flash', '번쩍 사라지기']];
   const LOOPS = [['none', '없음'], ['pulse', '두근두근'], ['float', '둥실둥실'], ['swing', '흔들흔들'], ['shake', '부르르'], ['blink', '깜빡깜빡'], ['spin', '빙글빙글'], ['beat', '쿵쿵'], ['wiggle', '꿈틀꿈틀'], ['jelly', '말랑말랑'], ['bob', '통통'], ['tilt', '갸웃갸웃'], ['glow', '반짝반짝']];
   const KBS = [['none', '없음'], ['in', '천천히 다가가기'], ['out', '천천히 물러나기'], ['left', '왼쪽으로 흐르기'], ['right', '오른쪽으로 흐르기'], ['up', '위로 흐르기'], ['down', '아래로 흐르기']];
@@ -97,7 +97,8 @@ NC.video = (function () {
     const tail = FIN == null && NOTE.tail && !(V.loop && V.xover) ? r2(NOTE.tail(doc) || 0) : 0;
     return { list, total: typeof FIN === 'number' ? Math.min(FIN, t) : Math.max(t, tail), open };
   }
-  const isTextFx = el => el.type === 'text' && el.anim && TEXT_ANIMS.some(t => t[0] === el.anim.t);
+  const isThud = A => !!A && (A.t === 'thud' || A.t === 'wordthud' || A.t === 'charthud');
+  const isTextFx = el => el.type === 'text' && el.anim && (el.anim.t === 'thud' || TEXT_ANIMS.some(t => t[0] === el.anim.t));
   function linesOf(units) { const L = []; units.forEach((u, i) => { const l = L[u.line] || (L[u.line] = { x0: Infinity, x1: -Infinity, y: Infinity, y1: -Infinity, first: i, last: i }); l.x0 = Math.min(l.x0, u.x); l.x1 = Math.max(l.x1, u.x + u.w); l.y = Math.min(l.y, u.y); l.y1 = Math.max(l.y1, u.y + u.h); l.last = i; }); return L.filter(Boolean); }
 
   // 한 동작의 모양: 진행률 e(0→1, 1이면 원래 자리)에서 투명도·이동·크기·회전·흐림
@@ -176,7 +177,7 @@ NC.video = (function () {
       const sc = k === 'out' ? 1 + a * (1 - u) : 1 + a * (k === 'in' ? u : 0.5), mx = (k === 'left' ? -1 : k === 'right' ? 1 : 0) * a * b.w / 2 * (u - 0.5), my = (k === 'up' ? -1 : k === 'down' ? 1 : 0) * a * b.h / 2 * (u - 0.5);
       x.beginPath(); x.rect(b.x, b.y, b.w, b.h); x.clip(); const kcx = b.x + b.w / 2, kcy = b.y + b.h / 2; x.translate(kcx + mx, kcy + my); x.scale(sc, sc); x.translate(-kcx, -kcy);
     }
-    if (L.video) drawVideo(x, L); else if (L.units && A) drawUnits(x, L, t, A); else x.drawImage(L.cv, L.ox, L.oy);
+    if (isThud(A) && NC.vsmoke && L.box) drawThud(x, L, t, A, H); else if (L.video) drawVideo(x, L); else if (L.units && A) drawUnits(x, L, t, A); else x.drawImage(L.cv, L.ox, L.oy);
     x.restore();
   }
   // 동영상 층: 지금 프레임을 상자에 채워(cover/contain) 그림. 둥근 모서리
@@ -276,9 +277,34 @@ NC.video = (function () {
       else { x.globalAlpha *= e; x.drawImage(L.cv, sx0, sy0, sw, sh, L.ox + sx0, L.oy + sy0 + (1 - e) * h * 0.6, sw, sh); }
       x.restore(); });
   }
+  /* 꽝 떨어지며 구름(vsmoke.js): 통째로·단어씩·한 글자씩. 구름은 글자 뒤(피어오름)와 앞(아래를 잠깐 덮음) 두 겹 */
+  function thudPlan(L, A) {
+    const k = [A.t, A.d, A.s].join('|'); if (L._th && L._th.k === k) return L._th; const d = Number(A.d || 0), U = L.units || [], G = [];
+    if (A.t === 'thud' || !U.length) { let b = L.box; const Q = U.filter(u => !u.sp); if (Q.length) { const x0 = Math.min(...Q.map(u => u.x)), y0 = Math.min(...Q.map(u => u.y)), x1 = Math.max(...Q.map(u => u.x + u.w)), y1 = Math.max(...Q.map(u => u.y + u.h)); b = { x: L.ox + x0, y: L.oy + y0, w: x1 - x0, h: y1 - y0 }; } G.push({ b }); }
+    else { let g = null; U.forEach(u => { if (u.sp) { g = null; return; } if (A.t === 'charthud' || !g || g.line !== u.line) { g = { line: u.line, x: u.x, y: u.y, x1: u.x + u.w, y1: u.y + u.h }; G.push(g); } else { g.x1 = u.x + u.w; g.y = Math.min(g.y, u.y); g.y1 = Math.max(g.y1, u.y + u.h); } });
+      G.forEach(g2 => { const h = g2.y1 - g2.y, sx = Math.max(0, g2.x - 3), sy = Math.max(0, g2.y - h * 0.15); g2.r = [sx, sy, Math.min(L.cv.width - sx, g2.x1 - g2.x + 6), Math.min(L.cv.height - sy, h * 1.3)]; g2.b = { x: L.ox + g2.x, y: L.oy + g2.y, w: g2.x1 - g2.x, h }; }); }
+    G.forEach(g => { if (L.units) { g.b = Object.assign({}, g.b, { h: g.b.h * 0.9 }); } });  /* 글자 칸 아래 여백만큼 바닥을 올림 */
+    const n = G.length, { fall, st } = thudClock(A, n);
+    let sd = 0; String(L.elId || '').split('').forEach(c => { sd = (sd * 31 + c.charCodeAt(0)) % 997; });
+    G.forEach((g, i) => { g.t0 = d + i * st; g.hit = g.t0 + fall; g.seed = sd + i * 13 + 1; }); return (L._th = { k, G, fall, n: n === 1 ? 1 : A.t === 'charthud' ? 0.2 : 0.42, amp: n === 1 ? 0.016 : A.t === 'charthud' ? 0.004 : 0.009, end: G.length ? G[n - 1].hit : d });
+  }
+  function thudClock(A, n) { const sp = Math.max(0.2, Number(A.s || 0.8)), fall = Math.max(0.16, Math.min(0.45, n > 1 ? 0.24 : sp * 0.33)); return { fall, st: n > 1 ? Math.min(A.t === 'charthud' ? 0.14 : 0.3, Math.max(0.04, (sp - fall) / (n - 1))) : 0 }; }
+  /* 쿵 소리를 넣을 때: 부딪히는 시각들(장면 안 초) */
+  function thudTimes(el) { const A = el.anim; if (!isThud(A)) return []; const tx = el.type === 'text' ? String(el.text || '').trim() : '', n = A.t === 'wordthud' ? Math.max(1, tx.split(/\s+/).filter(Boolean).length) : A.t === 'charthud' ? Math.max(1, [...tx.replace(/\s/g, '')].length) : 1, { fall, st } = thudClock(A, n); return Array.from({ length: n }, (_, i) => Number(A.d || 0) + i * st + fall); }
+  function drawThud(x, L, t, A, H) {
+    const P = thudPlan(L, A), lt = !!L.cv && !L.video && NC.vsmoke.light(L.cv), img = (r, b) => { if (L.video) drawVideo(x, L); else if (r) x.drawImage(L.cv, r[0], r[1], r[2], r[3], L.ox + r[0], L.oy + r[1], r[2], r[3]); else x.drawImage(L.cv, L.ox, L.oy); };
+    const smoke = side => P.G.forEach(g => NC.vsmoke.burst(x, g.b, t - g.hit, side, { seed: g.seed, n: P.n, H, tone: lt ? 'dust' : 'white' }));
+    smoke('back');
+    x.save(); if (lt) { const last = P.end + 2.6 - t; if (last > 0 && t > P.G[0].hit) { x.shadowColor = `rgba(8,12,28,${(0.6 * Math.min(1, last)).toFixed(2)})`; x.shadowBlur = H * 0.018; } }  /* 밝은 글자: 구름이 있는 동안 그림자로 또렷하게 */
+    if (t > P.end + 0.8) img(); else P.G.forEach(g => { const q = (t - g.t0) / P.fall; if (q <= 0) return; const o = NC.vsmoke.pose(q, t - g.hit), far = P.G.length > 1 ? Math.min(g.b.y + g.b.h + H * 0.04, H * 0.3) : g.b.y + g.b.h + H * 0.04, cx = g.b.x + g.b.w / 2, by = g.b.y + g.b.h, one = (up, al) => { x.save(); x.globalAlpha *= al; x.translate(cx, by - up * far); x.scale(o.sx, o.sy); x.translate(-cx, -by); img(g.r); x.restore(); };
+      const al = P.G.length > 1 ? clamp01(q * 3) : 1; if (q < 1) for (let k = 6; k > 0; k--) one(1 - Math.pow(Math.max(0, q - k * 0.022), 2), al * 0.11 * (1 - k / 8)); one(o.up, al); });
+    x.restore(); smoke('front');
+  }
+  /* 꽝 하는 순간 화면(장면 전체)이 짧게 흔들림. 흔들려도 가장자리가 비지 않게 아주 조금 키움 */
+  function thudShake(x, sc, t, W, H) { if (!NC.vsmoke) return; let dx = 0, dy = 0, z = 0; sc.layers.forEach(L => { if (!isThud(L.anim) || !L.box) return; const P = thudPlan(L, L.anim); P.G.forEach(g => { const s = NC.vsmoke.shake(t - g.hit); if (!s) return; dx += s.x * P.amp * H; dy += s.y * P.amp * H; z += s.e * P.amp; }); }); if (!z) return; const k = 1 + Math.min(0.08, z * 2.3); x.translate(W / 2 + dx, H / 2 + dy); x.scale(k, k); x.translate(-W / 2, -H / 2); }
   // 한 장면을 장면 시각 t(초)에: 카메라(천천히 다가가기 등)를 건 뒤 층을 차례로
   function drawScene(x, sc, t, W, H) {
-    x.save();
+    x.save(); thudShake(x, sc, t, W, H);
     if (sc.cam) { const P = Array.isArray(sc.cam.p) ? sc.cam.p : [0, 1], u = P[0] + (P[1] - P[0]) * clamp01((t + (sc.hi || 0)) / Math.max(0.1, sc.dur + sc.turn + (sc.hi || 0) + (sc.ho || 0))), a = Number(sc.cam.a || 0.06), k = sc.cam.t, s = k === 'out' ? 1 + a * (1 - u) : 1 + a * (k === 'in' ? u : 0.6), mx = (k === 'left' ? -1 : k === 'right' ? 1 : 0) * a * W * 0.5 * (u - 0.5); x.translate(W / 2 + mx, H / 2); x.scale(s, s); x.translate(-W / 2, -H / 2); }
     sc.layers.forEach(L => drawLayer(x, L, t, sc.dur, W, H));
     x.restore();
@@ -794,5 +820,5 @@ NC.video = (function () {
     let n = 0; list.slice(0, 8).forEach((u, k) => { const an = { t: u.t, d: Math.round(0.18 * k * 100) / 100, s: 0.7 }; u.els.forEach(e => { e.anim = Object.assign({}, an); n++; }); });
     return n;
   }
-  return { spAt, spSrc, spLen, note: NOTE, limiter, mixVoices, aacPriming, aacEdit, trans, TRANS_CATS, TRANS_DIRS, TRANS_NOTE, TRANS_MIX, vkAt, ANIMS, TEXT_ANIMS, OUTS, LOOPS, KBS, CAMS, TRANS, DEF, outSize, build, timing, setFin, finalTotal, trackEnd, drawAt, sceneStarts, at, player, record, encode, canFast, setTimes, voiceX, decode, peaks, hasAnim, moves, autoAnimate, defragMulti, ctx, schedule, scheduleSfx, playVoices, mixVoices, syncVideos, seekVideos, CAP_STYLES, drawCaption };
+  return { spAt, spSrc, spLen, note: NOTE, limiter, mixVoices, aacPriming, aacEdit, trans, TRANS_CATS, TRANS_DIRS, TRANS_NOTE, TRANS_MIX, vkAt, thudTimes, ANIMS, TEXT_ANIMS, OUTS, LOOPS, KBS, CAMS, TRANS, DEF, outSize, build, timing, setFin, finalTotal, trackEnd, drawAt, sceneStarts, at, player, record, encode, canFast, setTimes, voiceX, decode, peaks, hasAnim, moves, autoAnimate, defragMulti, ctx, schedule, scheduleSfx, playVoices, mixVoices, syncVideos, seekVideos, CAP_STYLES, drawCaption };
 })();

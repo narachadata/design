@@ -3015,7 +3015,7 @@ function renderVideoSide(body) {
     ${sndChips('sfxg', sfxG, sfx)}<div class="sfx-grid">${sfx.filter(m => sfxG === 'all' || m.grp === sfxG).map(x => `<div class="sfx-it"><button class="snd-play" data-snd="b:${x.id}" title="들어 보기"><svg class="ic"><use href="#i-play"/></svg></button><span>${esc(x.name)}</span><button class="sfx-add" data-addsfx="b:${x.id}" data-name="${esc(x.name)}" title="타임라인 재생 위치에 넣기">＋</button></div>`).join('')}</div></details>
     <p class="hint">보관함의 원본은 <b>이 PC에만</b> 있고 문서에는 이름만 저장됩니다(드라이브에 올라가지 않음). 기본 음악·효과음은 프로그램이 직접 만든 소리라 저작권 걱정이 없습니다.</p>`;
   } else if (vTab === 'text') {
-    const presets = [['type', '타자기', '한 글자씩 쳐지듯'], ['char', '한 글자씩', '톡톡 떠오르기'], ['word', '단어씩', '말하듯 끊어서'], ['line', '한 줄씩', '줄마다 떠오르기'], ['pop', '톡 튀어나오기', '제목 강조'], ['blur', '흐릿하게', '부드럽게 또렷'], ['spin', '돌며 나타나기', '경쾌하게'], ['bounce', '통통 튀며', '아이들 느낌']];
+    const presets = [['thud', '꽝! 구름', '쿵 떨어지며 구름이 피어오름'], ['wordthud', '단어씩 꽝! 구름', '낱말마다 쿵쿵'], ['type', '타자기', '한 글자씩 쳐지듯'], ['char', '한 글자씩', '톡톡 떠오르기'], ['word', '단어씩', '말하듯 끊어서'], ['line', '한 줄씩', '줄마다 떠오르기'], ['pop', '톡 튀어나오기', '제목 강조'], ['blur', '흐릿하게', '부드럽게 또렷'], ['spin', '돌며 나타나기', '경쾌하게'], ['bounce', '통통 튀며', '아이들 느낌']];
     h = `<p class="hint">${selT.length ? `고른 글자 ${selT.length}개에 적용합니다.` : '글자를 고르면 그 글자에 적용하고, 고른 글자가 없으면 그 효과가 들어간 <b>새 제목</b>을 넣습니다.'}</p>
     <div class="vfx-grid">${presets.map(([v, t, d]) => `<button data-tfx="${v}"><i class="am am-${['type', 'char', 'word', 'line'].includes(v) ? 'wipe' : v}"></i><b>${t}</b><small>${d}</small></button>`).join('')}</div>
     <h3>계속 움직이기</h3><div class="vfx-grid">${VIDEO.LOOPS.slice(1).map(([v, t]) => `<button data-tloop="${v}"><i class="am am-zoom"></i><b>${t}</b></button>`).join('')}</div>`;
@@ -3063,9 +3063,9 @@ function renderVideoSide(body) {
     const sg = t.closest('[data-sndg],[data-sfxg]'); if (sg) { if (sg.dataset.sndg) sndG = sg.dataset.sndg; else sfxG = sg.dataset.sfxg; renderSide(); return; }
     const pk9 = t.closest('[data-sndpack]'); if (pk9) { soundPack(pk9.dataset.sndpack); return; }
     const as = t.closest('[data-addsfx]'); if (as) { addSfx(as.dataset.addsfx, as.dataset.name); return; }
-    const tf = t.closest('[data-tfx]'); if (tf) { const v = tf.dataset.tfx; if (selT.length) { applyTo(selT, 'anim', v); toast('글자 효과를 넣었습니다'); } else { const el = addText('h', { text: '제목을 입력하세요', noEdit: true }); el.anim = { t: v, d: 0.2, s: 1.4 }; commit(); renderAll(); } return; }
+    const tf = t.closest('[data-tfx]'); if (tf) { const v = tf.dataset.tfx; if (selT.length) { applyTo(selT, 'anim', v); if (/thud$/.test(v)) thudOffer(selT); else toast('글자 효과를 넣었습니다'); } else { const el = addText('h', { text: '제목을 입력하세요', noEdit: true }); el.anim = { t: v, d: 0.2, s: 1.4 }; commit(); renderAll(); if (/thud$/.test(v)) thudOffer([el]); } return; }
     const tlp = t.closest('[data-tloop]'); if (tlp) { const els = selAny.length ? selAny : []; if (!els.length) { toast('먼저 요소를 고르세요', true); return; } applyTo(els, 'animLoop', tlp.dataset.tloop); return; }
-    const mf = t.closest('[data-mfx]'); if (mf) { if (!selAny.length) { toast('먼저 요소를 고르세요 (또는 아래 «차례로 나타나기»)', true); return; } const [k, v] = mf.dataset.mfx.split(':'); applyTo(selAny, k, v); return; }
+    const mf = t.closest('[data-mfx]'); if (mf) { if (!selAny.length) { toast('먼저 요소를 고르세요 (또는 아래 «차례로 나타나기»)', true); return; } const [k, v] = mf.dataset.mfx.split(':'); applyTo(selAny, k, v); if (/thud$/.test(v)) thudOffer(selAny); return; }
     const tx = t.closest('[data-trx]'); if (tx) { const tg = trTarget(); if (!tg) { toast('장면이 하나뿐이라 넘어갈 다음 장면이 없습니다 — 장면을 하나 더 넣은 뒤 고르세요', true); return; } const pg9 = doc.pages[tg.i], v9 = tx.dataset.trx, ds9 = VIDEO.TRANS_DIRS[v9] || ''; tlTiming(() => { pg9.vtrans = v9; if (!ds9 || (pg9.vdir && !ds9.includes(pg9.vdir))) delete pg9.vdir; }); delete pg9.vsplit; commit(); renderSide(); renderTimeline(); trPreview(tg.i); return; }
     const vtp = t.closest('[data-vtpl]'); if (vtp) { applyVideoTpl(vtp.dataset.vtpl); return; }
     const vts = t.closest('[data-vts]'); if (vts) { vtSize = vts.dataset.vts; renderSide(); return; }
@@ -3337,6 +3337,15 @@ function soundPackCore(id) {
   doc.sndPack = id; return { n, kept, p };
 }
 function soundPack(id) { const r = soundPackCore(id); commit(); renderSide(); renderTimeline(); toastUndo(!r.p ? '묶음으로 넣은 소리를 모두 뺐습니다' : r.kept ? `'${r.p.name}' 효과음 ${r.n}개를 넣었습니다 — 직접 고른 배경 음악은 그대로 두었습니다` : `'${r.p.name}' 소리를 넣었습니다 — 배경 음악과 효과음 ${r.n}개`); }
+/* 꽝! 구름 효과를 넣은 뒤: 부딪히는 순간에 쿵 소리 */
+function thudOffer(els) {
+  const L = els.filter(el => VIDEO.thudTimes(el).length); if (!L.length) return;
+  toastAction('꽝! 구름 효과를 넣었습니다 — ▶ 재생으로 확인하세요', '쿵 소리도 넣기', () => {
+    const tm = VIDEO.timing(doc, videoPages()).list, at = []; L.forEach(el => { const r = tm.find(q => q.pg.els.some(e => e.id === el.id)), e9 = r && r.pg.els.find(e => e.id === el.id); if (e9) VIDEO.thudTimes(e9).forEach(t => { if (t < r.dur) at.push(r.t0 + t); }); });
+    const use = []; at.sort((a, b) => a - b).forEach(t => { if (!use.length || t - use[use.length - 1] > 0.1) use.push(t); }); if (!use.length) { toast('이 장면은 영상에서 빠져 있어 소리를 넣지 않았습니다', true); return; }
+    const T0 = tl.T; use.forEach((t, i) => { tl.T = t; addSfx('b:boom', '쿵', true); const tk = tracks().filter(x => x.type === 'audio'), it = tk.map(x => x.items[x.items.length - 1]).find(x => x && x.ref === 'b:boom' && Math.abs(x.at - t) < 0.05); if (it && use.length > 1) it.vol = 0.7; }); tl.T = T0; commit(); renderTimeline(); toast(`쿵 소리 ${use.length}개를 넣었습니다`);
+  });
+}
 function addSfx(ref, name, quiet) {
   const TR = tracks(); let t = TR.find(x => x.id === tl.selTr && x.type === 'audio') || TR.find(x => x.type === 'audio'); if (!t) { t = { id: uid(), type: 'audio', name: '효과음', items: [] }; TR.push(t); }
   const at = Math.max(0, tlFrame(tl.T || 0));
@@ -7376,7 +7385,7 @@ function renderInspector() {
   ins.onmousedown = e => { if ((e.target.closest('[data-tfi]') || e.target.closest('[data-setv^="align:"]')) && editing) e.preventDefault(); };
   ins.onclick = async e => {
     const at = e.target.closest('[data-atab]'); if (at) { animTab = at.dataset.atab; renderInspector(); return; }
-    const ab = e.target.closest('[data-anim]'); if (ab) { const v = ab.dataset.anim, k = ab.dataset.ak || 'anim'; const defs = { anim: { d: 0, s: 0.8 }, animOut: { s: 0.6, at: 0 }, animLoop: { T: 1.2, a: 1 }, kb: { a: 0.12 } }; if (v === 'none') delete el[k]; else { const was = el[k] && el[k].t; el[k] = Object.assign({}, defs[k], el[k] || {}, { t: v }); if (k === 'kb' && was !== v) { delete el.kb.p0; delete el.kb.p1; } /* 다른 움직임을 고르면 나눈 구간 정보는 버리고 처음부터 */ } if (k === 'anim' && v !== 'none' && VIDEO.TEXT_ANIMS.some(x => x[0] === v) && (!el.anim.s || el.anim.s < 1.2)) el.anim.s = Math.max(1.2, Math.min(4, (el.text || '').length * 0.06)); commit(); renderInspector(); if (sideTab === 'video') renderSide(); renderTimeline(); return; }
+    const ab = e.target.closest('[data-anim]'); if (ab) { const v = ab.dataset.anim, k = ab.dataset.ak || 'anim'; const defs = { anim: { d: 0, s: 0.8 }, animOut: { s: 0.6, at: 0 }, animLoop: { T: 1.2, a: 1 }, kb: { a: 0.12 } }; if (v === 'none') delete el[k]; else { const was = el[k] && el[k].t; el[k] = Object.assign({}, defs[k], el[k] || {}, { t: v }); if (k === 'kb' && was !== v) { delete el.kb.p0; delete el.kb.p1; } /* 다른 움직임을 고르면 나눈 구간 정보는 버리고 처음부터 */ } if (k === 'anim' && v !== 'none' && VIDEO.TEXT_ANIMS.some(x => x[0] === v) && (!el.anim.s || el.anim.s < 1.2)) el.anim.s = Math.max(1.2, Math.min(4, (el.text || '').length * 0.06)); commit(); renderInspector(); if (sideTab === 'video') renderSide(); renderTimeline(); if (k === 'anim' && /thud$/.test(v)) thudOffer([el]); return; }
     if (e.target.closest('#iAnimPlay')) { openVideoPlayer(true); return; }
     if (e.target.closest('#vFitScene')) { page().vdur = Math.max(0.5, Math.round(((Number(el.tout || el.dur || 0) - Number(el.tin || 0)) / Math.max(0.1, Number(el.speed || 1)) + (el.anim ? Number(el.anim.d || 0) : 0)) * 10) / 10); commit(); renderAll(); toast(`장면 길이를 ${page().vdur}초로 맞췄습니다`); return; }
     if (e.target.closest('#vRelink')) { relinkMedia(el.src); return; }
