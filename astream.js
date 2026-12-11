@@ -242,12 +242,15 @@ NC.astream = (function () {
 
   /* ---------- 저장용 동영상 풀기: 파일에서 한 장씩 차례로 (매 장 감기보다 훨씬 빠르고 정확) ----------
      다룰 수 없는 것(HDR·여러 토막 편집 목록·지원하지 않는 코덱)은 null → 예전처럼 <video>를 감아서 그림 */
+  /* HDR(아이폰 돌비비전·HLG, HDR10): 색을 담는 방식이 보통 동영상과 달라 화면·저장에서 뿌옇거나 밝게 보일 수 있음 */
+  const hdrOf = entry => { const L = entry.boxes || [], colr = entry.colr || L.find(b => b.type === 'colr'); return !!((colr && [16, 18].includes(colr.transfer_characteristics)) || entry.dvcC || entry.dvvC || L.some(b => b.type === 'dvcC' || b.type === 'dvvC')); };
+  async function isHDR(blob) { try { const h = new Uint8Array(await blob.slice(4, 8).arrayBuffer()); if (!/ftyp|moov|mdat|wide|free/.test(String.fromCharCode(...h))) return false; const { f, ready } = await mp4Open(blob), vt = ready.videoTracks && ready.videoTracks[0]; return !!vt && hdrOf(f.getTrackById(vt.id).mdia.minf.stbl.stsd.entries[0]); } catch (e) { return false; } }
   async function probeVideo(blob) {
     if (!window.VideoDecoder) return null;
     const head = new Uint8Array(await blob.slice(0, 12).arrayBuffer()), tp = String.fromCharCode(...head.slice(4, 8)); if (!/ftyp|moov|mdat|wide|free/.test(tp)) return null;
     const { f, ready } = await mp4Open(blob), vt = ready.videoTracks && ready.videoTracks[0]; if (!vt) return null;
     const trak = f.getTrackById(vt.id), entry = trak.mdia.minf.stbl.stsd.entries[0], sh = elstShift(trak, ready); if (sh == null) return null;
-    const colr = entry.colr || (entry.boxes || []).find(b => b.type === 'colr'); if (colr && (colr.transfer_characteristics === 16 || colr.transfer_characteristics === 18)) return null;
+    if (hdrOf(entry)) return null;
     const box = entry.avcC || entry.hvcC || entry.vpcC || entry.av1C; let desc; if (box && !entry.vpcC) { const st = new DataStream(undefined, 0, DataStream.BIG_ENDIAN); box.write(st); desc = new Uint8Array(st.buffer.slice(8, st.position || undefined)); }
     const M = (trak.tkhd && trak.tkhd.matrix) || [65536, 0, 0, 0, 65536], a = M[0], b = M[1]; const rot = a > 0 ? 0 : b > 0 ? 90 : b < 0 ? 270 : 180;
     const S = trak.samples.map(q => ({ o: q.offset, z: q.size, t: q.cts / q.timescale - sh, key: !!q.is_sync })); if (!S.length || !S[0].key) return null;
@@ -277,5 +280,5 @@ NC.astream = (function () {
       return out[0];
     }, pair: () => [out[0] || null, out[1] || null], close: stop };
   }
-  return { probe, reader, bufferReader, peaks, OUT, stretch, loudMeter, frames, tick };
+  return { probe, isHDR, reader, bufferReader, peaks, OUT, stretch, loudMeter, frames, tick };
 })();

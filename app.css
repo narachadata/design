@@ -2995,3 +2995,6 @@ body.vdark .tsb{background:whitesmoke}
 .dlbz .dlbz-n{background:#fff6e0;border-radius:8px;padding:8px 10px;margin:8px 0;color:#7a4b00}.dlbz .dlbz-n .btn{margin-left:4px}
 .pg-foldl.pf{line-height:1.35;white-space:nowrap}
 #dlgFold #fdSeg button{padding:6px 10px;flex:none}
+/* 장면이 많은 영상(100개쯤): 화면 밖 필름 그림은 계산하지 않음 — 끝 끌기·확대가 끊기던 것 (12/12). 자리·크기가 정해진 칸이라 보이는 모습은 같음 */
+.tl-film{contain:strict;content-visibility:auto}
+.bin-hdr{position:absolute;left:4px;bottom:4px;background:rgba(180,110,0,.9);color:#fff;font:700 9.5px/1 ui-monospace,Menlo,monospace;padding:2px 4px;border-radius:4px;font-style:normal;z-index:2}
