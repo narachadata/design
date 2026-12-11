@@ -9412,8 +9412,15 @@ function mmFastOK(pg) {
   const dyn = mmDynOf(pg); if (!dyn.length) return false; const els = pg.els || [];
   try { const mh = masterHTML(pg); if (mh && mh.indexOf('{') >= 0 && MM_TEST.test(mh)) return false; } catch (e) {}  /* 11/30 머리글·바닥글(책자)에 쓴 {이름} — 바탕 층에 글자 그대로 찍히던 것 → 한 장씩 */
   if (dyn.some(e => (e.blend && e.blend !== 'normal') || e.group && els.some(x => x.group === e.group && !dyn.includes(x)))) return false;
-  for (const d of dyn) { const i = els.indexOf(d), b = mmBox(d); for (let j = i + 1; j < els.length; j++) { const o = els[j]; if (dyn.includes(o) || elHidden(o)) continue; const c = mmBox(o); if (c[0] < b[2] && c[2] > b[0] && c[1] < b[3] && c[3] > b[1]) return false; } }
-  return true;
+  return !!mmTopOf(pg, dyn);
+}
+/* 12/11 이름 칸 위에 얹힌 요소(꾸밈 그림 등)가 있어도 빠르게: 그 요소들만 「위층」으로 따로 한 번 그려 이름 위에 얹음 (바탕 → 이름 → 위층). 섞기 모드·이름이 다시 그 위에 오는 겹침이면 null(한 장씩) */
+function mmTopOf(pg, dyn) {
+  dyn = dyn || mmDynOf(pg); const els = pg.els || [], bx = els.map(mmBox), hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1], isD = els.map(e => dyn.includes(e)), top = new Set();
+  els.forEach((o, j) => { if (isD[j] || elHidden(o)) return; for (let i = 0; i < j; i++) if ((isD[i] || top.has(els[i])) && hit(bx[i], bx[j])) { top.add(o); break; } });
+  if (top.size && doc.book && doc.book.on) return null;
+  for (const o of top) { if (o.blend && o.blend !== 'normal') return null; const j = els.indexOf(o); for (let i = j + 1; i < els.length; i++) if (isD[i] && hit(bx[i], bx[j])) return null; }
+  return top;
 }
 async function mmLayers(list, dpi, mode) {  /* list: 같은 쪽의 [{pg, k}] → Map(k → 투명 그림) */
   const keepMarks = doc.cropMarks; doc.cropMarks = false; const tmp = document.createElement('div'); tmp.style.cssText = 'position:fixed;left:-99999px;top:0';
@@ -9437,18 +9444,21 @@ async function mmLayers(list, dpi, mode) {  /* list: 같은 쪽의 [{pg, k}] →
     big.width = big.height = 0; return out;
   } finally { tmp.remove(); }
 }
+const mmFastClear = () => { mmFast.q.then(() => { mmFast.bases.forEach(c => { c.width = c.height = 0; }); mmFast.bases.clear(); mmFast.layers.forEach(c => { c.width = c.height = 0; }); mmFast.layers.clear(); mmFast.J = null; }); };  /* 취소했을 때 메모리 비움 */
 async function mmFastCanvas(pg, dpi, mode, bg) {
-  const dyn = mmDynOf(pg), stat = pg.els.filter(e => !dyn.includes(e)); if (dyn.length && !mmFastOK(pg)) return null;
+  const dyn = mmDynOf(pg); if (dyn.length && !mmFastOK(pg)) return null;
+  const top = dyn.length ? [...mmTopOf(pg, dyn)] : [], stat = pg.els.filter(e => !dyn.includes(e) && !top.includes(e));
   const key = [pg.id, dpi, mode, bg, pg.bg, !!pg.transp, doc.w, doc.h, doc.bleed, JSON.stringify(stat)].join('|');
+  let over = null; if (top.length) { const k2 = ['top', pg.id, dpi, mode, doc.w, doc.h, doc.bleed, JSON.stringify(top)].join('|'); over = mmFast.bases.get(k2); if (!over) { const p1 = Object.assign({}, pg, { els: top, bg: 'transparent', transp: true, noMaster: true }); delete p1._mm; delete p1._mmJobs; delete p1._mmIdx; over = await renderPageCanvas(p1, dpi, mode, null); mmFast.bases.set(k2, over); } }
   let base = mmFast.bases.get(key);
-  if (!base) { const p0 = Object.assign({}, pg, { els: stat }); delete p0._mm; delete p0._mmJobs; delete p0._mmIdx; base = await renderPageCanvas(p0, dpi, mode, bg); mmFast.bases.set(key, base); while (mmFast.bases.size > 4) { const [k0, c0] = mmFast.bases.entries().next().value; mmFast.bases.delete(k0); c0.width = c0.height = 0; } }  /* 이름 칸 없는 쪽(뒷면 등)·바탕은 한 번만 그려 사람마다 다시 씀 */
+  if (!base) { const p0 = Object.assign({}, pg, { els: stat }); delete p0._mm; delete p0._mmJobs; delete p0._mmIdx; base = await renderPageCanvas(p0, dpi, mode, bg); mmFast.bases.set(key, base); while (mmFast.bases.size > 8) { const [k0, c0] = mmFast.bases.entries().next().value; mmFast.bases.delete(k0); c0.width = c0.height = 0; } }  /* 이름 칸 없는 쪽(뒷면 등)·바탕은 한 번만 그려 사람마다 다시 씀 */
   let lay = null;
   if (dyn.length) { if (mmFast.J !== pg._mmJobs) { mmFast.layers.forEach(c => { c.width = c.height = 0; }); mmFast.layers.clear(); mmFast.J = pg._mmJobs; }  /* 다른 출력(명단·범위가 바뀜, 앞 출력이 중간에 멈춤)의 이름 그림을 쓰지 않게 (11/28 점검) */ lay = mmFast.layers.get(pg._mmIdx);
     if (!lay) { const J = pg._mmJobs, list = [], b = mode === 'print' ? (Number(doc.bleed) || 0) : 0, hpx = (doc.h + 2 * b) / 25.4 * dpi, wpx = (doc.w + 2 * b) / 25.4 * dpi, B = Math.max(1, Math.min(window.__mmB || 12, Math.floor(28000 / hpx), Math.floor(90e6 / (wpx * hpx))));
       for (let k = pg._mmIdx; k < J.length && list.length < B; k++) if (J[k].id === pg.id) list.push({ pg: k === pg._mmIdx ? pg : J[k], k });
       mmFast.layers.forEach(c => { c.width = c.height = 0; }); mmFast.layers = (await mmLayers(list, dpi, mode)) || new Map(); lay = mmFast.layers.get(pg._mmIdx); }
     if (!lay) return null; }
-  const c = document.createElement('canvas'); c.width = base.width; c.height = base.height; const g = c.getContext('2d'); g.drawImage(base, 0, 0); if (lay) { g.drawImage(lay, lay._x || 0, lay._y || 0); mmFast.layers.delete(pg._mmIdx); lay.width = lay.height = 0; }
+  const c = document.createElement('canvas'); c.width = base.width; c.height = base.height; const g = c.getContext('2d'); g.drawImage(base, 0, 0); if (lay) { g.drawImage(lay, lay._x || 0, lay._y || 0); mmFast.layers.delete(pg._mmIdx); lay.width = lay.height = 0; } if (over) g.drawImage(over, 0, 0);
   if (pg._mmIdx === pg._mmJobs.length - 1) setTimeout(() => { mmFast.bases.forEach(c0 => { c0.width = c0.height = 0; }); mmFast.bases.clear(); mmFast.layers.forEach(c0 => { c0.width = c0.height = 0; }); mmFast.layers.clear(); }, 0);  /* 마지막 사람 뒤 메모리 비움 */
   return c;
 }
@@ -9790,11 +9800,13 @@ async function printVector(pages, opt) {
   const restoreF = await swapPdfFrames(PO, 600); /* 상장 틀은 원본 PDF를 600dpi로 */
   const keepMarks = doc.cropMarks; doc.cropMarks = false; const root = $('#printRoot'); try { const keepBleed = doc.bleed; if (opt && opt.noBleed) doc.bleed = 0; try { root.innerHTML = PO.map(pg => sheetHTML(pg, 'print')).join(''); } finally { doc.bleed = keepBleed; } } finally { doc.cropMarks = keepMarks; restoreF(); }
   const keepTitle = document.title; document.title = `${(doc.name || 'design').replace(/[\\/:*?"<>|]/g, '_')}_인쇄용${b ? `_도련${b}mm` : ''}`; window.addEventListener('afterprint', () => { document.title = keepTitle; }, { once: true }); setTimeout(() => { document.title = keepTitle; }, 60000);
+  const B = busyOpen('인쇄 준비 중', PO.length, '쪽', { noStop: true, hint: '끝나면 인쇄 창이 저절로 열립니다. 이 화면을 그대로 두고 기다려 주세요.' }); B.say(`${PO.length}쪽의 글꼴·그림을 불러오는 중…`); try { await B.paint();
   setStatus('PDF 준비 중…'); await ensureLibFonts(PO);
   // 실제로 쓰인 글꼴·굵기·기울임 조합을 모두 먼저 불러 둠 (300·800 같은 굵기가 대체 글꼴로 찍히지 않게)
   const combos = new Set(); root.querySelectorAll('*').forEach(e => { const cs = getComputedStyle(e); if (!e.childNodes.length) return; cs.fontFamily.split(',').forEach(f => combos.add(`${cs.fontStyle} ${cs.fontWeight} 12px "${f.trim().replace(/^["']|["']$/g, '')}"`)); });
   try { await Promise.all([...combos].map(c => document.fonts.load(c, '가A1').catch(() => {}))); await document.fonts.ready; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); } catch (e) {}
   await Promise.all(Array.from(root.querySelectorAll('img')).map(i => i.complete ? null : new Promise(r => { i.onload = i.onerror = r; })));
+  B.say('인쇄 창을 여는 중…'); await B.paint(); } finally { B.close(); } await new Promise(r => setTimeout(r, 30));
   let fin = false; const done = () => { if (fin) return; fin = true; window.removeEventListener('afterprint', done); root.innerHTML = ''; renderAll(); setStatus(''); };
   window.addEventListener('afterprint', done);
   setStatus('인쇄 창을 열었습니다 (대상: PDF로 저장, 여백: 없음, 배경 그래픽: 켬)'); window.print(); setTimeout(() => { if ($('#printRoot').innerHTML) done(); }, 1500);
@@ -11304,6 +11316,28 @@ function openPrint(pre) {
   };
   draw(); d.showModal();
 }
+/* ---- 모래시계 진행 창 (12/11 관장님 「인쇄로 넘어가는 동안 화면에서는 확인할 수 없는데 모래시계 같은 장치로 진행을 알 수 있도록」) ----
+   const B = busyOpen('인쇄 준비 중', 총개수); B.step(끝난 수, '글'); B.stop이면 사람이 취소함; B.close() — 준비하는 동안 문서를 못 고치게 막는 모달(Esc = 취소) */
+const BUSY_SVG = `<svg class="bz-glass" viewBox="0 0 64 80" aria-hidden="true"><defs><clipPath id="bzT"><path d="M16 12h32v6c0 9-11 14-13.500 20.500h-5C27 32 16 27 16 18z"/></clipPath><clipPath id="bzB"><path d="M16 68h32v-6c0-9-11-14-13.500-20.500h-5C27 48 16 53 16 62z"/></clipPath></defs><path class="bz-gl" d="M14 10h36v8c0 10-12 15-14 22 2 7 14 12 14 22v8H14v-8c0-10 12-15 14-22-2-7-14-12-14-22z"/><g clip-path="url(#bzT)"><rect class="bz-top" x="14" y="17" width="36" height="22"/></g><g clip-path="url(#bzB)"><rect class="bz-bot" x="14" y="46" width="36" height="22"/></g><path class="bz-fall" d="M32 38v28"/><rect class="bz-cap" x="10" y="5" width="44" height="6" rx="3"/><rect class="bz-cap" x="10" y="69" width="44" height="6" rx="3"/></svg>`;
+function busyOpen(title, total, unit, o) {
+  o = o || {}; let d = $('#dlgBusy'); if (d) { try { d.close(); } catch (e) {} d.remove(); } d = document.createElement('dialog'); d.id = 'dlgBusy'; const t0 = performance.now(), B = { stop: false, done: 0, total: total || 0 };
+  const dur = s => { s = Math.max(1, Math.round(s)); return s < 60 ? `${s}초` : `${Math.floor(s / 60)}분${s % 60 ? ` ${s % 60}초` : ''}`; };
+  d.innerHTML = `<div class="bz">${BUSY_SVG}<div class="bz-b"><h2>${esc(title)}</h2><div class="bz-n" role="status"><b>0</b><span> / ${B.total}${esc(unit || '')}</span></div><div class="bz-bar"><i></i></div><p class="bz-t"></p></div></div><div class="bz-f"><small>${esc(o.hint || '끝나면 프린터 창이 저절로 열립니다. 이 화면을 그대로 두고 기다려 주세요.')}</small>${o.noStop ? '' : '<button type="button" class="btn" data-bzx>취소</button>'}</div>`;
+  document.body.appendChild(d); const q = k => d.querySelector(k);
+  const ask = () => { if (o.noStop || B.stop) return; B.stop = true; q('.bz-t').textContent = '멈추는 중…'; const b = q('[data-bzx]'); if (b) b.disabled = true; };
+  d.addEventListener('cancel', e => { e.preventDefault(); ask(); }); d.addEventListener('keydown', e => e.stopPropagation()); { const b = q('[data-bzx]'); if (b) b.onclick = ask; }
+  const draw = () => { if (B.stop) return; const el = (performance.now() - t0) / 1000, n = B.done, p = B.total ? Math.min(1, n / B.total) : 0; let left = '';
+    if (B.total && n >= 4 && el > 4 && n < B.total) { const r = (B.tl - t0) / 1000 / n * (B.total - n) - (performance.now() - B.tl) / 1000; if (r > 1) left = `약 ${dur(r > 20 ? Math.ceil(r / 5) * 5 : r)} 남음 · `; }
+    q('.bz-t').textContent = (B.msg ? B.msg + ' · ' : '') + (left || (n < B.total && !B.msg ? '그림을 준비하고 있습니다 · ' : '')) + `${dur(el)} 지남`; q('.bz-bar i').style.transform = `scaleX(${p.toFixed(4)})`; };
+  B.step = (n, msg) => { B.done = n; B.msg = msg || ''; B.tl = performance.now(); q('.bz-n b').textContent = n; draw(); };
+  B.say = t => { if (!d.isConnected) return; q('.bz-n').textContent = t; B.done = B.total; B.msg = ''; draw(); };
+  B.paint = () => new Promise(r => { let ok = 0; const f = () => { if (!ok) { ok = 1; r(); } }; requestAnimationFrame(() => requestAnimationFrame(f)); setTimeout(f, 120); });
+  B.close = () => { clearInterval(tm); try { d.close(); } catch (e) {} d.remove(); };
+  const tm = setInterval(draw, 500); draw(); d.showModal(); d.tabIndex = -1; d.focus(); return B;
+}
+/* 12/11 관장님 「엽서 180명 4장 모아찍기가 오래 걸림」: 메일머지 빠른 그리기(mmLayers)는 글자 자리가 화소에 딱 맞는 해상도(12dpi 단위)에서만 됨
+   → 모아 찍기로 조금 줄어든 쪽(예: 287.4dpi)은 12dpi 단위로 올려 그림(종이에 얹을 때 줄어드니 더 또렷) */
+function prDpi(v) { const c = dlDpi(v, 0), n = Math.ceil(c / 12 - 1e-6) * 12; return dlDpi(n, 0) >= n - 1e-6 ? n : Math.max(24, Math.floor(c / 12) * 12); }
 async function runPrint(list0) {
   if (!list0.length) return; const S = prState, L = prLayout();
   const jobs = topFill(mmJobs(list0, S.mm !== false && mmActive()), S), list = jobs.map((_, k) => k), PGP = k => jobs[k];  /* 메일머지: 사람마다 한 벌 */
@@ -11314,26 +11348,30 @@ async function runPrint(list0) {
   /* 돌려 보낼 때: 종이 = 세로(높이↔너비), 디자인 자리도 같이 돌림 — 시계 방향 (x,y) → (ph−y−h, x) · 반대 (y, pw−x−w) */
   const P = L.cells ? (feed ? { pw: L.ph, ph: L.pw, x: 0, y: 0, w: L.ph, h: L.pw } : { pw: L.pw, ph: L.ph, x: 0, y: 0, w: L.pw, h: L.ph }) : feed ? { pw: L.ph, ph: L.pw, x: feed === 'cw' ? L.ph - L.y - L.h : L.y, y: feed === 'cw' ? L.x : L.pw - L.x - L.w, w: L.h, h: L.w } : { pw: L.pw, ph: L.ph, x: L.x, y: L.y, w: L.w, h: L.h };
   let dpi = S.dpi; if (dpi > 300 && list.length > 5) { dpi = 300; toast('6쪽 이상은 300dpi로 출력합니다 (600dpi는 5쪽까지 — 엡손에는 300dpi로 충분)'); }
+  const ppl = jobs.length > 0 && jobs.every(j => j && j._mm) && new Set(jobs.map(j => j.id)).size === 1, sheets = L.cells ? Math.ceil(list.length / L.nup) : list.length;  /* 한 사람에 한 쪽이면 「몇 명째」로 */
+  const B = busyOpen('인쇄 준비 중', list.length, ppl ? '명' : '쪽'), STOP = new Error('취소'), tick = async (n, t) => { B.step(n, t); await new Promise(r => setTimeout(r, 0)); if (B.stop) throw STOP; };
   const urls = []; try {
+    await B.paint();
     if (L.cells) { /* 모아 찍기: 종이 한 장 그림에 칸마다 쪽을 그려 넣음 (자르는 선 포함) → 돌려 보내기면 그 장을 돌림 */
       const pxmm = (dpi || 300) / 25.4, n = L.nup;
-      for (let si = 0; si * n < list.length; si++) { setStatus(`출력 준비 ${si + 1}/${Math.ceil(list.length / n)}장…`); const sc = document.createElement('canvas'); sc.width = Math.round(L.pw * pxmm); sc.height = Math.round(L.ph * pxmm); const g = sc.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, sc.width, sc.height);
-        for (let j = 0; j < n && si * n + j < list.length; j++) { const R = L.cells[j], pc = await renderPageCanvas(PGP(list[si * n + j]), dlDpi((dpi || 300) * Math.min(1, L.k), 0), 'thumb', '#ffffff'); g.drawImage(pc, R.x * pxmm, R.y * pxmm, R.w * pxmm, R.h * pxmm); pc.width = pc.height = 0; }
+      for (let si = 0; si * n < list.length; si++) { setStatus(`출력 준비 ${si + 1}/${sheets}장…`); const sc = document.createElement('canvas'); sc.width = Math.round(L.pw * pxmm); sc.height = Math.round(L.ph * pxmm); const g = sc.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, sc.width, sc.height);
+        for (let j = 0; j < n && si * n + j < list.length; j++) { const R = L.cells[j], pc = await renderPageCanvas(PGP(list[si * n + j]), prDpi((dpi || 300) * Math.min(1, L.k)), 'thumb', '#ffffff'); g.drawImage(pc, R.x * pxmm, R.y * pxmm, R.w * pxmm, R.h * pxmm); pc.width = pc.height = 0; await tick(si * n + j + 1, `종이 ${si + 1} / ${sheets}장째`); }
         if (S.nupCut) { const C = PR_CUT[S.cutStyle] || PR_CUT.faint; g.save(); g.strokeStyle = C.c; g.lineWidth = Math.max(1, C.w * pxmm); g.setLineDash(C.d ? C.d.map(v => v * pxmm) : []); prCutSegs(L, S.cutStyle || 'faint').forEach(([x1, y1, x2, y2]) => { g.beginPath(); g.moveTo(x1 * pxmm, y1 * pxmm); g.lineTo(x2 * pxmm, y2 * pxmm); g.stroke(); }); g.restore(); }
         let c = sc; if (feed) { const r = document.createElement('canvas'); r.width = c.height; r.height = c.width; const g2 = r.getContext('2d'); if (feed === 'cw') { g2.translate(r.width, 0); g2.rotate(Math.PI / 2); } else { g2.translate(0, r.height); g2.rotate(-Math.PI / 2); } g2.drawImage(c, 0, 0); c.width = c.height = 0; c = r; }
         const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.95)); urls.push(URL.createObjectURL(b)); c.width = c.height = 0; }
     } else
-    for (let i = 0; i < list.length; i++) { setStatus(`출력 준비 ${i + 1}/${list.length}쪽…`); let c = await renderPageCanvas(PGP(list[i]), dlDpi(dpi * Math.min(1, L.k) || dpi, 0), 'thumb', '#ffffff');
+    for (let i = 0; i < list.length; i++) { setStatus(`출력 준비 ${i + 1}/${list.length}쪽…`); let c = await renderPageCanvas(PGP(list[i]), prDpi(dpi * Math.min(1, L.k) || dpi), 'thumb', '#ffffff');
       if (feed) { const r = document.createElement('canvas'); r.width = c.height; r.height = c.width; const g = r.getContext('2d'); if (feed === 'cw') { g.translate(r.width, 0); g.rotate(Math.PI / 2); } else { g.translate(0, r.height); g.rotate(-Math.PI / 2); } g.drawImage(c, 0, 0); c.width = c.height = 0; c = r; }  /* 종이를 세워 넣는 프린터: 쪽을 미리 돌려 세로 쪽으로 */
-      const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.95)); urls.push(URL.createObjectURL(b)); c.width = c.height = 0; }
-  } catch (e) { toast('출력 준비 중 문제가 생겼습니다: ' + e.message, true); urls.forEach(u => URL.revokeObjectURL(u)); restore(); setStatus(''); return; }
-  restore(); setStatus('');
+      const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.95)); urls.push(URL.createObjectURL(b)); c.width = c.height = 0; await tick(i + 1); }
+  } catch (e) { B.close(); if (e === STOP) { toast('인쇄를 취소했습니다'); mmFastClear(); } else toast('출력 준비 중 문제가 생겼습니다: ' + e.message, true); urls.forEach(u => URL.revokeObjectURL(u)); restore(); setStatus(''); return; }
+  restore(); setStatus(''); B.say('프린터 창을 여는 중…'); await B.paint();
   const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden'; document.body.appendChild(f);
   const fd = f.contentDocument; fd.open(); fd.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(doc.name || '출력')}</title><style>@page{size:${P.pw}mm ${P.ph}mm;margin:0}html,body{margin:0;padding:0;background:#fff}.pg{position:relative;width:${P.pw}mm;height:calc(${P.ph}mm - 0.5mm);overflow:hidden;break-after:page;page-break-after:always}.pg:last-child{break-after:auto;page-break-after:auto}img{position:absolute;left:${P.x}mm;top:${P.y}mm;width:${P.w}mm;height:${P.h}mm;display:block}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>${urls.map(u => `<div class="pg"><img src="${u}"></div>`).join('')}</body></html>`); fd.close();
   await Promise.all([...fd.images].map(im => im.complete ? null : new Promise(r => { im.onload = im.onerror = r; })));
   const cleanup = () => { setTimeout(() => { f.remove(); urls.forEach(u => URL.revokeObjectURL(u)); }, 1000); };
   f.contentWindow.addEventListener('afterprint', cleanup, { once: true }); setTimeout(cleanup, 600000);
-  f.contentWindow.focus(); f.contentWindow.print(); toast(`프린터 창을 열었습니다 — ${list.length}쪽${L.cells ? ` → ${urls.length}장 (한 장에 ${L.nup}쪽)` : ''} · 용지 ${S.paper === 'doc' ? '사용자 지정' : S.paper}${feed ? ` (세로 ${Math.round(P.pw)}×${Math.round(P.ph)}mm로 돌려 보냄)` : ''} · 배율 100%로 두고 인쇄하세요`);
+  await B.paint(); B.close(); if (B.stop) { f.remove(); urls.forEach(u => URL.revokeObjectURL(u)); toast('인쇄를 취소했습니다'); return; }
+  await new Promise(r => setTimeout(r, 30)); f.contentWindow.focus(); f.contentWindow.print(); toast(`프린터 창을 열었습니다 — ${list.length}쪽${L.cells ? ` → ${urls.length}장 (한 장에 ${L.nup}쪽)` : ''} · 용지 ${S.paper === 'doc' ? '사용자 지정' : S.paper}${feed ? ` (세로 ${Math.round(P.pw)}×${Math.round(P.ph)}mm로 돌려 보냄)` : ''} · 배율 100%로 두고 인쇄하세요`);
 }
 $('#btnPrint').onclick = () => openPrint();
 document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.code === 'KeyP' || (e.key || '').toLowerCase() === 'p')) { e.preventDefault(); e.stopPropagation(); /* 브라우저 기본 인쇄는 빈 장이 나오므로 늘 공방 출력 창으로 */ if (editing) endEdit(); document.querySelectorAll('dialog[open]').forEach(x => { if (x.id !== 'dlgPrint') x.close(); }); openPrint(); } }, true);
