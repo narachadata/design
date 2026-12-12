@@ -193,7 +193,7 @@
       if (!pages.length) throw new Error('IDML에 쪽이 없습니다');
       rep.summary = `${pages.length}쪽 · 글 상자 ${nText}개 · 도형 ${nShape}개 · 사진 틀 ${nImg}개${Object.keys(masters).length ? ' · 마스터(머리글·쪽 번호) 포함' : ''}`;
       if (missing.size) rep.notes.push(`사진 ${missing.size}개는 IDML 안에 없어 빈 틀로 넣었습니다 (${[...missing].slice(0, 6).join(', ')}${missing.size > 6 ? ' …' : ''}) — 가져올 때 IDML과 함께 Links 폴더의 사진을 같이 고르면 저절로 연결됩니다. 빈 틀을 누르고 오른쪽에서 사진을 넣어도 됩니다.`);
-      if (rep.threads.length) rep.notes.push(`여러 상자로 이어진 긴 글 ${rep.threads.length}개는 첫 상자에 모두 넣었습니다(넘치면 빨간 +). 책처럼 긴 원고라면 아래 「도서 편집 원고로」를 누르면 판형 그대로 쪽에 저절로 흘립니다.`);
+      if (rep.threads.length) rep.notes.push(`여러 상자로 이어진 긴 글 ${rep.threads.length}개는 첫 상자에 모두 넣었습니다(넘치면 빨간 +). 책처럼 긴 원고라면 아래 「책 공방 원고로」를 누르면 판형 그대로 쪽에 저절로 흘립니다.`);
       return { name: file.name.replace(/\.[^.]+$/, ''), w: W, h: H, pages, start };
     }
     /* IDML 이어진 긴 글 → 도서 편집 원고 (스타일 이름으로 장·절·본문 짐작) */
@@ -249,7 +249,7 @@
         dl.innerHTML = `<div class="dhead"><h2>📥 다른 프로그램 파일 가져오기 <small>포토샵 · 인디자인 · 일러스트 · 쿽(PDF) — 공방에서 고칠 수 있게</small></h2><button class="btn sm" data-close>닫기</button></div>
         <div class="dbody imp">
           <div class="imp-drop" id="impDrop"><b>여기에 파일을 끌어 놓거나</b><button class="btn primary" id="impPick">파일 고르기</button><small>.psd · .idml · .ai · .pdf (인디자인 사진을 연결하려면 Links 폴더 사진도 같이)</small></div>
-          <div class="imp-cards">${[['🖼', '포토샵 PSD', '레이어마다 따로 — 움직이기·숨기기·투명도·혼합 모드, 글자 레이어는 고칠 수 있는 글 상자, 레이어 그룹은 묶음'], ['📘', '인디자인 IDML', '쪽·글 상자(글꼴·크기·색·정렬·행간·단)·도형(색·선·둥근 모서리)·사진 틀·마스터(머리글·쪽 번호). 긴 이어진 글은 도서 편집 원고로. (.indd는 IDML로 내보내기)'], ['✒️', '일러스트 AI · PDF', '쪽마다 글자를 뺀 배경 그림 + 원래 자리의 고칠 수 있는 글 상자(글꼴·크기·색). 또는 보기 그대로 그림 한 장. (쿽은 PDF로 내보내기)']].map(([i, t, d]) => `<div class="imp-card"><span>${i}</span><b>${t}</b><small>${d}</small></div>`).join('')}</div>
+          <div class="imp-cards">${[['🖼', '포토샵 PSD', '레이어마다 따로 — 움직이기·숨기기·투명도·혼합 모드, 글자 레이어는 고칠 수 있는 글 상자, 레이어 그룹은 묶음'], ['📘', '인디자인 IDML', '쪽·글 상자(글꼴·크기·색·정렬·행간·단)·도형(색·선·둥근 모서리)·사진 틀·마스터(머리글·쪽 번호). 긴 이어진 글은 책 공방 원고로. (.indd는 IDML로 내보내기)'], ['✒️', '일러스트 AI · PDF', '쪽마다 글자를 뺀 배경 그림 + 원래 자리의 고칠 수 있는 글 상자(글꼴·크기·색). 또는 보기 그대로 그림 한 장. (쿽은 PDF로 내보내기)']].map(([i, t, d]) => `<div class="imp-card"><span>${i}</span><b>${t}</b><small>${d}</small></div>`).join('')}</div>
           ${main ? `<div class="imp-sel"><b>고른 파일:</b> ${esc(main.name)} (${Math.max(1, Math.round(main.size / 1024)).toLocaleString()}KB)${imgs.length ? ` + 사진 ${imgs.length}개` : ''}
             ${g ? `<div class="imp-warn"><b>${g[0]}</b> — ${g[1]}<br>${g[2]}</div>` : ''}
             ${k === 'pdf' ? `<div class="seg" style="max-width:520px;margin-top:8px"><button data-pm="edit" aria-pressed="${st.pdfMode === 'edit'}">글자를 고칠 수 있게 (배경 + 글 상자)</button><button data-pm="image" aria-pressed="${st.pdfMode === 'image'}">보기 그대로 그림 한 장</button></div>` : ''}
@@ -286,7 +286,7 @@
         <p style="margin-top:0"><b>${esc(rep.summary)}</b></p>
         ${fonts.length ? `<h3>바꾼 글꼴 (공방에 없는 글꼴 → 비슷한 글꼴)</h3><ul class="imp-list">${fonts.slice(0, 20).map(f => `<li>${esc(f)}</li>`).join('')}</ul><p class="hint">원래 글꼴이 꼭 필요하면 프로젝트 → 글꼴에서 글꼴 파일을 올린 뒤 그 글자를 골라 바꾸세요.</p>` : ''}
         ${rep.notes.length ? `<h3>알아 두세요</h3><ul class="imp-list">${rep.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
-        <div class="row" style="justify-content:flex-end;gap:8px;margin-top:10px">${k === 'idml' && rep.threads.length ? '<button class="btn" id="impBook">📚 도서 편집 원고로 (긴 글 저절로 흘리기)</button>' : ''}<button class="btn primary" data-close>확인</button></div></div>`;
+        <div class="row" style="justify-content:flex-end;gap:8px;margin-top:10px">${k === 'idml' && rep.threads.length ? '<button class="btn" id="impBook">📚 책 공방 원고로 (긴 글 저절로 흘리기)</button>' : ''}<button class="btn primary" data-close>확인</button></div></div>`;
       dl.querySelectorAll('[data-close]').forEach(b => b.onclick = () => dl.close());
       const bb = $('#impBook'); if (bb) bb.onclick = async () => { dl.close(); const d = A.doc, md = threadsToMd(rep.threads); if (A.bookFrom) await A.bookFrom({ title: d.name, w: d.w, h: d.h, md }); };
       dl.showModal();
