@@ -989,7 +989,7 @@ function renderThumbs() {
 }
 /* 너비만 바뀌었을 때: 다시 그리지 않고 미리보기 배율만 맞춤 (끌어서 너비 조절·창 크기 바꾸기) */
 function rescaleThumbs() { const box = $('#thumbs'); if (!box || !doc) return; const tb0 = box.querySelector('.thumb .tbox'), wpx = (tb0 && tb0.clientWidth) || (box.clientWidth - 14) || 200, k = wpx / (doc.w * MM), hh = doc.h * MM * k + 'px'; box.querySelectorAll('.thumb .tbox').forEach(b => { b.style.height = hh; const sh = b.querySelector('.sheet'); if (sh) sh.style.transform = `scale(${k})`; }); }
-function renderAll() { tlSkimOff(); vModeSync(); updDocSize(); updDocBadge(); renderCanvas(); renderSide(); renderInspector(); if (tlOn()) { if (!tl.playing) tlHidePrev(); renderTimeline(); } }
+function renderAll() { if (tl.open && tl.docId && doc && doc.docId && tl.docId !== doc.docId && !isVideoDoc()) vLeaveForNew(); tlSkimOff(); vModeSync(); updDocSize(); updDocBadge(); renderCanvas(); renderSide(); renderInspector(); if (!tl.playing) tlHidePrev(); if (tlOn()) renderTimeline(); }
 function syncImgPrev() { const pi = $('#imgPrevImg'), e1 = selEls()[0]; if (pi && e1 && e1.type === 'image') { pi.style.filter = FX.imageFilter(e1).replace(/^filter:|;$/g, '') || 'none'; pi.style.transform = (e1.flip || e1.flipV) ? `scale(${e1.flip ? -1 : 1},${e1.flipV ? -1 : 1})` : 'none'; } }
 function rerender(opts) { opts = opts || {}; tlSkimOff(); renderCanvas(); syncImgPrev(); if (!opts.noPanel) renderInspector(); clearTimeout(thumbTimer); thumbTimer = setTimeout(() => { if (sideTab === 'pages') renderThumbs(); else if (sideTab === 'layers') renderSide(); if (tlOn()) { if (!tl.playing) tlHidePrev(); renderTimeline(); } }, 150); }
 function goto(i) { endEdit(); cur = clamp(i, 0, doc.pages.length - 1); sel = []; selDay = null; cellSel = null; renderAll(); }
@@ -1181,6 +1181,7 @@ wrap.addEventListener('pointerdown', e => {
   freshImg = '';
   if (e.button !== 0) return;
   if (tlOn() && $('#vprev') && !$('#vprev').hidden && capOpenAt(e, $('#vprev'))) { e.preventDefault(); return; }
+  if (!tlOn() && $('#vprev') && !$('#vprev').hidden) tlHidePrev();  /* 12/13 팀장님: 3단 엽서 새 문서에 남은 결과 미리보기(남색 화면) — 누르면 걷힘 */
   if (tlOn() && $('#vprev') && !$('#vprev').hidden) { tlPause(); tlHidePrev(); const x = tlSceneAt(tl.T); if (x && x.i !== cur) goto(x.i); }  /* 같은 장면이면 다시 그리지 않아 이 클릭으로 바로 요소를 고름 */
   if ($('#cellEd') && !e.target.closest('#cellEd')) closeCellEditor(true);
   if (e.target.closest('#cellEd')) return;
@@ -3218,6 +3219,9 @@ function openVideoGate(then) {
 }
 /* 영상 편집 모드(12/10 팀장님): 화면의 모든 메뉴가 어두워지고(dark.js), 처음 들어갈 때 「영상 편집」이 잠깐 보임. 영상 문서이거나 타임라인이 열려 있는 동안 */
 function isVideoDoc() { return !!(doc && !newsMode && ((doc.video && (doc.video.isCopy || doc.video.lenOpen || doc.video.born === 'video')) || ['video', 'shorts'].includes(doc.fmt))); }
+/* 12/13 팀장님 「3단 엽서 새 문서가 남색 화면」: 영상 문서의 타임라인이 열린 채 디자인 새 문서(템플릿 「이 크기로 새 문서」 등)를 만들면 타임라인·결과 미리보기·영상 패널이 남던 것 → 닫음.
+   타임라인은 연 문서(tl.docId)에 딸림 — 다른 디자인 문서로 바뀌면 renderAll에서 닫음 */
+function vLeaveForNew() { if (tl.playing) tlPause(); tlSkimOff(); tlHidePrev(); if (tl.open) tlShow(false); tl.docId = ''; tl.V = null; tl.Vkey = ''; tl.Vscene = ''; tl.building = null; if (sideTab === 'video') { sideTab = 'pages'; try { renderRail(); } catch (e) {} } if (itabSel === '영상') itabSel = ''; }
 function vDocEnter() {
   if (isVideoDoc()) { sideTab = 'video'; vTab = 'media'; itabSel = '영상'; tl.T = 0; tl.range = null; tl.fit = true; tlSelClear(); tl.V = null; tl.Vkey = ''; tl.Vscene = ''; tl.strips = {}; tl.vf = null; setTimeout(() => { if (!isVideoDoc() || newsMode) return; renderRail(); renderSide(); if (!tl.open) tlShow(true); else { renderTimeline(); if (pgmOn()) tlDraw().catch(() => {}); } vModeSync(); }, 0); }
   else if (tl.open && tlOnlyVideo) { if (tl.playing) tlPause(); tlShow(false); if (sideTab === 'video') { sideTab = 'pages'; renderRail(); renderSide(); } if (itabSel === '영상') itabSel = ''; }
@@ -4785,7 +4789,7 @@ function applyTlView() {
 }
 function tlShow(on) {
   if (on && !tl.open && videoNeedsGate()) { openVideoGate(() => tlShow(true)); return; }
-  { const opening = !!on && !tl.open; tl.open = !!on; if (opening) { itabSel = '영상'; zoom = 0; fitCanvas.center = true; if (sideTab === 'video' && !sel.length) setTimeout(() => { if (!sel.length && $('#inspector')) renderInspector(); }, 0); } }  /* 12/10 팀장님: 영상 편집을 시작하면 오른쪽도 '영상' 칸 · 편집 화면은 전체가 보이게 */
+  { const opening = !!on && !tl.open; tl.open = !!on; if (on) tl.docId = (doc && doc.docId) || ''; if (opening) { itabSel = '영상'; zoom = 0; fitCanvas.center = true; if (sideTab === 'video' && !sel.length) setTimeout(() => { if (!sel.length && $('#inspector')) renderInspector(); }, 0); } }  /* 12/10 팀장님: 영상 편집을 시작하면 오른쪽도 '영상' 칸 · 편집 화면은 전체가 보이게 */
   $('#stage').classList.toggle('tlon', tl.open);
   if (!$('#vtl')) {
     const d = document.createElement('div'); d.id = 'vtl'; d.className = 'vtl'; d.tabIndex = -1;
@@ -5050,7 +5054,7 @@ async function tlEnsureV() {
   tl.building = { key, p }; try { return await p; } catch (e) { tl.building = null; if (msg) msg.textContent = '미리보기 실패: ' + e.message; throw e; }
 }
 /* Tx: 훑어보기(스키밍)처럼 재생 헤드가 아닌 시각을 잠깐 보여 줄 때 */
-async function tlDraw(Tx) { const V = await tlEnsureV(); const T = Tx != null ? Tx : tl.T, P = pgmOn(), c = P ? $('#pgmCv') : $('#vprev'); if (!c) return; if (c.width !== V.W || c.height !== V.H) { c.width = V.W; c.height = V.H; } if (P) { const w = $('#pgmWait'); if (w) w.remove(); const tt = $('#pgmT'); if (tt) tt.innerHTML = tcHTML(T); } else c.hidden = false; if (V.videos && V.videos.length) { if (tl.playing && !tl.shuttle && Tx == null) VIDEO.syncVideos(V, T, true); else { const tok = tl.drawTok = (tl.drawTok || 0) + 1; V.videos.forEach(v => { if (!v.paused) v.pause(); }); await VIDEO.seekVideos(V, T); if (tok !== tl.drawTok) return; } } VIDEO.drawAt(c.getContext('2d'), V, Math.max(0, Math.min(T, V.total - 0.001))); if (P && !tl.playing && Tx == null) edFrame(V); }
+async function tlDraw(Tx) { const V = await tlEnsureV(); if (!tl.open) { tlHidePrev(); return; } const T = Tx != null ? Tx : tl.T, P = pgmOn(), c = P ? $('#pgmCv') : $('#vprev'); if (!c) return; if (c.width !== V.W || c.height !== V.H) { c.width = V.W; c.height = V.H; } if (P) { const w = $('#pgmWait'); if (w) w.remove(); const tt = $('#pgmT'); if (tt) tt.innerHTML = tcHTML(T); } else c.hidden = false; if (V.videos && V.videos.length) { if (tl.playing && !tl.shuttle && Tx == null) VIDEO.syncVideos(V, T, true); else { const tok = tl.drawTok = (tl.drawTok || 0) + 1; V.videos.forEach(v => { if (!v.paused) v.pause(); }); await VIDEO.seekVideos(V, T); if (tok !== tl.drawTok) return; } } VIDEO.drawAt(c.getContext('2d'), V, Math.max(0, Math.min(T, V.total - 0.001))); if (P && !tl.playing && Tx == null) edFrame(V); }
 // 나란히 보기 켬/끔 (이 PC에 기억). 작업 화면이 좁으면(560px 미만) 저절로 한 화면
 let pgmPref = (() => { try { return localStorage.getItem('naracal-pgm') !== '0'; } catch (e) { return true; } })();
 function pgmOn() { return !!(tl.open && $('#stage').classList.contains('pgm-on')); }
@@ -7747,6 +7751,8 @@ $('#pname').addEventListener('change', async () => {
   try { await h.move(name); store.state.fileName = h.name; await store.idbSet('fileHandle', h); updateSaveBadge(); } catch (e) { console.warn('파일 이름 바꾸기', e); }
 });
 $('#btnNew').onclick = () => isVideoDoc() ? openVideoGate() : openNewDesign();
+/* 12/13 점검: 창(새 문서·드라이브 등)을 닫으면 브라우저가 창을 연 단추(맨 위 '새 문서' 등)에 초점을 돌려줌 → 이어서 스페이스를 누르면 그 단추가 다시 눌려 창이 또 뜸. 창을 닫을 때 단추 초점은 풂 */
+document.addEventListener('close', e => { if (!(e.target instanceof HTMLDialogElement)) return; setTimeout(() => { const a = document.activeElement; if (a && a.tagName === 'BUTTON' && !a.closest('dialog[open]')) a.blur(); }, 0); }, true);
 $('#btnOpen').onclick = () => openDrive();
 // 왼쪽 위 로고 = 메인 화면(내 드라이브: 내 문서 목록·새 문서 만들기). 지금 문서는 자동 저장 그대로
 $('#brandHome').onclick = () => { if (typeof tlPause === 'function' && tl.playing) tlPause(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); openDrive(null, 'home'); };  /* 11/24 팀장님 「로고를 누르면 '열기'가 아니라 다른 동작」 → 홈(무엇을 만들까 · 최근 문서 · 지금 작업으로) */
@@ -8205,7 +8211,7 @@ async function createDesign(w, h, name, fmtId, vid) {
   else if (inDir) setStatus('아직 저장 위치를 고르지 않았습니다 · 저장(Ctrl+S)을 누르면 위치를 고릅니다 (그 전까지는 이 브라우저에 임시 저장)');
   else setStatus('브라우저에 저장됩니다 · 파일로 저장하려면 저장(Ctrl+S)');
   tplReset(); zoom = 0; if (newsMode) setNewsMode(false);
-  if (isV) { sideTab = 'video'; vTab = 'media'; itabSel = '영상'; if (document.body.classList.contains('fold-l')) setFold('l', false, true); } else { sideTab = 'tpl'; if (tl.open && tlOnlyVideo) { if (tl.playing) tlPause(); tlShow(false); } }  /* 12/10 팀장님: 영상 새 문서는 왼쪽·오른쪽 모두 '영상'이 골라져 바로 영상 편집 */
+  if (isV) { sideTab = 'video'; vTab = 'media'; itabSel = '영상'; if (document.body.classList.contains('fold-l')) setFold('l', false, true); } else { vLeaveForNew(); sideTab = 'tpl'; }  /* 12/10 팀장님: 영상 새 문서는 왼쪽·오른쪽 모두 '영상'이 골라져 바로 영상 편집 */
   renderAll(); updateSaveBadge(); renderRail(); renderSide(); if (isV) { tl.fit = true; if (!tl.open) tlShow(true); else renderTimeline(); } fitCanvas.center = true; fitCanvas(); vModeSync();
   { const Fm = FORMATS.find(x => x[0] === fmtId), lab = Fm ? fmtLabel(Fm) : fmtLabel(['', '', '', w, h, 'mm']); toast(name === '새 문서' ? `새 문서(${lab})을 만들었습니다` : `${name}(${lab}) 새 문서를 만들었습니다`); }
 }
