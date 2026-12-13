@@ -1394,7 +1394,10 @@
       const chs = []; let ch = null, tbl = null, partN = 0, chapN = 0;
       const newCh = (t, kind) => { ch = { t, kind, html: [], notes: [], heads: [], id: 'c' + String(chs.length + 1).padStart(3, '0') }; chs.push(ch); };
       const runs = rs => (rs || []).map(r => { if (r.fn) { const k = ch.notes.length + 1; ch.notes.push(r.fn); return `<a epub:type="noteref" role="doc-noteref" href="#fn${k}" id="fr${k}" class="nref">${k}</a>`; } return r.b ? `<b>${x(r.t)}</b>` : x(r.t); }).join('');
-      const closeTbl = () => { if (tbl) { ch.html.push(tbl.s + '</table>'); tbl = null; } };
+      const closeTbl = () => { if (!tbl) return; /* 칸 합치기: 「<」는 왼쪽 칸과(colspan), 「^」는 위 칸과(rowspan) */
+        const R = tbl.rows, G = R.map(r => r.cells.map(() => ({ cs: 1, rs: 1, skip: false })));
+        R.forEach((r, i) => r.cells.forEach((c, j) => { const m = (r.mg || [])[j]; if (m === 'L') { G[i][j].skip = true; let k = j - 1; while (k > 0 && G[i][k].skip && (r.mg || [])[k] === 'L') k--; if (k >= 0 && G[i][k]) G[i][k].cs++; } else if (m === 'U') { G[i][j].skip = true; let k = i - 1; while (k > 0 && G[k][j] && G[k][j].skip && (R[k].mg || [])[j] === 'U') k--; if (k >= 0 && G[k][j]) G[k][j].rs++; } }));
+        ch.html.push('<table>' + R.map((r, i) => '<tr>' + r.cells.map((c, j) => { const g = G[i][j]; if (g.skip) return ''; const tag = r.head ? 'th' : 'td'; return `<${tag}${g.cs > 1 ? ` colspan="${g.cs}"` : ''}${g.rs > 1 ? ` rowspan="${g.rs}"` : ''}>${c}</${tag}>`; }).join('') + '</tr>').join('') + '</table>'); tbl = null; };
       const imgs = new Map(); const imgOf = async ref => { if (imgs.has(ref)) return imgs.get(ref); const I = bim[ref]; let v = null; if (I && I.src) { try { const u = A.imgUrl({ type: 'image', src: I.src }); const bl = await (await fetch(u)).blob(); const mt = /png|jpeg|jpg|gif|webp|svg/.test(bl.type) ? bl.type.replace('jpg', 'jpeg') : 'image/jpeg', ext = { 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg' }[mt] || 'jpg'; v = { f: `images/${ref}.${ext}`, mt, data: new Uint8Array(await bl.arrayBuffer()) }; } catch (er) { console.warn('전자책 사진', ref, er); } } imgs.set(ref, v); return v; };
       for (const p of paras) {
         if (p.st !== 'trow') closeTbl();
@@ -1404,15 +1407,15 @@
         if (p.st === 'h2' || p.st === 'h3') { const id = `${ch.id}s${ch.heads.length + 1}`; if (p.st === 'h2' || lv >= 3) ch.heads.push({ id, t: p.plain, st: p.st }); ch.html.push(`<${p.st} id="${id}">${runs(p.runs)}</${p.st}>`); continue; }
         if (p.st === 'break') continue;
         if (p.st === 'img') { const fig = []; for (let j = 0; j < (p.refs || [p.ref]).length; j++) { const ref = (p.refs || [p.ref])[j], v = await imgOf(ref), cap = (p.caps || [])[j] || ''; if (v) fig.push(`<figure><img src="${v.f}" alt="${x(cap || '사진')}"/>${cap ? `<figcaption>${x(cap)}</figcaption>` : ''}</figure>`); } if (fig.length) ch.html.push(fig.length > 1 ? `<div class="row">${fig.join('')}</div>` : fig[0]); continue; }
-        if (p.st === 'trow') { if (!tbl || tbl.n !== p.tbl) { closeTbl(); tbl = { s: '<table>', n: p.tbl }; }
-          const tag = p.head ? 'th' : 'td'; tbl.s += '<tr>' + p.cells.map((c, j) => (p.mg || [])[j] ? '' : `<${tag}>${runs(c)}</${tag}>`).join('') + '</tr>'; continue; }
+        if (p.st === 'trow') { if (!tbl || tbl.n !== p.tbl) { closeTbl(); tbl = { rows: [], n: p.tbl }; }
+          tbl.rows.push({ head: !!p.head, mg: p.mg || [], cells: p.cells.map((c, j) => (p.mg || [])[j] ? '' : runs(c)) }); continue; }
         const cls = { quote: 'q', list: 'li', center: 'c', small: 's', tip: 'tip', warn: 'warn', byline: 'by' }[p.st] || '';
         ch.html.push(p.st === 'quote' ? `<blockquote><p>${runs(p.runs)}</p></blockquote>` : `<p${cls ? ` class="${cls}"` : ''}>${runs(p.runs)}</p>`);
       }
       closeTbl();
       if (!chs.length) newCh(title, 'front');
       /* 판권 (책 맨 끝 판권 쪽의 글) */
-      const back = d.pages.find(p => p.back); if (back) { const t = back.els.filter(e => e.type === 'text' && !e.hidden).map(e => String(e.text || '').trim()).filter(Boolean); if (t.length) { newCh('판권', 'back'); ch.html.push(`<section class="colophon" epub:type="colophon">${t.map(s => `<p>${x(s).replace(/\n/g, '<br/>')}</p>`).join('')}</section>`); } }
+      const back = d.pages.find(p => p.back); if (back) { const t = back.els.filter(e => e.type === 'text' && !e.hidden).map(e => String(e.text || '').split('\n').filter(l => !/^\s*(주소|전화|이메일|누리집|홈페이지)\s*[:：]?\s*$/.test(l)).join('\n').trim()).filter(Boolean); /* 비워 둔 주소·전화 줄은 뺌 */ if (t.length) { newCh('판권', 'back'); ch.html.push(`<section class="colophon" epub:type="colophon">${t.map(s => `<p>${x(s).replace(/\n/g, '<br/>')}</p>`).join('')}</section>`); } }
       /* 표지 그림 (책 맨 앞 표지 쪽을 그림으로) */
       let cover = null; const cp = d.pages.find(p => p.cover); if (cp && A.renderPageCanvas) { try { const cv = await A.renderPageCanvas(cp, 150); const bl = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.88)); if (bl) cover = new Uint8Array(await bl.arrayBuffer()); } catch (er) { console.warn('전자책 표지', er); } }
       const H = (t, inner, type) => `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="ko" lang="ko"><head><meta charset="UTF-8"/><title>${x(t)}</title><link rel="stylesheet" type="text/css" href="style.css"/></head><body${type ? ` epub:type="${type}"` : ''}>${inner}</body></html>`;
