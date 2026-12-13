@@ -1276,23 +1276,31 @@
       { k: 'dup', t: '같은 말을 두 번 쓴 곳', sub: '확인만 — 「그 그」 같은 실수인지 보세요', re: /(^|[\s(「“"'])([가-힣A-Za-z]{1,8}) \2(?=[\s.,?!)」”"']|$)/g, fix: null },
       { k: 'pair', t: '괄호·따옴표 짝', sub: '확인만 — 여는 것과 닫는 것의 수가 다름', pair: true, fix: null },
     ];
+    /* 일부러 겹쳐 쓰는 말(겹말·흉내말)은 「같은 말 두 번」에서 뺌 — 「천천히 천천히」·「하나 하나」 */
+    const DUP_OK = /^(하나|둘|셋|천천히|조금|자꾸|가끔|어서|빨리|계속|점점|따로|오래|꼭|더|또|잘|아주|정말|너무|많이|다시|살금|사뿐|쿵|짝|딱|척|훨훨|높이|멀리|깊이|가득|차곡|하하|호호|히히|엉엉|와|야|얍|하나씩|한|두|여기|저기|구석|곳곳|집|층|날|해|조각|줄|번|씩)$/;
     function fdScan(md) {
       const R = {}; FD_CHK.forEach(c => { R[c.k] = []; });
       String(md || '').split('\n').forEach((l, ln) => { if (!l.trim()) return; const tbl = /^\s*\|/.test(l);
         FD_CHK.forEach(c => { if (c.skipTbl && tbl) return;
           if (c.pair) { const bad = [['(', ')'], ['「', '」'], ['『', '』'], ['“', '”'], ['[', ']'], ['{', '}']].filter(([a, b]) => l.split(a).length !== l.split(b).length).map(([a, b]) => a + ' ' + b); if ((l.split('"').length - 1) % 2) bad.push('" "'); if (bad.length) R[c.k].push({ ln, n: 1, why: bad.join(' · ') }); return; }
-          const n = (l.match(new RegExp(c.re.source, 'g')) || []).length; if (n) R[c.k].push({ ln, n }); }); });
+          const n = c.k === 'dup' ? [...l.matchAll(new RegExp(c.re.source, 'g'))].filter(m => !DUP_OK.test(m[2]) && !/히$/.test(m[2])).length : (l.match(new RegExp(c.re.source, 'g')) || []).length; if (n) R[c.k].push({ ln, n }); }); });
       return R;
     }
     function fdHits(md, q) { if (!q) return []; const re = new RegExp(reEsc(q), 'g'), out = []; String(md || '').split('\n').forEach((l, ln) => { const m = l.match(re); if (m) out.push({ ln, n: m.length, l }); }); return out; }
+    /* 쪽에 직접 쓴 글 상자(표지·속표지·판권 등 — 원고에서 흘린 글이 아닌 것)도 찾기 */
+    function fdBoxHits(q) { if (!q) return []; const out = []; A.doc.pages.forEach((p, i) => p.els.forEach(el => { if (el.type !== 'text' || el.flowFrame || el.hidden) return; const t = String(el.text || ''), n = t.split(q).length - 1; if (n) out.push({ i, el, n, l: t.replace(/\n/g, ' ') }); })); return out; }
+    function fdBoxReplace(el, q, r) { const n = String(el.text || '').split(q).length - 1; if (!n) return 0; const same = el.html && el.htmlFor === el.text; el.text = String(el.text).split(q).join(r);
+      if (el.html) { if (same) { const box = document.createElement('div'); box.innerHTML = el.html; const tw = document.createTreeWalker(box, NodeFilter.SHOW_TEXT); let nd; while ((nd = tw.nextNode())) if (nd.nodeValue.indexOf(q) >= 0) nd.nodeValue = nd.nodeValue.split(q).join(r); el.html = box.innerHTML; el.htmlFor = el.text; } } return n; }
     const fdSnip = (l, q) => { const i = l.indexOf(q), a = Math.max(0, i - 14), e = i + q.length; return (a ? '…' : '') + esc(l.slice(a, i)) + '<mark>' + esc(q) + '</mark>' + esc(l.slice(e, e + 28)) + (e + 28 < l.length ? '…' : ''); };
     function findPanel(body) {
       const d = A.doc, md = d.bstory.md || '', R = fdScan(md), B = B_();
       const hitRow = h => `<div class="fd-hit"><button type="button" data-fdgo="${h.ln}" title="원고 편집기에서 이 단락 열기"><small>${pgName(pageOfLine(h.ln))}</small><span>${fdSnip(h.l, fdQ)}</span>${h.n > 1 ? `<em>${h.n}곳</em>` : ''}</button><button type="button" class="btn sm" data-fdone="${h.ln}" title="이 단락만 바꾸기">바꾸기</button></div>`;
       const resHTML = () => { const hits = fdHits(d.bstory.md, fdQ), tot = hits.reduce((a, h) => a + h.n, 0);
         if (!fdQ) return '<p class="hint">찾을 말을 쓰면 원고 전체에서 바로 찾습니다 (몇 쪽인지도)</p>';
-        if (!tot) return `<p class="hint">「${esc(fdQ)}」 — 원고에 없습니다</p>`;
-        return `<div class="fd-sum"><b>${tot}곳</b> <small>단락 ${hits.length}개</small><button type="button" class="btn sm primary" data-fdall="1" title="찾은 곳을 모두 바꿈 — 되돌리기 Ctrl+Z">모두 바꾸기</button></div><div class="fd-list">${hits.slice(0, 120).map(hitRow).join('')}${hits.length > 120 ? `<p class="hint">… 단락 ${hits.length - 120}개 더</p>` : ''}</div>`; };
+        const bx = fdBoxHits(fdQ), btot = bx.reduce((a, h) => a + h.n, 0);
+        if (!tot && !btot) return `<p class="hint">「${esc(fdQ)}」 — 원고에도 쪽 글 상자에도 없습니다</p>`;
+        const boxRow = (h, k) => `<div class="fd-hit"><button type="button" data-fdbox="${k}" title="그 쪽으로 가서 글 상자를 고름"><small>${pgName(h.i)}</small><span>${fdSnip(h.l, fdQ)}</span>${h.n > 1 ? `<em>${h.n}곳</em>` : ''}</button><button type="button" class="btn sm" data-fdbone="${k}" title="이 글 상자만 바꾸기">바꾸기</button></div>`;
+        return `<div class="fd-sum"><b>${tot + btot}곳</b> <small>원고 ${tot} · 쪽 글 상자 ${btot}</small><button type="button" class="btn sm primary" data-fdall="1" title="찾은 곳을 모두 바꿈(원고와 쪽 글 상자) — 되돌리기 Ctrl+Z">모두 바꾸기</button></div>${tot ? `<div class="bk-lb">원고 <small>단락 ${hits.length}개</small></div><div class="fd-list">${hits.slice(0, 120).map(hitRow).join('')}${hits.length > 120 ? `<p class="hint">… 단락 ${hits.length - 120}개 더</p>` : ''}</div>` : ''}${btot ? `<div class="bk-lb">쪽에 직접 쓴 글 상자 <small>표지·속표지·판권 등 ${bx.length}개</small></div><div class="fd-list">${bx.slice(0, 60).map(boxRow).join('')}</div>` : ''}`; };
       const chkRow = (c, x) => `<div class="fd-hit"><button type="button" data-fdgo="${x.ln}" title="원고 편집기에서 이 단락 열기"><small>${pgName(pageOfLine(x.ln))}</small><span>${esc(mdTxt(String(md.split('\n')[x.ln] || '')).slice(0, 44))}${x.why ? ` <em>${esc(x.why)}</em>` : ''}</span>${x.n > 1 ? `<em>${x.n}곳</em>` : ''}</button></div>`;
       const chks = FD_CHK.filter(c => c.k !== 'ell' || B.typo === false).map(c => { const L = R[c.k], n = L.reduce((a, x) => a + x.n, 0);
         return `<div class="fd-chk${n ? ' has' : ''}"><div class="fd-ch"><div><b>${n ? '⚠️' : '✅'} ${c.t}</b><small>${n ? `${n}곳 · ` : '없음 · '}${c.sub}</small></div>${n ? `<span>${c.fix != null ? `<button type="button" class="btn sm primary" data-fdfix="${c.k}">모두 고치기</button>` : ''}<button type="button" class="btn sm" data-fdshow="${c.k}">${fdOpen === c.k ? '접기' : '보기'}</button></span>` : ''}</div>${fdOpen === c.k && n ? `<div class="fd-list">${L.slice(0, 60).map(x => chkRow(c, x)).join('')}</div>` : ''}</div>`; }).join('');
@@ -1301,7 +1309,7 @@
           <label class="f"><span>찾을 말</span><input type="search" id="fdQ" value="${esc(fdQ)}" placeholder="예: 태권도장" autocomplete="off"></label>
           <label class="f"><span>바꿀 말 <small class="hint" style="margin:0">(비우면 지움)</small></span><input type="text" id="fdR" value="${esc(fdR)}" placeholder="예: 도장" autocomplete="off"></label>
           <div id="fdRes">${resHTML()}</div>
-          <p class="hint">원고에서 찾습니다(인디자인 「찾기/바꾸기」) — 표지·판권처럼 쪽에 직접 쓴 글은 그 글 상자를 눌러 고칩니다 · 바꾼 뒤 쪽이 저절로 다시 짜이고, 되돌리기는 Ctrl+Z</p></div></section>
+          <p class="hint">원고와, 표지·속표지·판권처럼 쪽에 직접 쓴 글 상자에서 찾습니다(인디자인 「찾기/바꾸기」) · 바꾼 뒤 쪽이 저절로 다시 짜이고, 되돌리기는 Ctrl+Z</p></div></section>
         <section class="bk-sec2 bk-flat" data-sec="tidy"><h3 class="bk-fh">🧹 원고 다듬기 검사 <small class="hint" style="margin:0;font-weight:400">${bad ? `살펴볼 단락 ${bad}개` : '깨끗합니다'}</small></h3><div class="bk-in">${chks}
           <p class="hint">인쇄 전에 원고의 작은 실수를 찾습니다(인디자인 GREP 미리 설정·쿽 맞춤법 검사처럼). 「모두 고치기」는 원고 글만 고치고, 「확인만」은 눌러서 그 단락을 열어 직접 봅니다. 맞춤법·띄어쓰기는 한글·워드의 맞춤법 검사를 함께 쓰세요.</p></div></section>
         <button type="button" class="btn full bk-next" data-bktab="styles">다음: 글 모양 →</button>`;
@@ -1312,12 +1320,15 @@
       ri.oninput = () => { fdR = ri.value; };
       qi.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); upd(); } };
       const replaceIn = async only => { const q = fdQ; if (!q) return; const r = fdR, re = new RegExp(reEsc(q), 'g'); let n = 0;
-        const pre = (d.bstory.md.match(only == null ? re : /$^/) || []).length; if (only == null && pre > 1 && !window.confirm(`「${q}」 ${pre}곳을 ${r ? `「${r}」(으)로 바꿀까요` : '모두 지울까요'}?\n\n· 원고 전체에서 바꾸고 쪽을 다시 짭니다\n· 되돌리기: Ctrl+Z`)) return;
-        d.bstory.md = d.bstory.md.split('\n').map((l, ln) => only == null || ln === only ? l.replace(re, () => { n++; return r; }) : l).join('\n'); if (!n) return;
+        const pre = (d.bstory.md.match(only == null ? re : /$^/) || []).length + (only == null ? fdBoxHits(q).reduce((a, h) => a + h.n, 0) : 0); if (only == null && pre > 1 && !window.confirm(`「${q}」 ${pre}곳을 ${r ? `「${r}」(으)로 바꿀까요` : '모두 지울까요'}?\n\n· 원고 전체에서 바꾸고 쪽을 다시 짭니다\n· 되돌리기: Ctrl+Z`)) return;
+        d.bstory.md = d.bstory.md.split('\n').map((l, ln) => only == null || ln === only ? l.replace(re, () => { n++; return r; }) : l).join('\n');
+        if (only == null) fdBoxHits(q).forEach(h => { n += fdBoxReplace(h.el, q, r); }); if (!n) return;
         await flow({ quiet: true }); A.toast(`「${q}」 ${n}곳을 ${r ? `「${r}」(으)로 바꿨습니다` : '지웠습니다'} — 되돌리기 Ctrl+Z`); A.renderSide(); };
       body.onclick = async e => {
         const g = e.target.closest('[data-fdgo]'); if (g) { openStory(Number(g.dataset.fdgo)); return; }
         const o = e.target.closest('[data-fdone]'); if (o) { await replaceIn(Number(o.dataset.fdone)); return; }
+        const bxg = e.target.closest('[data-fdbox]'); if (bxg) { const h = fdBoxHits(fdQ)[Number(bxg.dataset.fdbox)]; if (h) { A.goto(h.i); setTimeout(() => A.selectIds([h.el.id]), 30); } return; }
+        const bxo = e.target.closest('[data-fdbone]'); if (bxo) { const h = fdBoxHits(fdQ)[Number(bxo.dataset.fdbone)]; if (!h) return; const n = fdBoxReplace(h.el, fdQ, fdR); A.commit(); A.renderCanvas(); A.toast(`${pgName(h.i)} 글 상자에서 「${fdQ}」 ${n}곳을 바꿨습니다 — 되돌리기 Ctrl+Z`); findPanel(body); return; }
         if (e.target.closest('[data-fdall]')) { await replaceIn(null); return; }
         const sh = e.target.closest('[data-fdshow]'); if (sh) { fdOpen = fdOpen === sh.dataset.fdshow ? '' : sh.dataset.fdshow; findPanel(body); return; }
         const fx = e.target.closest('[data-fdfix]'); if (fx) { const c = FD_CHK.find(x => x.k === fx.dataset.fdfix); if (!c || c.fix == null) return; let n = 0;
@@ -1382,7 +1393,7 @@
       A.setStatus('전자책(EPUB)을 만드는 중…');
       const chs = []; let ch = null, tbl = null, partN = 0, chapN = 0;
       const newCh = (t, kind) => { ch = { t, kind, html: [], notes: [], heads: [], id: 'c' + String(chs.length + 1).padStart(3, '0') }; chs.push(ch); };
-      const runs = rs => (rs || []).map(r => { if (r.fn) { const k = ch.notes.length + 1; ch.notes.push(r.fn); return `<a epub:type="noteref" href="#fn${k}" id="fr${k}" class="nref">${k}</a>`; } return r.b ? `<b>${x(r.t)}</b>` : x(r.t); }).join('');
+      const runs = rs => (rs || []).map(r => { if (r.fn) { const k = ch.notes.length + 1; ch.notes.push(r.fn); return `<a epub:type="noteref" role="doc-noteref" href="#fn${k}" id="fr${k}" class="nref">${k}</a>`; } return r.b ? `<b>${x(r.t)}</b>` : x(r.t); }).join('');
       const closeTbl = () => { if (tbl) { ch.html.push(tbl.s + '</table>'); tbl = null; } };
       const imgs = new Map(); const imgOf = async ref => { if (imgs.has(ref)) return imgs.get(ref); const I = bim[ref]; let v = null; if (I && I.src) { try { const u = A.imgUrl({ type: 'image', src: I.src }); const bl = await (await fetch(u)).blob(); const mt = /png|jpeg|jpg|gif|webp|svg/.test(bl.type) ? bl.type.replace('jpg', 'jpeg') : 'image/jpeg', ext = { 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg' }[mt] || 'jpg'; v = { f: `images/${ref}.${ext}`, mt, data: new Uint8Array(await bl.arrayBuffer()) }; } catch (er) { console.warn('전자책 사진', ref, er); } } imgs.set(ref, v); return v; };
       for (const p of paras) {
@@ -1411,7 +1422,7 @@
       add('META-INF/container.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>');
       add('OEBPS/style.css', css);
       if (cover) { add('OEBPS/images/cover.jpg', cover); add('OEBPS/cover.xhtml', H(title, `<div class="cover"><img src="images/cover.jpg" alt="${x(title)} 표지"/></div>`, 'cover')); }
-      chs.forEach(c => { const notes = c.notes.length ? `<section class="notes" epub:type="footnotes">${c.notes.map((t, k) => `<aside epub:type="footnote" id="fn${k + 1}"><p><a href="#fr${k + 1}">${k + 1})</a> ${x(t)}</p></aside>`).join('')}</section>` : ''; add(`OEBPS/${c.id}.xhtml`, H(c.t, c.html.join('\n') + notes, c.kind === 'back' ? 'backmatter' : c.kind === 'front' ? 'frontmatter' : 'bodymatter')); });
+      chs.forEach(c => { const notes = c.notes.length ? `<section class="notes">${c.notes.map((t, k) => `<aside epub:type="footnote" id="fn${k + 1}"><p><a href="#fr${k + 1}">${k + 1})</a> ${x(t)}</p></aside>`).join('')}</section>` : ''; add(`OEBPS/${c.id}.xhtml`, H(c.t, c.html.join('\n') + notes, c.kind === 'back' ? 'backmatter' : c.kind === 'front' ? 'frontmatter' : 'bodymatter')); });
       for (const v of imgs.values()) if (v) add('OEBPS/' + v.f, v.data);
       const tocItems = chs.filter(c => c.kind !== 'front' || chs.length === 1).map(c => `<li><a href="${c.id}.xhtml">${x(c.t)}</a>${c.heads.length && lv >= 2 ? `<ol>${c.heads.map(h => `<li><a href="${c.id}.xhtml#${h.id}">${x(h.t)}</a></li>`).join('')}</ol>` : ''}</li>`).join('');
       add('OEBPS/nav.xhtml', H(B.tocTitle || '차례', `<nav epub:type="toc" id="toc"><h1>${x(B.tocTitle || '차례')}</h1><ol>${tocItems}</ol></nav>`));
