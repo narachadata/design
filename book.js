@@ -163,7 +163,7 @@
     function layoutStream(paras, abs0, S, kind, extras) {
       const ixColsN = kind === 'idx' ? Math.max(1, Math.min(3, Number(A.doc.book.ixCols) || 2)) : 0; /* 찾아보기는 기본 2단 */
       let ixCur = null, ixCurAt = '';
-      const pages = [], heads = [], placed = [], ixHits = []; let pg = null, frames = [], fi = 0, fy = 0, content = [], plain = [], lastAfter = 0, chap = kind === 'idx' ? (A.doc.book.ixTitle || '찾아보기') : '', sec = '', chapN = 0, partN = 0, firstLine = -1, overflow = 0;
+      const pages = [], heads = [], placed = [], ixHits = []; let pg = null, frames = [], fi = 0, fy = 0, content = [], plain = [], lastAfter = 0, chap = kind === 'idx' ? (A.doc.book.ixTitle || '찾아보기') : '', sec = '', chapN = 0, partN = 0, firstLine = -1, overflow = 0, chapPg = 0; const shorts = [];
       const numOn = kind === 'body' && A.doc.book.chapNum === true;
       /* 각주 (인디자인 '각주'): 이 단(칸) 아래에 짧은 줄 + 작은 글. 각주가 들어갈 만큼 본문 자리를 줄이고, 본문이 다음 단·쪽으로 넘어가면 그 단 아래에 앉힘 */
       let fnList = [], fnPend = [], fnCol = null; const fnMemo = new Map();
@@ -187,6 +187,8 @@
       const fits = (html, after, maxH) => hOf(content.join('') + html, after) <= (maxH != null ? maxH : avail()) + 0.05;
       const lineMM = s => s.size * s.lh * PT;
       const pageEmpty = () => fi === 0 && fy === 0 && !content.length && !pg.els.some(e => e.flowFrame || e.flowImg);
+      /* 장 끝 쪽에 글이 몇 줄만 남았는지 (12/13 출판 전문가: 과부 쪽) — 장의 첫 쪽이 아니고, 첫 단에 사진 없이 3줄 이하면 점검에 알림 */
+      const shortCheck = () => { if (kind !== 'body' || !pg || pages.length - 1 <= chapPg || fi !== 0 || pg.els.some(e => e.flowImg || e.type === 'image')) return; const used = fy + (content.length ? hOf(content.join(''), 0) : 0), L = lineMM(S.body); if (used <= 0.5) return; const n = Math.max(1, Math.round(used / L)); if (n <= 3) shorts.push({ id: pg.id, lines: n, chap }); };
       /* 사진 놓기 (인디자인 '고정된 개체'처럼 원고 흐름 안의 자리) — 단 폭 기준 크기, 남은 자리가 모자라면 다음 단·쪽 위로, 단보다 크면 줄임. 사진은 보통 그림 요소라 눌러서 편집 */
       const placeRow = (p) => { /* 나란한 사진: 높이를 맞춰 한 줄에 (단 폭을 나눠 씀) */
         const bim = A.doc.bimgs || {}, refs = p.refs.filter(r => bim[r]); if (!refs.length) return; const Sc = S.small, capCss = Object.assign({}, Sc, { align: 'center', indent: 0, before: 0, after: 0 }), g = 3;
@@ -241,7 +243,7 @@
         if (p.st === 'img') { if (kind === 'body') placeImg(p); continue; }
         if (p.st === 'part') { if (kind !== 'body') continue; /* 부 나눔 쪽 (조판 관행: 오른쪽 쪽 · 쪽 번호·머리글 없음 · 뒷면은 비워 다음 장이 오른쪽에서) */
           { let g = 0; while (pending.length && g++ < 50) nextFrame(); }
-          if (!pageEmpty()) { closeFrame(); newPg(); }
+          if (!pageEmpty()) { shortCheck(); closeFrame(); newPg(); }
           if (A.book().facing && !A.isRightPage(absNow())) blankPg();
           const sp = S.part || S.h1, B0 = A.book(), right = A.isRightPage(absNow()), L0 = right ? B0.mg.inner : B0.mg.outer, R0 = right ? B0.mg.outer : B0.mg.inner, W0 = A.doc.w - L0 - R0, H0 = A.doc.h, no = p.partNo === false ? '' : `제${++partN}부`, ac = (S.h1 && S.h1.accent) || sp.color;
           chap = ''; sec = ''; pg.chap = ''; pg.sec = ''; pg.part = true; pg.noMaster = true; pg.label = (no ? no + ' ' : '') + p.plain;
@@ -255,8 +257,9 @@
         const prev = paras[n - 1], noIndent = p.st === 'body' && (!prev || /^h\d$/.test(prev.st) || prev.st === 'break' || prev.st === 'tocTitle');
         if (s.start && s.start !== 'none' && kind === 'body' && pending.length) { let g = 0; while (pending.length && g++ < 50) nextFrame(); } /* 앞 장의 기다리던 사진은 장이 바뀌기 전에 */
         if (s.start && s.start !== 'none' && kind === 'body') { /* 장 시작: 새 쪽 — 오른쪽(홀수) 쪽이 아니면 빈 쪽 하나 */
-          if (!pageEmpty()) { closeFrame(); newPg(); }
+          if (!pageEmpty()) { shortCheck(); closeFrame(); newPg(); }
           if (s.start === 'right' && A.book().facing && !A.isRightPage(absNow())) blankPg();
+          chapPg = pages.length - 1;
           chap = p.plain; sec = ''; pg.chap = chap; pg.sec = ''; pg.chapOpen = true; pg.label = chap; sink = Number(s.sink) || 0;
         } else if (s.sink && pageEmpty()) sink = Number(s.sink) || 0;
         if (p.st === 'h1' && kind === 'body' && !(s.start && s.start !== 'none')) { chap = p.plain; sec = ''; if (pageEmpty()) { pg.chap = chap; pg.sec = ''; pg.label = chap; } }
@@ -310,10 +313,10 @@
         if (p.st === 'h2' && kind === 'body' && pg.sec !== sec && !pg.sec) pg.sec = sec;
       }
       { let g = 0; while (pending.length && g++ < 50) nextFrame(); } /* 끝에 남은 사진 */
-      fnPend = []; closeFrame(); emitFn();
+      shortCheck(); fnPend = []; closeFrame(); emitFn();
       /* 끝의 빈 쪽 정리 (본문 상자도 직접 넣은 요소도 없으면) */
       while (pages.length > 1 && !pages[pages.length - 1].els.length) pages.pop();
-      return { pages, heads, overflow, placed, ixHits };
+      return { pages, heads, overflow, placed, ixHits, shorts };
     }
 
     /* 흘리기 기록(다시 흘려야 하는지)에 쓰는 스타일 — 각주·찾아보기를 쓰지 않는 책은 새로 생긴 스타일 때문에 '다시 흘리기 필요'가 뜨지 않게 */
@@ -348,13 +351,14 @@
           let i0 = d.pages.findIndex(p => p.back); if (i0 < 0) i0 = d.pages.length;
           res = layoutStream(paras, i0, S, 'body', extras.map(x => x.slice()));
           d.pages.splice(i0, 0, ...res.pages);
+          if (d.book.numFrom === 'body') { const fb = d.pages.findIndex(p => p.flow && !p.blank); d.book.skip = fb < 0 ? 0 : fb; } else if (d.book.numFrom === 'all') d.book.skip = 0; /* 12/13 본문부터 1쪽 */
           ixRes = null; { const ip = ixParas(res.ixHits, S); if (ip) { let at = i0 + res.pages.length; if (B_().facing && !A.isRightPage(at)) { const bp = A.newPage(); bp.flow = true; bp.blank = true; bp.label = ''; d.pages.splice(at, 0, bp); at++; } /* 찾아보기는 오른쪽 쪽에서 (장처럼) */
             const ir = layoutStream(ip.paras, at, S, 'idx', ixExtras.map(x => x.slice())); ir.pages.forEach(q => { q.chap = ip.title; q.sec = ''; }); if (ir.pages[0]) { ir.pages[0].label = ip.title; ir.pages[0].chapOpen = true; } d.pages.splice(at, 0, ...ir.pages); ixRes = { n: ip.n, pages: ir.pages.length, abs: at, title: ip.title }; } }
           { const bi = d.pages.findIndex(p => p.back); if (bi > 0 && B_().facing && A.isRightPage(bi)) { const bp = A.newPage(); bp.flow = true; bp.blank = true; bp.label = ''; d.pages.splice(bi, 0, bp); } } /* 판권은 책 맨 끝 왼쪽(짝수) 쪽에 — 모자라면 빈 쪽 하나 */
           toc = updateToc(ixRes ? res.heads.concat([{ st: 'h1', text: ixRes.title, abs: ixRes.abs, no: '' }]) : res.heads, S); if (!toc || !toc.changed) break;
         }
         d.book.flowStamp = hashOf(d.bstory.md + imgSig() + psSig(S) + JSON.stringify([B_().mg, B_().cols, B_().gutter, d.w, d.h, B_().facing, B_().imgFloat, B_().chapNum, B_().typo, B_().tighten]));
-        d.book.flowImgs = res.placed.slice(); d.book.lastFlow = { ix: ixRes ? ixRes.n : 0, fn: paras.reduce((a, p) => a + fnOf(p.st === 'trow' ? p.cells.flat() : p.runs).length, 0), imgs: res.placed.length, pages: res.pages.length, heads: res.heads.length, overflow: res.overflow, paras: paras.length, chars: paras.reduce((a, p) => a + (p.plain || '').length, 0) };
+        d.book.flowImgs = res.placed.slice(); d.book.lastFlow = { shorts: (res.shorts || []).slice(0, 40), ix: ixRes ? ixRes.n : 0, fn: paras.reduce((a, p) => a + fnOf(p.st === 'trow' ? p.cells.flat() : p.runs).length, 0), imgs: res.placed.length, pages: res.pages.length, heads: res.heads.length, overflow: res.overflow, paras: paras.length, chars: paras.reduce((a, p) => a + (p.plain || '').length, 0) };
         if (opt.amend && A.amendCommit) A.amendCommit(); else A.commit(); /* 쪽에서 사진을 고친 뒤 다시 흘린 것은 같은 되돌리기 한 칸으로 */
         if (curFlowIdx >= 0) { const fl = d.pages.filter(p => p.flow); const tgt = fl[Math.min(curFlowIdx, fl.length - 1)]; if (tgt) A.setCur(d.pages.indexOf(tgt)); }
         else if (keepCur && d.pages.includes(keepCur)) A.setCur(d.pages.indexOf(keepCur)); else A.setCur(Math.min(A.cur, d.pages.length - 1));
@@ -728,6 +732,7 @@
       d.pages.forEach((p, i) => p.els.forEach(el => { if (el.type === 'text' && /판권/.test(el.name || '') && /(주소|전화)\s*(\n|$)/.test(el.text || '')) add('warn', i, '판권의 주소·전화가 비어 있습니다 — 판권 쪽 글 상자를 눌러 채우세요 (필요 없으면 줄을 지우기)'); }));
       const lf = d.book.lastFlow || {}; if (lf.overflow) add('bad', null, `빈 상자에도 다 안 들어가는 글이 ${lf.overflow}곳 있습니다 (큰 제목·긴 낱말) — 글자 크기를 줄이거나 줄을 나누세요`);
       d.pages.forEach((p, i) => { if (!p.blank && !p.back && !p.noMaster && !p.toc && !p.els.length) add('warn', i, '빈 쪽입니다 — 일부러 비운 쪽이 아니면 지우거나 채우세요'); });
+      (lf.shorts || []).forEach(x => { const i = d.pages.findIndex(p => p.id === x.id); if (i >= 0) add('warn', i, `「${String(x.chap || '').slice(0, 14) || '장'}」의 마지막 쪽에 글이 ${x.lines}줄만 남았습니다 (과부 쪽) — 원고를 조금 줄이거나 늘리기, 또는 「글 모양」에서 줄 간격·글자 크기를 살짝 바꾸면 앞쪽으로 당겨져요`); }); /* 12/13 출판 전문가 */
       const n = d.pages.length; if (B.bind === 'saddle' && n % 4) add('bad', null, `중철은 4의 배수 쪽이어야 합니다 — 지금 ${n}쪽, ${4 - n % 4}쪽 더 필요`, 'pad4'); else if (n % 2) add('warn', null, `쪽 수가 홀수(${n}쪽)입니다 — 책은 짝수 쪽이어야 해서 마지막에 빈 쪽이 하나 붙습니다`, 'pad2'); else add('ok', null, `${n}쪽 — ${B.bind === 'saddle' ? '중철 4의 배수 맞음' : n % 16 ? '짝수 쪽 맞음 (16의 배수면 종이가 가장 덜 버려짐)' : '16의 배수 — 인쇄 대수에 딱 맞음'}`);
       d.pages.forEach((p, i) => p.els.forEach(el => { if (el.flowFrame || el.hidden || p.cover) return; if (el.type === 'text') { const safe = 3; if (el.x < safe || el.y < safe || el.x + el.w > d.w - safe || el.y + el.h > d.h - safe) add('warn', i, `「${el.name || (el.text || '').slice(0, 12)}」 글이 재단선 3mm 안쪽 안전 여백 밖에 있습니다 — 잘릴 수 있어요`); } }));
       const imgs = []; d.pages.forEach((p, i) => p.els.forEach(el => { if (el.type === 'image' && el.src && !el.hidden) imgs.push([i, el]); }));
@@ -995,8 +1000,8 @@
     }
 
     /* 책 공방 단계 띠: ① 책 정보·원고 → ② 꾸미기 → ③ 점검 → ④ 인쇄소 (누르면 그 칸으로 — 순서를 강제하지 않음) */
-    const STEPS = [['story', '원고', ['tpl', 'setup', 'story']], ['styles', '꾸미기', ['styles', 'master', 'toc', 'cover']], ['check', '점검', ['check']], ['out', '인쇄소', ['out']]];
-    const NEXT = { tpl: ['story', '원고'], setup: ['story', '원고'], story: ['styles', '글 모양'], styles: ['master', '머리글 · 쪽 번호'], master: ['toc', '차례'], toc: ['cover', '표지'], cover: ['check', '점검'], check: ['out', '인쇄소에 보내기'] }; /* 칸 맨 아래 「다음 →」 (초보 UX: 순서를 따라가기 쉽게) */
+    const STEPS = [['story', '원고', ['tpl', 'setup', 'story', 'find']], ['styles', '꾸미기', ['styles', 'master', 'toc', 'cover']], ['check', '점검', ['links', 'check']], ['out', '인쇄소', ['out']]];
+    const NEXT = { tpl: ['story', '원고'], setup: ['story', '원고'], story: ['find', '찾아 바꾸기 · 원고 다듬기'], styles: ['master', '머리글 · 쪽 번호'], master: ['toc', '차례'], toc: ['cover', '표지'], cover: ['links', '사진 목록'], check: ['out', '인쇄소에 보내기'] }; /* 칸 맨 아래 「다음 →」 (초보 UX: 순서를 따라가기 쉽게) */
     function stepsHTML(focus) { const bad = pfCache ? pfCache.filter(x => x.lv === 'bad').length : -1; return `<div class="bk-steps" role="group" aria-label="책 만드는 순서">${STEPS.map(([k, t, ks], i) => `<button type="button" data-bktab="${k}" class="${ks.includes(focus) ? 'on' : ''}${k === 'check' && bad === 0 ? ' ok' : ''}" title="${i + 1}단계 — ${t}"><i>${i + 1}</i>${t}</button>`).join('<span aria-hidden="true">›</span>')}</div>`; }
     /* 인쇄소에 보내기 칸 (인디자인 패키지·내보내기): 점검 → 본문 PDF → 표지 PDF → 보낼 말, 보낼 것 세 가지를 한눈에 */
     function outHTML(B, nb, nw) {
@@ -1008,7 +1013,7 @@
           <li><div><b>표지 PDF</b><small>${cm && cm.id ? `${new Date(cm.at).toLocaleDateString('ko-KR')}에 만듦 · 본문 ${cm.pages}쪽 기준${cm.pages !== N + N % 2 ? ' <b style="color:#b45309">— 지금 본문과 쪽 수가 다름, 열어서 맞추기</b>' : ''}` : '펼침면 한 장 (뒤표지·책등·앞표지) — 아직 안 만듦'}</small></div>${cm && cm.id ? '<button class="btn sm primary" data-bk="opencover">📕 표지 열기</button>' : '<button class="btn sm primary" data-bk="mkcover">📕 만들기</button>'}</li>
           <li><div><b>인쇄소에 보낼 말</b><small>판형·쪽 수·제본·종이를 적은 글 — 문자·메일에 붙여 넣기</small></div><button class="btn sm" data-bk="copymsg">✉ 복사</button></li></ol>
         <div class="bk-send"><b>인쇄소에 보낼 것 세 가지</b><span>① 본문 PDF</span><span>② 표지 PDF</span><span>③ 보낼 말</span></div>
-        <div class="bk-lb">집에서 · 화면으로</div><div class="col" style="gap:6px"><button class="btn full" data-bk="spread">📖 펼침면으로 보기</button><button class="btn full" data-bk="booklet" title="집 프린터 — 양면 인쇄 후 반으로 접어 스테이플">🏠 집에서 중철 소책자 인쇄 PDF</button></div>`;
+        <div class="bk-lb">전자책 · 집에서 · 화면으로</div><div class="col" style="gap:6px"><button class="btn full" data-bk="epub" title="휴대폰·전자책 앱에서 글자 크기를 바꿔 읽는 책(EPUB 3, 리플로우) — 원고·차례·사진·각주·표지 그림이 들어갑니다 (인디자인 「EPUB 내보내기」)">📱 전자책(EPUB) 만들기</button><button class="btn full" data-bk="spread">📖 펼침면으로 보기</button><button class="btn full" data-bk="booklet" title="집 프린터 — 양면 인쇄 후 반으로 접어 스테이플">🏠 집에서 중철 소책자 인쇄 PDF</button></div>`;
     }
     function renderSide(body, focus) {
       const d = A.doc;
@@ -1020,6 +1025,8 @@
         body.onclick = e => { const b = e.target.closest('[data-bk]'); if (!b) return; if (b.dataset.bk === 'new') openNewBook(); if (b.dataset.bk === 'convert') { convertDoc(); A.renderSide(); } };
         return;
       }
+      if (focus === 'find') { findPanel(body); return; } /* 12/13 인디자인 찾기/바꾸기 */
+      if (focus === 'links') { linksPanel(body); return; } /* 12/13 인디자인 링크 패널 */
       const B = B_(), S = ps(), S0 = S, lf = d.book.lastFlow || {}, pg = A.page(), st = stale();
       /* 책 공방 (12/13): 세로 메뉴 한 칸 = 한 패널. focus가 있으면 그 칸만 펼친 채(접이식 없이) 보여 줌 */
       const FOC = focus ? ({ setup: ['setup'], story: ['story'], styles: ['styles', 'typo'], master: ['master'], toc: ['toc', 'fnix'], cover: ['cover'], check: ['check'], out: ['out'] }[focus] || ['story']) : null;
@@ -1050,7 +1057,7 @@
       body.innerHTML = `<div class="bk-top"><b>📚 ${esc(B.title || d.name)}</b><small>${r1(d.w)}×${r1(d.h)}mm · ${d.pages.length}쪽 (본문 ${lf.pages || 0}쪽) · 장 ${(parse(d.bstory.md).filter(p => p.st === 'h1').length)}개</small>
           <div class="row" style="gap:6px;margin-top:8px"><button class="btn primary sm" data-bk="story">✍ 원고 편집기</button><button class="btn sm ${st ? 'warn' : ''}" data-bk="flow" title="원고·스타일을 고친 뒤 쪽을 다시 짭니다">⤵ 다시 흘리기${st ? ' ●' : ''}</button><button class="btn sm" data-bk="spread">📖 펼침면</button></div></div>
         ${FOC ? stepsHTML(focus) : `<div class="bk-secbar"><button type="button" class="btn sm" data-bk="openall" title="아래 설정 칸을 모두 펼칩니다">⊞ 모두 펼치기</button><button type="button" class="btn sm" data-bk="closeall" title="아래 설정 칸을 모두 접습니다">⊟ 모두 접기</button></div>`}
-        ${sec('story', '✍ 원고', `<div class="bk-tips"><span>✍ 원고에 쓰면 쪽이 저절로</span><span>🖱 본문 두 번 누르면 그 자리 원고</span><span>🖼 사진·▦ 표·🔳 QR은 원고 편집기 위 단추</span></div>${more(`원고는 하나로 이어진 글입니다 — 고치면 쪽이 저절로 늘거나 줄고(인디자인 스마트 리플로·쿽 자동 상자), 장 제목(<b>#</b>)은 오른쪽 쪽에서 새로 시작합니다. 쪽 위의 본문 상자를 <b>두 번 누르면</b> 그 자리의 원고가 열립니다. <b>사진</b>은 원고 편집기의 「🖼 사진 넣기」로 원고 사이에 넣으면 글과 함께 흐르고, 쪽에서 사진을 누르면 편집(두 번 누르면 사진 편집기), 모서리를 끌면 크기가 바뀌어 다시 흐릅니다. <b>표·QR·부 제목</b>도 원고 편집기 위 단추로 넣습니다.`)}
+        ${sec('story', '✍ 원고', `<div class="bk-tips"><span>✍ 원고에 쓰면 쪽이 저절로</span><span>🖱 본문 두 번 누르면 그 자리 원고</span><span>🖼 사진·▦ 표·🔳 QR은 원고 편집기 위 단추</span><span title="원고 편집기에서 글자 뒤에 [^각주 글]을 쓰거나 「¹ 각주」 단추 — 그 쪽 아래에 번호와 함께 작은 글로 들어갑니다">¹ 각주는 <code>[^각주 글]</code> 또는 「¹ 각주」 단추</span></div>${more(`원고는 하나로 이어진 글입니다 — 고치면 쪽이 저절로 늘거나 줄고(인디자인 스마트 리플로·쿽 자동 상자), 장 제목(<b>#</b>)은 오른쪽 쪽에서 새로 시작합니다. 쪽 위의 본문 상자를 <b>두 번 누르면</b> 그 자리의 원고가 열립니다. <b>사진</b>은 원고 편집기의 「🖼 사진 넣기」로 원고 사이에 넣으면 글과 함께 흐르고, 쪽에서 사진을 누르면 편집(두 번 누르면 사진 편집기), 모서리를 끌면 크기가 바뀌어 다시 흐릅니다. <b>표·QR·부 제목</b>도 원고 편집기 위 단추로 넣습니다.`)}
           <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-bk="story">원고 편집기 열기</button><button class="btn sm" data-bk="import">📂 원고 파일 불러오기 (docx·txt)</button></div>
           <p class="hint">단락 ${lf.paras || 0}개 · ${(lf.chars || 0).toLocaleString()}자${lf.imgs ? ` · 사진 ${lf.imgs}장` : ''} → 본문 ${lf.pages || 0}쪽${lf.overflow ? ` · <b style="color:#c0392b">넘친 글 ${lf.overflow}곳</b>` : ''}</p>`)}
         ${sec('setup', '📐 판형 · 여백 · 단', `<div class="grid2"><label class="f"><span>책 제목 ({책제목})</span><input type="text" data-bb="title" value="${esc(B.title || '')}"></label><label class="f"><span>지은이 ({지은이})</span><input type="text" data-bb="author" value="${esc(B.author || '')}"></label></div>
@@ -1061,7 +1068,7 @@
           <div class="bk-lb">📖 쪽 배치</div>${pick('bb', 'facing', B.facing ? 'true' : 'false', [['true', IC.spread, '펼침면', '펼침면 — 홀수 쪽 오른쪽, 안쪽·바깥쪽 여백이 쪽마다 뒤집힘 (책)'], ['false', IC.single, '한 쪽씩', '한 쪽씩 — 모든 쪽 여백이 같음 (낱장 인쇄물)']])}
           <div class="pk-tgs">${tog('bb', 'guides', !!B.guides, IC.eye, '여백·단 안내선', '여백·단 안내선 보기 (화면에만 — 인쇄 안 됨)')}${tog('bb', 'imgFloat', B.imgFloat !== false, IC.float, '사진 자리 맞춤', '사진이 남은 자리에 안 들어가면 뒤 글로 빈자리를 먼저 채우고 사진은 다음 쪽 위로')}</div>
           <p class="hint">📐 책 크기는 프로젝트 → 크기 바꾸기 · 도련 ${Number(d.bleed) || 0}mm</p>`)}
-        ${sec('styles', '🅰 단락 스타일', `<p class="hint" style="margin-top:0">🅰 하나를 고치면 책 전체의 같은 단락이 함께 바뀝니다</p>${PS_ORDER.map(styleRow).join('')}<button class="btn sm" data-bk="psreset" style="margin-top:6px">기본 스타일로 되돌리기</button>`)}
+        ${sec('styles', '🅰 단락 스타일', `<p class="hint" style="margin-top:0">🅰 하나를 고치면 책 전체의 같은 단락이 함께 바뀝니다</p><div class="bk-lb">🎨 책 색 <small>장·절 제목과 장 번호 색을 한 번에 (인디자인 색상 견본)</small></div><div class="swrow bk-sw">${BOOK_SW.map(([c, t]) => `<button type="button" class="swb${String((S0.h1 || {}).color || '').toUpperCase() === c ? ' on' : ''}" data-bksw="${c}" style="background:${c}" title="${t}"></button>`).join('')}</div>${String((S0.h1 || {}).color || '#000000').toUpperCase() !== '#000000' ? '<p class="hint" style="margin:2px 0 6px">색 제목은 컬러(4도) 인쇄입니다 — 흑백(1도)으로 찍을 책이면 검정을 고르세요</p>' : ''}${PS_ORDER.map(styleRow).join('')}<button class="btn sm" data-bk="psreset" style="margin-top:6px">기본 스타일로 되돌리기</button>`)}
         ${sec('typo', '✒ 조판 다듬기', `<div class="bk-lb">🔠 책 전체 글자 <small>본문 ${S0.body.size}pt · 행간 ${Math.round(S0.body.lh * 100)}%</small></div><div class="pk"><button type="button" class="pk-b" data-bk="fsz-" title="모든 단락 스타일 글자를 0.5pt씩 작게"><span class="pk-ic"><b class="pk-wt" style="font-size:13px">가</b></span><span class="pk-t">작게</span></button><button type="button" class="pk-b" data-bk="fsz+" title="모든 단락 스타일 글자를 0.5pt씩 크게"><span class="pk-ic"><b class="pk-wt" style="font-size:20px">가</b></span><span class="pk-t">크게</span></button></div>
           <div class="bk-lb">↩ 본문 줄바꿈</div>${pick('ps', 'body.brk', S0.body.brk === 'char' ? 'char' : 'word', [['char', IC.brk('char'), '글자 · 양끝', '글자 단위 + 양끝 맞춤 — 단행본처럼 줄 끝이 반듯'], ['word', IC.brk('word'), '어절', '어절 단위 — 낱말이 갈리지 않게 (교재·아이 책)']])}
           <div class="pk-tgs">${tog('bb', 'chapNum', B.chapNum === true, tx('제1장'), '장 번호', '장 제목 위에 「제1장」 번호 붙이기 (차례에도) — 번호를 뺄 장은 제목 끝에 {번호없음}')}${tog('bb', 'typo', B.typo !== false, tx('“ ”'), '글 다듬기', '"곧은 따옴표" → “둥근 따옴표”, 숫자와 단위(3쪽·10명)가 줄 끝에서 갈리지 않게')}${tog('bb', 'tighten', B.tighten !== false, tx('끝줄 ↑'), '짧은 끝줄 당기기', '단락 끝줄에 한두 글자만 남으면 자간을 살짝 좁혀 윗줄로 당기기')}</div>
@@ -1070,7 +1077,8 @@
           <div class="bk-chips">${['{책제목}', '{장제목}', '{절제목}', '{지은이}'].map(t => `<code title="머리글 칸에 써 넣으면 쪽마다 알맞은 글로 바뀜">${t}</code>`).join('')}</div>${more('<b>{장제목}</b>은 그 쪽의 장, <b>{절제목}</b>은 그 쪽의 절로 바뀝니다(인디자인 \'머리글 변수\'). 장이 시작하는 쪽과 빈 쪽에는 머리글이 없습니다.')}
           <div class="bk-lb">🔢 쪽 번호 자리</div>${pick('bb', 'pos', B.pos || 'outer', [['outer', IC.pnum('outer'), '바깥쪽'], ['center', IC.pnum('center'), '가운데'], ['inner', IC.pnum('inner'), '안쪽']])}
           <div class="bk-lb">번호 모양</div>${pick('bb', 'style', B.style || 'n', [['n', '', '1'], ['dash', '', '- 1 -'], ['p', '', 'p.1']], 'txt')}
-          <div class="grid2">${N('size', '번호 글자(pt)', B.size, 0.5, 5)}${N('start', '첫 쪽 번호', B.start, 1, 1)}</div>
+          <div class="bk-lb">🔢 번호 매기기 <small>인디자인 「번호 매기기 및 섹션」</small></div>${pick('bb', 'numFrom', B.numFrom === 'body' ? 'body' : 'all', [['all', '', '책 첫 쪽부터', '표지를 1쪽으로 세어 끝까지 이어서 (앞부분 번호는 감춤)'], ['body', '', '본문부터 1쪽', '첫 장(본문 첫 쪽)이 1쪽 — 속표지·차례·머리말은 세지 않음 (단행본 관행)']], 'txt')}${B.numFrom === 'body' ? `<div class="pk-tgs">${tog('bb', 'frontRoman', !!B.frontRoman, tx('i ii'), '앞부분 로마 숫자', '차례·머리말 쪽에 i, ii, iii 번호 (번역서·학술서 관행)')}</div>` : ''}
+          <div class="grid2">${N('size', '번호 글자(pt)', B.size, 0.5, 5)}${N('start', B.numFrom === 'body' ? '본문 첫 쪽 번호' : '첫 쪽 번호', B.start, 1, 1)}</div>
           <div class="pk-tgs">${tog('bb', 'rule', !!B.rule, IC.rule, '머리글 아래 선')}${tog('pgm', 'noMaster', !!pg.noMaster, tx('∅'), `지금 쪽(${A.cur + 1}쪽) 번호·머리글 빼기`, '지금 쪽만 머리글·쪽 번호를 뺌 (인디자인 [없음] 마스터)')}</div>`)}
         ${sec('toc', '📑 차례', `<p class="hint" style="margin-top:0">📑 장·절 제목과 쪽 번호로 저절로 — 원고를 고치면 함께 고쳐짐</p>
           <div class="bk-lb">차례에 넣을 제목</div>${pick('bb', 'tocLevel', Number(B.tocLevel || 2), [[1, IC.toc(1), '장만'], [2, IC.toc(2), '장+절'], [3, IC.toc(3), '+소제목', '장 + 절 + 소제목']])}
@@ -1085,7 +1093,7 @@
       const applyPS = (k, f, v) => { if (!d.bstyles) d.bstyles = {}; const o = d.bstyles[k] = Object.assign({}, d.bstyles[k] || {}); let key = f; if (f === 'lhp') { key = 'lh'; v = v / 100; } if (f === 'lsp') { key = 'ls'; v = v / 100; } if (f === 'weight') v = Number(v); o[key] = v; flowSoon(80); };
       const applyBB = (k, v) => { if (k === 'tocLevel' || k === 'cols') v = Number(v);
         if (k.startsWith('mg.')) { d.book.mg = Object.assign({}, A.BOOK_DEF.mg, d.book.mg || {}); d.book.mg[k.slice(3)] = v; } else d.book[k] = v;
-        if (['mg.top', 'mg.bottom', 'mg.inner', 'mg.outer', 'cols', 'gutter', 'facing', 'tocLevel', 'tocTitle', 'start', 'imgFloat', 'chapNum', 'typo', 'tighten', 'fnMode', 'index', 'ixCols', 'ixTitle'].includes(k)) flowSoon(80); else { A.commit(); A.renderCanvas(); } };
+        if (['mg.top', 'mg.bottom', 'mg.inner', 'mg.outer', 'cols', 'gutter', 'facing', 'tocLevel', 'tocTitle', 'start', 'numFrom', 'frontRoman', 'imgFloat', 'chapNum', 'typo', 'tighten', 'fnMode', 'index', 'ixCols', 'ixTitle'].includes(k)) flowSoon(80); else { A.commit(); A.renderCanvas(); } };
       body.onclick = async e => {
         const btr = e.target.closest('[data-bktrim]'); if (btr) { const T = TRIMS.find(t => t[0] === btr.dataset.bktrim); if (!T || (Math.abs(d.w - T[2]) < 0.6 && Math.abs(d.h - T[3]) < 0.6)) return;
           if (!window.confirm(`판형을 ${T[1]} (${T[2]}×${T[3]}mm)로 바꿀까요?\n\n· 여백은 새 크기에 맞게 다시 정하고 원고를 다시 흘려 넣습니다 (쪽 수가 바뀔 수 있어요)\n· 표지·판권 등 원고 아닌 요소는 「크기 조정」처럼 새 크기에 맞춥니다\n· 되돌리기 Ctrl+Z`)) return;
@@ -1105,7 +1113,9 @@
           pfCache = await preflight(); open.add('check'); A.renderSide(); return; }
         const bt = e.target.closest('[data-bktab]'); if (bt) { A.bookTab(bt.dataset.bktab); return; }
         if (b0(e, 'copymsg')) { const msg = printMsg(); try { await navigator.clipboard.writeText(msg); A.toast('인쇄소에 보낼 말을 복사했습니다 — 문자·메일에 붙여 넣으세요'); } catch (er) { window.prompt('아래 글을 복사하세요', msg); } return; }
+        const sw = e.target.closest('[data-bksw]'); if (sw) { applyBookColor(sw.dataset.bksw); await flow({ quiet: true }); A.toast('장·절 제목 색을 바꿨습니다 — 되돌리기 Ctrl+Z'); A.renderSide(); return; }
         const b = e.target.closest('[data-bk]'); if (!b) return; const k = b.dataset.bk;
+        if (k === 'epub') { b.disabled = true; try { await exportEpub(); } catch (er) { console.warn('전자책', er); A.toast('전자책을 만들지 못했습니다: ' + er.message, true); } finally { b.disabled = false; } return; }
         if (k === 'openall' || k === 'closeall') { body.querySelectorAll('details.bk-sec2').forEach(dt => { if (k === 'openall') open.add(dt.dataset.sec); else open.delete(dt.dataset.sec); }); if (k === 'openall' && !pfCache) { try { pfCache = await preflight(); } catch (er) {} } A.renderSide(); return; } /* 모두 펼치기·모두 접기 (팀장님 11/23) */
         if (k === 'mkcover') { if (d.book.coverMade && d.book.coverMade.id && !window.confirm('이미 만든 표지가 있습니다. 처음부터 새 표지를 만들까요? (만든 표지는 그대로 남습니다)')) return; await makeCover(); return; }
         if (k === 'opencover') { cvHint = { id: d.book.coverMade.id, pages: interiorN(d) + interiorN(d) % 2 }; const cm0 = Object.assign({}, d.book.coverMade); if (cvHint.pages !== cm0.pages) { Object.assign(d.book.coverMade, { pages: cvHint.pages, s: bookSpine(d).s }); A.commit(); } /* 표지에서 「본문 ○쪽에 맞추기」를 바로 보여 줌 */ const ok = await A.openPrevDoc(cm0.id, (B.title || d.name) + ' 표지'); if (!ok) { d.book.coverMade = cm0; cvHint = null; A.commit(); A.renderSide(); } return; }
@@ -1130,11 +1140,13 @@
 
     /* ---------- 머리글·쪽 번호 (마스터) — app.js masterHTML이 책 모드일 때 부름 ---------- */
     function masterHTML(pg, i) {
-      const B = B_(), d = A.doc; if (pg.blank || pg.noMaster || pg.cover) return ''; const n = A.bookNum(i); if (n == null) return '';
+      const B = B_(), d = A.doc; if (pg.blank || pg.noMaster || pg.cover) return ''; const f0 = d.pages.findIndex(p => p.flow), front = f0 > 0 && i < f0; let n = A.bookNum(i);
+      if (front && B.numFrom === 'body' && B.frontRoman) { const c0 = d.pages.findIndex(p => !p.cover && !p.coverBack); n = roman(i - Math.max(0, c0) + 1); } /* 속표지가 i */ /* 12/13 앞부분 로마 숫자 (인디자인 번호 매기기) */
+      else { if (n == null) return ''; if (B.frontNum !== true && front) return ''; }
       const right = A.isRightPage(i), L = right ? B.mg.inner : B.mg.outer, R = right ? B.mg.outer : B.mg.inner, outerAl = right ? 'right' : 'left', innerAl = right ? 'left' : 'right';
       const tok = s => String(s || '').split('{책제목}').join(B.title || '').split('{지은이}').join(B.author || '').split('{장제목}').join(pg.chap || '').split('{절제목}').join(pg.sec || pg.chap || '');
-      const f0 = d.pages.findIndex(p => p.flow); if (B.frontNum !== true && f0 > 0 && i < f0) return ''; /* 앞붙이(속표지·차례)에는 쪽 번호·머리글 없음 — 책 관행 */
-      const head = pg.chapOpen || pg.toc ? '' : tok(right ? B.headR : B.headL).trim();
+      /* 앞붙이(속표지·차례)에는 쪽 번호·머리글 없음 — 책 관행 (로마 숫자를 켜면 번호만) */
+      const head = front || pg.chapOpen || pg.toc ? '' : tok(right ? B.headR : B.headL).trim();
       const f = `font-family:'${esc(B.font || 'Pretendard')}','Noto Sans KR',sans-serif;font-size:${Number(B.size) || 8.5}pt;color:${esc(B.color || '#555')};line-height:1.2;white-space:nowrap;overflow:hidden;pointer-events:none;z-index:50;position:absolute;left:${L}mm;right:${R}mm;`;
       const num = { n: String(n), dash: `- ${n} -`, p: `p.${n}` }[B.style] || String(n), al = B.pos === 'center' ? 'center' : B.pos === 'inner' ? innerAl : outerAl;
       let h = '';
@@ -1244,6 +1256,180 @@
       if (p.head === 'Jua') ['part', 'h1', 'h2', 'h3', 'tocTitle'].forEach(k => { d.bstyles[k].weight = 400; }); /* 주아는 굵기가 하나뿐 */
       d.book.font = p.head === 'Jua' ? 'Pretendard' : p.head; d.book.pset = id; await flow({ quiet: true }); A.renderSide();
       A.toast(`글 모양을 「${p.name}」으로 바꿨습니다 — 장 제목 ${p.head} · 본문 ${p.body}. 크기·간격은 「글 모양」 칸에서 하나씩 고칩니다`);
+    }
+    /* ================= 12/13 인디자인·쿽 비교로 더한 메뉴 (팀장님 「인디자인·쿽을 분석해 우리 메뉴에서 부족한 것」) =================
+       ① 찾기 — 인디자인 「찾기/바꾸기」·쿽 「찾기/바꾸기」 + 원고 다듬기 검사(인디자인 GREP 미리 설정 · 쿽 맞춤법 검사 대신)
+       ② 사진 목록 — 인디자인 「링크」 패널 · 쿽 「사용 현황 → 그림」 (모든 사진의 쪽·해상도·바꾸기)
+       ③ 번호 매기기 — 인디자인 「번호 매기기 및 섹션 옵션」 (본문부터 1쪽 · 앞부분 로마 숫자) → flow·masterHTML
+       ④ 전자책 EPUB — 인디자인 「내보내기 → EPUB(리플로우)」 (휴대폰·전자책 서점용)
+       ⑤ 책 색 — 인디자인 「색상 견본」 (장·절 제목 색을 한 번에) */
+    let fdQ = '', fdR = '', fdOpen = '';
+    const reEsc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    function pageOfLine(ln) { let at = -1; A.doc.pages.forEach((p, i) => { const ls = p.els.filter(e => e.flowFrame === 'body' && e.flowLine != null && e.flowLine >= 0).map(e => e.flowLine); if (ls.length && Math.min(...ls) <= ln) at = i; }); return at; }
+    const pgName = i => i < 0 ? '' : `${A.bookNum(i) == null ? i + 1 : A.bookNum(i)}쪽`;
+    const mdTxt = l => String(l || '').replace(/^\s*(#{1,3}\s*|>\s?|[-*•·]\s+|\[[^\]]{1,6}\]\s*)/, '');
+    const FD_CHK = [
+      { k: 'sp2', t: '두 칸 이상 띄어 쓴 곳', sub: '한 칸으로', re: /(\S) {2,}(?=\S)/g, fix: '$1 ', skipTbl: true },
+      { k: 'tail', t: '단락 끝에 남은 빈칸', sub: '지움', re: /[ \t　]+$/g, fix: '' },
+      { k: 'pun', t: '문장부호 앞 빈칸', sub: '「글 .」 → 「글.」', re: /([가-힣A-Za-z0-9)」』”’]) +([.,?!])(?=\s|$)/g, fix: '$1$2' },
+      { k: 'ell', t: '마침표 셋 「...」', sub: '「…」 한 글자로 (출판 관행)', re: /\.{3,}/g, fix: '…' },
+      { k: 'dup', t: '같은 말을 두 번 쓴 곳', sub: '확인만 — 「그 그」 같은 실수인지 보세요', re: /(^|[\s(「“"'])([가-힣A-Za-z]{1,8}) \2(?=[\s.,?!)」”"']|$)/g, fix: null },
+      { k: 'pair', t: '괄호·따옴표 짝', sub: '확인만 — 여는 것과 닫는 것의 수가 다름', pair: true, fix: null },
+    ];
+    function fdScan(md) {
+      const R = {}; FD_CHK.forEach(c => { R[c.k] = []; });
+      String(md || '').split('\n').forEach((l, ln) => { if (!l.trim()) return; const tbl = /^\s*\|/.test(l);
+        FD_CHK.forEach(c => { if (c.skipTbl && tbl) return;
+          if (c.pair) { const bad = [['(', ')'], ['「', '」'], ['『', '』'], ['“', '”'], ['[', ']'], ['{', '}']].filter(([a, b]) => l.split(a).length !== l.split(b).length).map(([a, b]) => a + ' ' + b); if ((l.split('"').length - 1) % 2) bad.push('" "'); if (bad.length) R[c.k].push({ ln, n: 1, why: bad.join(' · ') }); return; }
+          const n = (l.match(new RegExp(c.re.source, 'g')) || []).length; if (n) R[c.k].push({ ln, n }); }); });
+      return R;
+    }
+    function fdHits(md, q) { if (!q) return []; const re = new RegExp(reEsc(q), 'g'), out = []; String(md || '').split('\n').forEach((l, ln) => { const m = l.match(re); if (m) out.push({ ln, n: m.length, l }); }); return out; }
+    const fdSnip = (l, q) => { const i = l.indexOf(q), a = Math.max(0, i - 14), e = i + q.length; return (a ? '…' : '') + esc(l.slice(a, i)) + '<mark>' + esc(q) + '</mark>' + esc(l.slice(e, e + 28)) + (e + 28 < l.length ? '…' : ''); };
+    function findPanel(body) {
+      const d = A.doc, md = d.bstory.md || '', R = fdScan(md), B = B_();
+      const hitRow = h => `<div class="fd-hit"><button type="button" data-fdgo="${h.ln}" title="원고 편집기에서 이 단락 열기"><small>${pgName(pageOfLine(h.ln))}</small><span>${fdSnip(h.l, fdQ)}</span>${h.n > 1 ? `<em>${h.n}곳</em>` : ''}</button><button type="button" class="btn sm" data-fdone="${h.ln}" title="이 단락만 바꾸기">바꾸기</button></div>`;
+      const resHTML = () => { const hits = fdHits(d.bstory.md, fdQ), tot = hits.reduce((a, h) => a + h.n, 0);
+        if (!fdQ) return '<p class="hint">찾을 말을 쓰면 원고 전체에서 바로 찾습니다 (몇 쪽인지도)</p>';
+        if (!tot) return `<p class="hint">「${esc(fdQ)}」 — 원고에 없습니다</p>`;
+        return `<div class="fd-sum"><b>${tot}곳</b> <small>단락 ${hits.length}개</small><button type="button" class="btn sm primary" data-fdall="1" title="찾은 곳을 모두 바꿈 — 되돌리기 Ctrl+Z">모두 바꾸기</button></div><div class="fd-list">${hits.slice(0, 120).map(hitRow).join('')}${hits.length > 120 ? `<p class="hint">… 단락 ${hits.length - 120}개 더</p>` : ''}</div>`; };
+      const chkRow = (c, x) => `<div class="fd-hit"><button type="button" data-fdgo="${x.ln}" title="원고 편집기에서 이 단락 열기"><small>${pgName(pageOfLine(x.ln))}</small><span>${esc(mdTxt(String(md.split('\n')[x.ln] || '')).slice(0, 44))}${x.why ? ` <em>${esc(x.why)}</em>` : ''}</span>${x.n > 1 ? `<em>${x.n}곳</em>` : ''}</button></div>`;
+      const chks = FD_CHK.filter(c => c.k !== 'ell' || B.typo === false).map(c => { const L = R[c.k], n = L.reduce((a, x) => a + x.n, 0);
+        return `<div class="fd-chk${n ? ' has' : ''}"><div class="fd-ch"><div><b>${n ? '⚠️' : '✅'} ${c.t}</b><small>${n ? `${n}곳 · ` : '없음 · '}${c.sub}</small></div>${n ? `<span>${c.fix != null ? `<button type="button" class="btn sm primary" data-fdfix="${c.k}">모두 고치기</button>` : ''}<button type="button" class="btn sm" data-fdshow="${c.k}">${fdOpen === c.k ? '접기' : '보기'}</button></span>` : ''}</div>${fdOpen === c.k && n ? `<div class="fd-list">${L.slice(0, 60).map(x => chkRow(c, x)).join('')}</div>` : ''}</div>`; }).join('');
+      const bad = FD_CHK.reduce((a, c) => a + (c.k !== 'ell' || B.typo === false ? R[c.k].length : 0), 0);
+      body.innerHTML = `${stepsHTML('find')}<section class="bk-sec2 bk-flat" data-sec="find"><h3 class="bk-fh">🔎 찾아 바꾸기</h3><div class="bk-in">
+          <label class="f"><span>찾을 말</span><input type="search" id="fdQ" value="${esc(fdQ)}" placeholder="예: 태권도장" autocomplete="off"></label>
+          <label class="f"><span>바꿀 말 <small class="hint" style="margin:0">(비우면 지움)</small></span><input type="text" id="fdR" value="${esc(fdR)}" placeholder="예: 도장" autocomplete="off"></label>
+          <div id="fdRes">${resHTML()}</div>
+          <p class="hint">원고에서 찾습니다(인디자인 「찾기/바꾸기」) — 표지·판권처럼 쪽에 직접 쓴 글은 그 글 상자를 눌러 고칩니다 · 바꾼 뒤 쪽이 저절로 다시 짜이고, 되돌리기는 Ctrl+Z</p></div></section>
+        <section class="bk-sec2 bk-flat" data-sec="tidy"><h3 class="bk-fh">🧹 원고 다듬기 검사 <small class="hint" style="margin:0;font-weight:400">${bad ? `살펴볼 단락 ${bad}개` : '깨끗합니다'}</small></h3><div class="bk-in">${chks}
+          <p class="hint">인쇄 전에 원고의 작은 실수를 찾습니다(인디자인 GREP 미리 설정·쿽 맞춤법 검사처럼). 「모두 고치기」는 원고 글만 고치고, 「확인만」은 눌러서 그 단락을 열어 직접 봅니다. 맞춤법·띄어쓰기는 한글·워드의 맞춤법 검사를 함께 쓰세요.</p></div></section>
+        <button type="button" class="btn full bk-next" data-bktab="styles">다음: 글 모양 →</button>`;
+      const qi = body.querySelector('#fdQ'), ri = body.querySelector('#fdR'); let tm = 0, comp = false;
+      const upd = () => { fdQ = qi.value; const box = body.querySelector('#fdRes'); if (box) box.innerHTML = resHTML(); };
+      qi.addEventListener('compositionstart', () => { comp = true; }); qi.addEventListener('compositionend', () => { comp = false; upd(); });
+      qi.oninput = e => { if (comp || (e && e.isComposing)) return; clearTimeout(tm); tm = setTimeout(upd, 200); };
+      ri.oninput = () => { fdR = ri.value; };
+      qi.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); upd(); } };
+      const replaceIn = async only => { const q = fdQ; if (!q) return; const r = fdR, re = new RegExp(reEsc(q), 'g'); let n = 0;
+        const pre = (d.bstory.md.match(only == null ? re : /$^/) || []).length; if (only == null && pre > 1 && !window.confirm(`「${q}」 ${pre}곳을 ${r ? `「${r}」(으)로 바꿀까요` : '모두 지울까요'}?\n\n· 원고 전체에서 바꾸고 쪽을 다시 짭니다\n· 되돌리기: Ctrl+Z`)) return;
+        d.bstory.md = d.bstory.md.split('\n').map((l, ln) => only == null || ln === only ? l.replace(re, () => { n++; return r; }) : l).join('\n'); if (!n) return;
+        await flow({ quiet: true }); A.toast(`「${q}」 ${n}곳을 ${r ? `「${r}」(으)로 바꿨습니다` : '지웠습니다'} — 되돌리기 Ctrl+Z`); A.renderSide(); };
+      body.onclick = async e => {
+        const g = e.target.closest('[data-fdgo]'); if (g) { openStory(Number(g.dataset.fdgo)); return; }
+        const o = e.target.closest('[data-fdone]'); if (o) { await replaceIn(Number(o.dataset.fdone)); return; }
+        if (e.target.closest('[data-fdall]')) { await replaceIn(null); return; }
+        const sh = e.target.closest('[data-fdshow]'); if (sh) { fdOpen = fdOpen === sh.dataset.fdshow ? '' : sh.dataset.fdshow; findPanel(body); return; }
+        const fx = e.target.closest('[data-fdfix]'); if (fx) { const c = FD_CHK.find(x => x.k === fx.dataset.fdfix); if (!c || c.fix == null) return; let n = 0;
+          d.bstory.md = d.bstory.md.split('\n').map(l => (c.skipTbl && /^\s*\|/.test(l)) ? l : l.replace(new RegExp(c.re.source, 'g'), (...m) => { n++; return c.fix.replace(/\$(\d)/g, (z, k) => m[Number(k)] || ''); })).join('\n');
+          if (!n) return; await flow({ quiet: true }); A.toast(`「${c.t}」 ${n}곳을 고쳤습니다 — 되돌리기 Ctrl+Z`); A.renderSide(); return; }
+        const bt = e.target.closest('[data-bktab]'); if (bt) { A.bookTab(bt.dataset.bktab); return; }
+      };
+    }
+
+    /* ② 사진 목록 (인디자인 링크 패널) */
+    function linksPanel(body) {
+      const d = A.doc, bim = d.bimgs || {}, L = [];
+      d.pages.forEach((p, i) => p.els.forEach(el => { if (el.type !== 'image' || !el.src || el.hidden) return; const I = el.flowImg ? bim[el.flowImg] || {} : {}; L.push({ i, el, ref: el.flowImg || '', qr: !!(el.qr || /^q/.test(el.flowImg || '') && I.src && /qr/i.test(String(I.src).slice(0, 12))), name: String(I.name || el.name || '').replace(/^사진(\(나란히\))?:\s*/, '').replace(/\.[a-z0-9]{2,4}$/i, '') }); }));
+      const unused = Object.keys(bim).filter(r => !L.some(x => x.ref === r) && (String(d.bstory.md || '').indexOf('img:' + r) < 0));
+      const row = (x, k) => `<div class="lk-row" data-lk="${k}"><span class="lk-th"><img alt="" loading="lazy" src="${esc(A.imgUrl(x.el) || '')}"></span><div class="lk-tx"><b>${esc(x.name || (x.qr ? 'QR' : '사진'))}</b><small>${pgName(x.i)} · ${x.ref ? '원고 사진' : x.el.locked ? '쪽 꾸밈(잠김)' : '쪽에 얹은 사진'} · <span class="lk-ppi">${x.qr ? 'QR' : '…'}</span></small></div><span class="lk-bt"><button type="button" class="btn sm" data-lkgo="${k}" title="그 쪽으로 가서 이 사진을 고름">보기</button>${x.qr ? '' : `<button type="button" class="btn sm" data-lkrep="${k}" title="같은 자리에 다른 사진 파일을 넣음 (자르기·크기는 그대로)">바꾸기</button>`}</span></div>`;
+      body.innerHTML = `${stepsHTML('links')}<section class="bk-sec2 bk-flat" data-sec="links"><h3 class="bk-fh">🖼 사진 목록 <small class="hint" style="margin:0;font-weight:400" id="lkSum">사진 ${L.length}장</small></h3><div class="bk-in">
+          ${L.length ? `<div class="lk-flt chips-row"><button type="button" data-lkf="all" aria-pressed="true">모두</button><button type="button" data-lkf="low" aria-pressed="false">해상도 낮은 것만</button></div><div class="lk-list">${L.map(row).join('')}</div>` : '<p class="hint">아직 사진이 없습니다 — 원고 편집기 위 「🖼 사진」 단추나 쪽 위에 끌어다 놓기로 넣습니다.</p>'}
+          ${unused.length ? `<p class="hint">원고에서 빠진 사진 ${unused.length}장은 책에 보이지 않습니다(파일 크기만 차지) — 원고 편집기에서 다시 넣거나 그대로 두세요.</p>` : ''}
+          <p class="hint">인쇄용 사진은 <b>300ppi</b>가 좋고 150ppi보다 낮으면 흐립니다 — 낮으면 더 큰 원본으로 「바꾸기」 하거나 사진을 작게 넣으세요 (인디자인 「링크」·쿽 「사용 현황」).</p></div></section>
+        <button type="button" class="btn full bk-next" data-bktab="check">다음: 점검 →</button>`;
+      let low = 0, done = 0; const sum = () => { const s = body.querySelector('#lkSum'); if (s) s.innerHTML = `사진 ${L.length}장${low ? ` · <b style="color:#c0392b">흐린 것 ${low}장</b>` : done === L.filter(x => !x.qr).length && L.length ? ' · 모두 선명' : ''}`; };
+      L.forEach((x, k) => { if (x.qr) return; const im = new Image(); im.onload = () => { const dpi = Math.round(im.naturalWidth / ((x.el.w * (x.el.zoom || 1)) / 25.4)), r = body.querySelector(`[data-lk="${k}"]`); done++; if (dpi < 150) low++; if (r) { r.dataset.ppi = dpi; r.classList.toggle('low', dpi < 150); r.classList.toggle('mid', dpi >= 150 && dpi < 250); const s = r.querySelector('.lk-ppi'); if (s) s.textContent = `${dpi}ppi ${dpi < 150 ? '🔴 흐림' : dpi < 250 ? '🟡 괜찮음' : '🟢 선명'}`; } sum(); }; im.onerror = () => { const r = body.querySelector(`[data-lk="${k}"] .lk-ppi`); if (r) r.textContent = '⚠️ 사진을 못 읽음'; }; im.src = A.imgUrl(x.el) || ''; });
+      body.onclick = async e => {
+        const f = e.target.closest('[data-lkf]'); if (f) { body.querySelectorAll('[data-lkf]').forEach(b => b.setAttribute('aria-pressed', String(b === f))); body.querySelectorAll('.lk-row').forEach(r => { r.hidden = f.dataset.lkf === 'low' && !r.classList.contains('low'); }); return; }
+        const go = e.target.closest('[data-lkgo]'); if (go) { const x = L[Number(go.dataset.lkgo)]; A.goto(x.i); setTimeout(() => A.selectIds([x.el.id]), 30); return; }
+        const rp = e.target.closest('[data-lkrep]'); if (rp) { const x = L[Number(rp.dataset.lkrep)]; const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+          inp.onchange = async () => { const fl = inp.files && inp.files[0]; if (!fl || !/^image\//.test(fl.type)) return; const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(fl); }); const src = A.addAsset(url);
+            if (x.ref && bim[x.ref]) { bim[x.ref] = Object.assign({}, bim[x.ref], { src, name: fl.name }); delete bim[x.ref].ar; await flow({ quiet: true }); }
+            else { const el = d.pages[x.i] && d.pages[x.i].els.find(z => z.id === x.el.id); if (el) { el.src = src; el.name = fl.name.replace(/\.[^.]+$/, ''); } A.commit(); A.renderCanvas(); }
+            pfCache = null; A.toast(`사진을 「${fl.name}」(으)로 바꿨습니다 — 되돌리기 Ctrl+Z`); A.renderSide(); };
+          inp.click(); return; }
+        const bt = e.target.closest('[data-bktab]'); if (bt) { A.bookTab(bt.dataset.bktab); return; }
+      };
+    }
+
+    /* ③ 번호 매기기 — 앞부분 로마 숫자 */
+    const roman = n => { let s = '', v = Math.max(1, Math.min(3999, n | 0)); [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']].forEach(([k, r]) => { while (v >= k) { s += r; v -= k; } }); return s; };
+
+    /* ⑤ 책 색 견본 */
+    const BOOK_SW = [['#000000', '먹 1도 (검정) — 흑백 인쇄·가장 싼 인쇄'], ['#1E2B5A', '나라차 남색'], ['#7A1F2B', '자주'], ['#2F5D3A', '숲 초록'], ['#0F5132', '진초록'], ['#2F6FB3', '파랑'], ['#E07A2E', '주황'], ['#8A4B1F', '갈색']];
+    function applyBookColor(c) { const d = A.doc, S = ps(); d.bstyles = d.bstyles || {}; const set = (k, o) => { d.bstyles[k] = Object.assign({}, S[k] || {}, d.bstyles[k] || {}, o); };
+      ['part', 'h1', 'h2', 'tocPart', 'ixHead'].forEach(k => set(k, { color: c })); set('h1', { color: c, accent: c === '#000000' ? undefined : c }); if (c === '#000000') delete d.bstyles.h1.accent; d.book.color9 = c; }
+
+    /* ④ 전자책 EPUB (리플로우) — 무압축 ZIP을 직접 만듦(외부 라이브러리 없이, 인터넷 없이) */
+    function zipStore(files) {
+      const T = zipStore.t || (zipStore.t = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })());
+      const crc = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = T[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+      const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+      files.forEach(f => { const nm = enc.encode(f.name), data = f.data, c = crc(data), fl = f.name === 'mimetype' ? 0 : 0x0800, h = new DataView(new ArrayBuffer(30));
+        h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, fl, true); h.setUint16(8, 0, true); h.setUint16(10, 0, true); h.setUint16(12, 0x21, true); h.setUint32(14, c, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, nm.length, true); h.setUint16(28, 0, true);
+        parts.push(new Uint8Array(h.buffer), nm, data);
+        const ce = new DataView(new ArrayBuffer(46)); ce.setUint32(0, 0x02014b50, true); ce.setUint16(4, 20, true); ce.setUint16(6, 20, true); ce.setUint16(8, fl, true); ce.setUint16(10, 0, true); ce.setUint16(12, 0, true); ce.setUint16(14, 0x21, true); ce.setUint32(16, c, true); ce.setUint32(20, data.length, true); ce.setUint32(24, data.length, true); ce.setUint16(28, nm.length, true); ce.setUint32(42, off, true);
+        cen.push(new Uint8Array(ce.buffer), nm); off += 30 + nm.length + data.length; });
+      const cl = cen.reduce((a, u) => a + u.length, 0), e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cl, true); e.setUint32(16, off, true);
+      return new Blob([...parts, ...cen, new Uint8Array(e.buffer)], { type: 'application/epub+zip' });
+    }
+    async function exportEpub(opt) {
+      opt = opt || {}; const d = A.doc, B = B_(), S = ps(), bim = d.bimgs || {}; if (stale()) await flow({ quiet: true });
+      const paras = parse(d.bstory.md), enc = new TextEncoder(), files = [], add = (name, s) => files.push({ name, data: typeof s === 'string' ? enc.encode(s) : s });
+      const x = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const title = B.title || d.name || '책', author = B.author || '', lv = Number(B.tocLevel || 2);
+      A.setStatus('전자책(EPUB)을 만드는 중…');
+      const chs = []; let ch = null, tbl = null, partN = 0, chapN = 0;
+      const newCh = (t, kind) => { ch = { t, kind, html: [], notes: [], heads: [], id: 'c' + String(chs.length + 1).padStart(3, '0') }; chs.push(ch); };
+      const runs = rs => (rs || []).map(r => { if (r.fn) { const k = ch.notes.length + 1; ch.notes.push(r.fn); return `<a epub:type="noteref" href="#fn${k}" id="fr${k}" class="nref">${k}</a>`; } return r.b ? `<b>${x(r.t)}</b>` : x(r.t); }).join('');
+      const closeTbl = () => { if (tbl) { ch.html.push(tbl.s + '</table>'); tbl = null; } };
+      const imgs = new Map(); const imgOf = async ref => { if (imgs.has(ref)) return imgs.get(ref); const I = bim[ref]; let v = null; if (I && I.src) { try { const u = A.imgUrl({ type: 'image', src: I.src }); const bl = await (await fetch(u)).blob(); const mt = /png|jpeg|jpg|gif|webp|svg/.test(bl.type) ? bl.type.replace('jpg', 'jpeg') : 'image/jpeg', ext = { 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg' }[mt] || 'jpg'; v = { f: `images/${ref}.${ext}`, mt, data: new Uint8Array(await bl.arrayBuffer()) }; } catch (er) { console.warn('전자책 사진', ref, er); } } imgs.set(ref, v); return v; };
+      for (const p of paras) {
+        if (p.st !== 'trow') closeTbl();
+        if (p.st === 'part') { const no = p.partNo === false ? '' : `제${++partN}부`; newCh((no ? no + ' ' : '') + p.plain, 'part'); ch.html.push(`<section class="part" epub:type="part"><h1 class="part">${no ? `<span class="no">${no}</span>` : ''}${runs(p.runs)}</h1></section>`); continue; }
+        if (p.st === 'h1') { const no = B.chapNum === true && p.chapNo !== false && !/^\s*(제\s*\d+\s*[장부편]|\d+\s*(장|\.)\s)/.test(p.plain || '') ? `제${++chapN}장` : ''; newCh((no ? no + ' ' : '') + p.plain, 'ch'); ch.html.push(`<h1 id="${ch.id}h">${no ? `<span class="no">${no}</span>` : ''}${runs(p.runs)}</h1>`); continue; }
+        if (!ch) newCh(title, 'front');
+        if (p.st === 'h2' || p.st === 'h3') { const id = `${ch.id}s${ch.heads.length + 1}`; if (p.st === 'h2' || lv >= 3) ch.heads.push({ id, t: p.plain, st: p.st }); ch.html.push(`<${p.st} id="${id}">${runs(p.runs)}</${p.st}>`); continue; }
+        if (p.st === 'break') continue;
+        if (p.st === 'img') { const fig = []; for (let j = 0; j < (p.refs || [p.ref]).length; j++) { const ref = (p.refs || [p.ref])[j], v = await imgOf(ref), cap = (p.caps || [])[j] || ''; if (v) fig.push(`<figure><img src="${v.f}" alt="${x(cap || '사진')}"/>${cap ? `<figcaption>${x(cap)}</figcaption>` : ''}</figure>`); } if (fig.length) ch.html.push(fig.length > 1 ? `<div class="row">${fig.join('')}</div>` : fig[0]); continue; }
+        if (p.st === 'trow') { if (!tbl || tbl.n !== p.tbl) { closeTbl(); tbl = { s: '<table>', n: p.tbl }; }
+          const tag = p.head ? 'th' : 'td'; tbl.s += '<tr>' + p.cells.map((c, j) => (p.mg || [])[j] ? '' : `<${tag}>${runs(c)}</${tag}>`).join('') + '</tr>'; continue; }
+        const cls = { quote: 'q', list: 'li', center: 'c', small: 's', tip: 'tip', warn: 'warn', byline: 'by' }[p.st] || '';
+        ch.html.push(p.st === 'quote' ? `<blockquote><p>${runs(p.runs)}</p></blockquote>` : `<p${cls ? ` class="${cls}"` : ''}>${runs(p.runs)}</p>`);
+      }
+      closeTbl();
+      if (!chs.length) newCh(title, 'front');
+      /* 판권 (책 맨 끝 판권 쪽의 글) */
+      const back = d.pages.find(p => p.back); if (back) { const t = back.els.filter(e => e.type === 'text' && !e.hidden).map(e => String(e.text || '').trim()).filter(Boolean); if (t.length) { newCh('판권', 'back'); ch.html.push(`<section class="colophon" epub:type="colophon">${t.map(s => `<p>${x(s).replace(/\n/g, '<br/>')}</p>`).join('')}</section>`); } }
+      /* 표지 그림 (책 맨 앞 표지 쪽을 그림으로) */
+      let cover = null; const cp = d.pages.find(p => p.cover); if (cp && A.renderPageCanvas) { try { const cv = await A.renderPageCanvas(cp, 150); const bl = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.88)); if (bl) cover = new Uint8Array(await bl.arrayBuffer()); } catch (er) { console.warn('전자책 표지', er); } }
+      const H = (t, inner, type) => `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="ko" lang="ko"><head><meta charset="UTF-8"/><title>${x(t)}</title><link rel="stylesheet" type="text/css" href="style.css"/></head><body${type ? ` epub:type="${type}"` : ''}>${inner}</body></html>`;
+      const s9 = k => S[k] || S.body, col = k => (s9(k).color || '#000000');
+      const css = `@charset "UTF-8";\nbody{font-family:"${s9('body').font}",serif;line-height:${Math.max(1.5, Math.min(2, s9('body').lh || 1.7))};margin:0 4%;word-break:keep-all;overflow-wrap:break-word;color:#000}\np{margin:0;text-indent:${s9('body').indent ? '1em' : '0'};text-align:${s9('body').align === 'justify' ? 'justify' : 'left'}}\nh1,h2,h3{font-family:"${s9('h1').font}",sans-serif;line-height:1.35;page-break-after:avoid;break-after:avoid}\nh1{font-size:1.55em;color:${col('h1')};margin:2.2em 0 1.4em}\nh1 .no,h1.part .no{display:block;font-size:.55em;letter-spacing:.12em;color:${s9('h1').accent || col('h1')};margin-bottom:.4em}\nh1.part{text-align:center;margin-top:35%;color:${col('part')}}\nh2{font-size:1.2em;color:${col('h2')};margin:1.8em 0 .6em}\nh3{font-size:1.05em;color:${col('h3')};margin:1.2em 0 .4em}\nh1+p,h2+p,h3+p,figure+p,table+p{text-indent:0}\np.c{text-align:center;text-indent:0;margin:.6em 0}\np.s{font-size:.85em;text-indent:0;margin:.3em 0}\np.li{text-indent:-1em;padding-left:1em}\np.by{text-align:right;text-indent:0;margin:.6em 0;color:#333}\np.tip,p.warn{text-indent:0;margin:1em 0;padding:.7em .9em;border-left:4px solid ${s9('tip').barColor || '#2F6FB3'};background:${s9('tip').bg || '#EEF4FB'}}\np.warn{border-color:${s9('warn').barColor || '#C0392B'};background:${s9('warn').bg || '#FDF1EC'}}\nblockquote{margin:1em 1.5em;color:#333}\nblockquote p{text-indent:0}\nfigure{margin:1.2em 0;text-align:center;page-break-inside:avoid}\nfigure img{max-width:100%;height:auto}\nfigcaption{font-size:.85em;color:#444;margin-top:.4em}\n.row{display:flex;gap:.5em}.row figure{flex:1}\ntable{border-collapse:collapse;width:100%;margin:1em 0;font-size:.9em;border-top:2px solid #333;border-bottom:2px solid #333}\nth,td{border-bottom:1px solid #bbb;padding:.35em .5em;text-align:left;vertical-align:top}\nth{background:${s9('table').bg || '#EEF1F5'}}\na.nref{font-size:.7em;vertical-align:super;line-height:0;text-decoration:none}\nsection.notes{margin-top:2.5em;border-top:1px solid #999;padding-top:.6em;font-size:.85em}\nsection.notes p{text-indent:0;margin:.2em 0}\n.colophon{margin-top:40%;font-size:.85em}.colophon p{text-indent:0;margin:.3em 0}\n.cover{margin:0;padding:0;text-align:center}.cover img{max-width:100%;max-height:100%}\nnav ol{list-style:none;padding-left:0}nav ol ol{padding-left:1.2em}nav li{margin:.35em 0}nav a{text-decoration:none;color:#000}`;
+      add('mimetype', 'application/epub+zip');
+      add('META-INF/container.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>');
+      add('OEBPS/style.css', css);
+      if (cover) { add('OEBPS/images/cover.jpg', cover); add('OEBPS/cover.xhtml', H(title, `<div class="cover"><img src="images/cover.jpg" alt="${x(title)} 표지"/></div>`, 'cover')); }
+      chs.forEach(c => { const notes = c.notes.length ? `<section class="notes" epub:type="footnotes">${c.notes.map((t, k) => `<aside epub:type="footnote" id="fn${k + 1}"><p><a href="#fr${k + 1}">${k + 1})</a> ${x(t)}</p></aside>`).join('')}</section>` : ''; add(`OEBPS/${c.id}.xhtml`, H(c.t, c.html.join('\n') + notes, c.kind === 'back' ? 'backmatter' : c.kind === 'front' ? 'frontmatter' : 'bodymatter')); });
+      for (const v of imgs.values()) if (v) add('OEBPS/' + v.f, v.data);
+      const tocItems = chs.filter(c => c.kind !== 'front' || chs.length === 1).map(c => `<li><a href="${c.id}.xhtml">${x(c.t)}</a>${c.heads.length && lv >= 2 ? `<ol>${c.heads.map(h => `<li><a href="${c.id}.xhtml#${h.id}">${x(h.t)}</a></li>`).join('')}</ol>` : ''}</li>`).join('');
+      add('OEBPS/nav.xhtml', H(B.tocTitle || '차례', `<nav epub:type="toc" id="toc"><h1>${x(B.tocTitle || '차례')}</h1><ol>${tocItems}</ol></nav>`));
+      const uuid = d.book.epubId || (d.book.epubId = (crypto.randomUUID ? crypto.randomUUID() : 'nc-' + Date.now().toString(36) + Math.random().toString(36).slice(2)));
+      let np = 0; const navPts = chs.map(c => `<navPoint id="n${++np}" playOrder="${np}"><navLabel><text>${x(c.t)}</text></navLabel><content src="${c.id}.xhtml"/></navPoint>`).join('');
+      add('OEBPS/toc.ncx', `<?xml version="1.0" encoding="UTF-8"?>\n<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="urn:uuid:${uuid}"/></head><docTitle><text>${x(title)}</text></docTitle><navMap>${navPts}</navMap></ncx>`);
+      const mod = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+      const man = [`<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>`, `<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>`, `<item id="css" href="style.css" media-type="text/css"/>`]
+        .concat(cover ? [`<item id="cvimg" href="images/cover.jpg" media-type="image/jpeg" properties="cover-image"/>`, `<item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/>`] : [])
+        .concat(chs.map(c => `<item id="${c.id}" href="${c.id}.xhtml" media-type="application/xhtml+xml"/>`))
+        .concat([...imgs.entries()].filter(([, v]) => v).map(([r, v]) => `<item id="im_${r}" href="${v.f}" media-type="${v.mt}"/>`));
+      const spine = (cover ? ['<itemref idref="cover" linear="yes"/>'] : []).concat(['<itemref idref="nav"/>']).concat(chs.map(c => `<itemref idref="${c.id}"/>`));
+      add('OEBPS/content.opf', `<?xml version="1.0" encoding="UTF-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid" xml:lang="ko"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">urn:uuid:${uuid}</dc:identifier><dc:title>${x(title)}</dc:title>${author ? `<dc:creator>${x(author)}</dc:creator>` : ''}<dc:language>ko</dc:language><meta property="dcterms:modified">${mod}</meta>${cover ? '<meta name="cover" content="cvimg"/>' : ''}</metadata><manifest>${man.join('')}</manifest><spine toc="ncx">${spine.join('')}</spine></package>`);
+      const blob = zipStore(files); A.setStatus('');
+      if (opt.blobOnly) return blob;
+      const nm = `${String(title).replace(/[\\/:*?"<>|]+/g, ' ').trim() || '책'}.epub`; A.saveBlob(blob, nm);
+      A.toast(`전자책 「${nm}」을 저장했습니다 — 장 ${chs.filter(c => c.kind === 'ch').length}개 · 사진 ${[...imgs.values()].filter(Boolean).length}장 · 글꼴은 넣지 않아 휴대폰·전자책 앱의 글꼴로 보입니다`);
+      return blob;
     }
     function tplPanel(body) {
       const d = A.doc, cv = !!d.bookCover, bk = isBook() && !cv, B = bk ? B_() : {}, ac = (KINDS[(d.book && d.book.kind) || 'general'] || {}).accent;
@@ -1387,6 +1573,6 @@
 [가운데] **오늘도 한 걸음, 내일도 한 걸음.**
 [작은글] 이 책의 예시 글은 「원고 → 원고 편집기」에서 지우고 직접 쓴 원고로 바꾸어 쓰세요.`;
 
-    return { kinds: () => Object.entries(KINDS).map(([k, v]) => [k, v.name, v.sub, v.trim]), convertDoc, pfBad: () => pfCache ? pfCache.filter(x => x.lv === 'bad').length : null, printMsg, coverOverlay, coverSnapX, interiorN, renderSide, openNewBook, openStory, flow, masterHTML, onFrameDbl, isBook, stale, parse, preflight, htmlToMd, sanitize, makeBook, afterCommit };
+    return { exportEpub, findPanel, linksPanel, kinds: () => Object.entries(KINDS).map(([k, v]) => [k, v.name, v.sub, v.trim]), convertDoc, pfBad: () => pfCache ? pfCache.filter(x => x.lv === 'bad').length : null, printMsg, coverOverlay, coverSnapX, interiorN, renderSide, openNewBook, openStory, flow, masterHTML, onFrameDbl, isBook, stale, parse, preflight, htmlToMd, sanitize, makeBook, afterCommit };
   };
 })();
