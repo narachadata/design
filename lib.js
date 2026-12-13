@@ -27,13 +27,40 @@ NC.lib = (function () {
       // 템플릿 미리보기에 쓰이는 그림
       const walk = v => { if (typeof v === 'string' && v.startsWith('lib:')) want.add(v.slice(4)); else if (v && typeof v === 'object') Object.values(v).forEach(walk); };
       st.data.templates.forEach(t => walk(t.pages));
-      await pool([...want], 8, async p => { if (st.urls[p]) return; try { st.urls[p] = URL.createObjectURL(await blob(p)); } catch (e) {} });
+      const miss = new Set();
+      await pool([...want], 8, async p => { if (st.urls[p]) return; try { st.urls[p] = URL.createObjectURL(await blob(p)); } catch (e) { miss.add(p); } });
       await loadMine();
       await loadFonts();
       st.ready = true; st.listeners.forEach(f => { try { f(); } catch (e) {} });
+      if (miss.size) healThumbs(miss);
       return true;
     })();
     return st.loading;
+  }
+  /* 작은 그림(thumb/)이 없는 사진은 원본으로 다시 만들어 자료실에 채워 둠 (12/13 팀장님 「자료실 사진 썸네일이 모두 깨져」:
+     11/25 구글 로그인 저장으로 옮길 때 thumb 폴더가 1개만 옮겨져 사진 142장의 작은 그림이 비어 있었음) — 한 번 채우면 두 PC 모두 빨라짐 */
+  st.thumbL = [];
+  async function healThumbs(miss) {
+    const gen = st.data, list = st.data.items.filter(it => it.kind === 'photo' && miss.has(it.thumb) && it.file && it.file !== it.thumb);
+    if (!list.length) return; console.info('자료실 작은 그림 다시 만들기', list.length);
+    let done = 0, t = 0; const tell = (p, u) => st.thumbL.forEach(f => { try { f(p, u); } catch (e) {} });
+    await pool(list, 3, async it => {
+      if (st.data !== gen) return;  /* 그사이 자료실을 다시 읽음 */
+      try {
+        const f = await blob(it.file), u0 = URL.createObjectURL(f);
+        try {
+          const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u0; });
+          const k = Math.min(1, 360 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+          const g = c.getContext('2d'), png = /\.png$/i.test(it.thumb); if (!png) { g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); }
+          g.drawImage(img, 0, 0, c.width, c.height);
+          const b = await new Promise(r => c.toBlob(r, png ? 'image/png' : 'image/jpeg', 0.82)); if (!b || st.data !== gen) return;
+          st.urls[it.thumb] = URL.createObjectURL(b); tell(it.thumb, st.urls[it.thumb]); done++;
+          try { let d = st.dir; const parts = it.thumb.split('/'); for (const s of parts.slice(0, -1)) d = await d.getDirectoryHandle(s, { create: true }); await writeBlob(d, parts[parts.length - 1], b); t++; } catch (e) {}  /* 자료실에 저장 못 해도 이번엔 보이게 */
+        } finally { URL.revokeObjectURL(u0); }
+      } catch (e) {}
+    });
+    console.info(`자료실 작은 그림 ${done}장 다시 만듦 · ${t}장 자료실에 저장`);
   }
   // 화면 표시용 주소 (원본을 아직 안 읽었으면 작은 그림)
   function url(p) { return st.urls[p] || st.urls[st.thumbOf[p]] || ''; }
@@ -194,7 +221,7 @@ NC.lib = (function () {
     fonts() { return st.fonts || []; }, ensureFont, isLibFont: fam => !!fontInfo(fam),
     st, load, url, dataURL, materialize, reset, saveMine, removeMine, readOff, writeOff, removeItems, renameMine, loadMine, listBlocks, saveBlock, removeBlock,
     mine() { return st.mine || []; },
-    onReady(f) { st.listeners.push(f); },
+    onReady(f) { st.listeners.push(f); }, onThumb(f) { st.thumbL.push(f); },
     get ready() { return st.ready; },
     items(kind) { const base = st.ready ? st.data.items.filter(i => !kind || i.kind === kind) : []; return kind === 'element' || !kind ? (st.mine || []).concat(base) : base; },
     templates() { return st.ready ? st.data.templates : []; },
