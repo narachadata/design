@@ -1095,7 +1095,7 @@
       if (focus === 'links') { linksPanel(body); return; } /* 12/13 인디자인 링크 패널 */
       const B = B_(), S = ps(), S0 = S, lf = d.book.lastFlow || {}, pg = A.page(), st = stale();
       /* 책 공방 (12/13): 세로 메뉴 한 칸 = 한 패널. focus가 있으면 그 칸만 펼친 채(접이식 없이) 보여 줌 */
-      const FOC = focus ? ({ setup: ['setup'], story: ['story'], styles: ['styles', 'typo'], master: ['master'], toc: ['toc', 'fnix'], cover: ['cover'], check: ['check'], out: ['out'] }[focus] || ['story']) : null;
+      const FOC = focus ? ({ setup: ['setup'], story: ['story'], styles: ['styles', 'typo'], master: ['master'], toc: ['toc', 'fnix'], cover: ['cover'], check: ['check'], out: ['out', 'ebook'] }[focus] || ['story']) : null;
       const sec = FOC ? (id, title, inner, extra) => FOC.includes(id) ? `<section class="bk-sec2 bk-flat" data-sec="${id}"><h3 class="bk-fh">${title}${extra || ''}</h3><div class="bk-in">${inner}</div></section>` : '' : (id, title, inner, extra) => `<details class="bk-sec2" data-sec="${id}" ${open.has(id) ? 'open' : ''}><summary>${title}${extra || ''}</summary><div class="bk-in">${inner}</div></details>`;
       const N = (k, t, v, step, min) => `<label class="f"><span>${t}</span><input type="number" data-bb="${k}" value="${v}" step="${step || 1}" min="${min == null ? 0 : min}"></label>`;
       /* 여백 그림: 쪽 그림 둘레에 위·아래·안쪽·바깥쪽 칸 — 숫자를 바꾸면 그림의 글 자리가 바로 바뀜 */
@@ -1158,7 +1158,7 @@
         ${sec('cover', '📕 표지 펼침면 (인쇄소용 표지)', coverSecHTML())}
         ${sec('check', '✅ 점검 · 내보내기', `<button class="btn sm" data-bk="check">🔍 점검하기</button>${pf}
           ${FOC ? '' : `<div class="col" style="gap:6px;margin-top:10px"><button class="btn primary full" data-bk="pdf" title="낱쪽 PDF · 도련 3mm · 재단선 — 인쇄소에 보내는 파일">🖨 인쇄소용 PDF (도련 3mm·재단선)</button><button class="btn full" data-bk="spread">📖 펼침면으로 보기</button><button class="btn full" data-bk="booklet" title="집 프린터 — 양면 인쇄 후 반으로 접어 스테이플">🏠 집에서 중철 소책자 인쇄 PDF</button><button class="btn full" data-bk="copymsg" title="판형·쪽 수·제본·도련을 적은 글 — 문자·메일에 붙여 넣기">✉ 인쇄소에 보낼 말 복사</button></div>`}`)}
-        ${FOC ? sec('out', '🖨 인쇄소에 보내기', outHTML(B, nb, nw)) : ''}${FOC && NEXT[focus] ? `<button type="button" class="btn full bk-next" data-bktab="${NEXT[focus][0]}">다음: ${NEXT[focus][1]} →</button>` : ''}`;
+        ${FOC ? sec('out', '🖨 인쇄소에 보내기', outHTML(B, nb, nw)) : ''}${FOC ? sec('ebook', '📤 전자책 서점에 올리기', ebookHTML(B)) : ''}${FOC && NEXT[focus] ? `<button type="button" class="btn full bk-next" data-bktab="${NEXT[focus][0]}">다음: ${NEXT[focus][1]} →</button>` : ''}`;
       if (FOC && (focus === 'check' || focus === 'out') && !pfCache && !renderSide.busy) { renderSide.busy = true; preflight().then(r => { pfCache = r; }).catch(er => console.warn('점검', er)).finally(() => { renderSide.busy = false; A.renderSide(); }); } /* 점검·인쇄소 칸을 열면 저절로 살핌 */
       const applyPS = (k, f, v) => { if (!d.bstyles) d.bstyles = {}; const o = d.bstyles[k] = Object.assign({}, d.bstyles[k] || {}); let key = f; if (f === 'lhp') { key = 'lh'; v = v / 100; } if (f === 'lsp') { key = 'ls'; v = v / 100; } if (f === 'weight') v = Number(v); o[key] = v; flowSoon(80); };
       const applyBB = (k, v) => { if (k === 'tocLevel' || k === 'cols') v = Number(v); if (k === 'isbn' || k === 'addCode' || k === 'price') { v = String(v || '').trim(); setTimeout(() => A.renderSide(), 0); }
@@ -1187,6 +1187,8 @@
         const sw = e.target.closest('[data-bksw]'); if (sw) { applyBookColor(sw.dataset.bksw); await flow({ quiet: true }); A.toast('장·절 제목 색을 바꿨습니다 — 되돌리기 Ctrl+Z'); A.renderSide(); return; }
         const b = e.target.closest('[data-bk]'); if (!b) return; const k = b.dataset.bk;
         if (k === 'colophon') { fillColophon(); pfCache = null; return; }
+        if (k === 'ebpack') { b.disabled = true; try { await ebookPack(); } catch (er) { console.warn('등록 꾸러미', er); A.toast('등록 꾸러미를 만들지 못했습니다: ' + er.message, true); } finally { b.disabled = false; } return; }
+        if (k === 'ebcopy') { const t = ebookInfo(B_()); try { await navigator.clipboard.writeText(t); A.toast('책 정보 글을 복사했습니다 — 서점 등록 칸에 붙여 넣으세요'); } catch (er) { window.prompt('아래 글을 복사하세요', t); } return; }
         if (k === 'pdfmark') { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/pdf,.pdf'; inp.onchange = async () => { const f = inp.files && inp.files[0]; if (!f) return; b.disabled = true; try { await pdfBookmarks(f); } catch (er) { console.warn('책갈피', er); A.toast('책갈피를 넣지 못했습니다: ' + er.message, true); } finally { b.disabled = false; } }; inp.click(); return; }
         if (k === 'epub') { b.disabled = true; try { await exportEpub(); } catch (er) { console.warn('전자책', er); A.toast('전자책을 만들지 못했습니다: ' + er.message, true); } finally { b.disabled = false; } return; }
         if (k === 'openall' || k === 'closeall') { body.querySelectorAll('details.bk-sec2').forEach(dt => { if (k === 'openall') open.add(dt.dataset.sec); else open.delete(dt.dataset.sec); }); if (k === 'openall' && !pfCache) { try { pfCache = await preflight(); } catch (er) {} } A.renderSide(); return; } /* 모두 펼치기·모두 접기 (팀장님 11/23) */
@@ -1206,6 +1208,7 @@
         if (t.dataset.pgm) { A.page().noMaster = t.checked; A.commit(); A.renderCanvas(); return; }
         if (t.dataset.bcv) { const k = t.dataset.bcv, cv = d.book.cv = Object.assign({ paper: 'mojo80', thick: 0.1, flap: 0, spineFix: 0 }, d.book.cv || {}); let v = t.type === 'number' ? Number(t.value) : t.value; cv[k] = v; if (k === 'paper') { const p = PAPERS.find(q => q[0] === v); if (p && p[2]) cv.thick = p[2]; } A.commit(); open.add('cover'); A.renderSide(); return; }
         if (t.dataset.ps) { const [k, f] = t.dataset.ps.split('.'); applyPS(k, f, t.type === 'number' ? Number(t.value) : t.value); return; }
+        if (t.dataset.beb) { const d0 = A.doc; d0.book.eb = Object.assign({}, d0.book.eb || {}, { [t.dataset.beb]: String(t.value || '').trim() }); A.commit(); A.renderSide(); return; }
         if (t.dataset.bb) { const k = t.dataset.bb; let v = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Number(t.value) : t.value; if (t.type === 'number' && t.value === '') return; applyBB(k, v); }
       };
       body.oninput = e => { const t = e.target; if (t.dataset && t.dataset.bb && t.dataset.bb.startsWith('mg.') && t.value !== '') { const m = Object.assign({}, B.mg); body.querySelectorAll('[data-bb^="mg."]').forEach(x => { if (x.value !== '') m[x.dataset.bb.slice(3)] = Number(x.value); }); const box = body.querySelector('.bk-mgsvg'); if (box) box.innerHTML = mgSvg(m); } }; /* 여백 숫자를 쓰는 동안 그림이 바로 바뀜 */
@@ -1489,6 +1492,52 @@
       A.saveBlob(blob, nm); A.toast(`책갈피 ${cnt(tree)}개를 넣은 PDF를 내려받았습니다 — ${nm}`);
       return { n: cnt(tree), tree };
     }
+    /* 12/14 전자책 서점에 올리기 — 밀리의서재·교보·리디·구글 등은 공개 등록 통로(API)가 없고 계약·심사가 있어 「바로 등록」은 못 함.
+       대신 서점·유통사 등록 칸에 그대로 쓰는 「등록 꾸러미」(EPUB·큰 표지·책 정보·차례·서점별 안내)를 한 번에 만듦 */
+    const EB_CATS = ['취미·스포츠', '건강·운동', '자기계발', '교육·학습', '어린이', '청소년', '부모·자녀 교육', '에세이', '인문', '경제·경영', '종교', '시', '소설', '여행', '기타'];
+    function ebookChecks(B) { const E = B.eb || {}, d = A.doc, ib = isbnCheck(E.isbn), hd = ((d.book.lastFlow || {}).hd || []).filter(h => h.st !== 'h2').length;
+      return [[!!d.pages.find(p => p.cover), '표지 쪽', '표지 쪽이 없습니다 — 책 맨 앞에 표지 쪽을 넣으세요'], [!!B.author, `지은이 ${esc(B.author || '')}`, '지은이를 넣으세요 (책 정보)'],
+        [ib.ok, '전자책 ISBN 맞음', E.isbn ? 'ISBN이 맞지 않습니다 — ' + ib.msg : '전자책 ISBN 없음 — 종이책과 <b>따로</b> 받습니다 (유통사가 대신 받아 주기도 함 · 비워도 꾸러미는 만들어짐)', !E.isbn],
+        [String(E.desc || '').trim().length >= 100, `책 소개 ${String(E.desc || '').trim().length}자`, `책 소개가 ${String(E.desc || '').trim().length}자 — 서점은 보통 100자 이상(3~10줄)을 받습니다`], [hd > 0, `차례 ${hd}개`, '원고에 장 제목이 없습니다'], [!!E.cat, `분류 ${esc(E.cat || '')}`, '분류를 고르세요']]; }
+    function ebookHTML(B) {
+      const E = B.eb || {}, ck = ebookChecks(B), f = (k, lab, ph, ty) => `<label class="f"><span>${lab}</span><input type="text" data-beb="${k}" value="${esc(E[k] || '')}" placeholder="${ph || ''}"${ty ? ` inputmode="${ty}"` : ''}></label>`;
+      const ta = (k, lab, ph, r) => `<label class="f" style="grid-column:1/-1"><span>${lab}</span><textarea data-beb="${k}" rows="${r}" placeholder="${ph}">${esc(E[k] || '')}</textarea></label>`;
+      const card = (t, d2, link) => `<li><b>${t}</b><small>${d2}</small>${link ? `<a class="btn sm" href="${link}" target="_blank" rel="noopener">누리집 열기 ↗</a>` : ''}</li>`;
+      return `<p class="hint" style="margin-top:0">밀리의서재·교보·리디·구글 같은 전자책 서점은 계약·심사를 거쳐 서점 누리집에서 직접 올려야 해서, 이 공방에서 <b>바로 등록하는 통로는 없습니다</b>. 대신 등록 칸에 그대로 옮겨 쓸 <b>등록 꾸러미</b>를 한 번에 만들어 드립니다.</p>
+        <div class="grid2">${f('isbn', '전자책 ISBN (종이책과 다름)', '979-11-…', 'numeric')}${f('price', '전자책 정가 (원)', '9000', 'numeric')}
+        <label class="f"><span>분류</span><select data-beb="cat"><option value="">고르기</option>${EB_CATS.map(c => `<option ${E.cat === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label>${f('kw', '키워드 (쉼표로)', '태권도, 품새, 수련')}
+        ${ta('desc', '책 소개 (서점 상세 쪽에 나옴 · 3~10줄)', '누가 읽는 책인지, 무엇을 배우는지, 어떤 마음으로 만들었는지', 4)}${ta('bio', '지은이 소개', '수련 경력 · 하는 일 · 이 책을 쓴 까닭', 2)}</div>
+        <ul class="eb-ck">${ck.map(([ok, good, bad, soft]) => `<li class="${ok ? 'ok' : soft ? 'soft' : 'no'}">${ok ? '✅ ' + good : (soft ? 'ℹ️ ' : '⚠️ ') + bad}</li>`).join('')}</ul>
+        <div class="col" style="gap:6px"><button class="btn primary full" data-bk="ebpack" title="book.epub(전자책) · cover.jpg(표지, 세로 2400픽셀) · book-info.txt(제목·지은이·ISBN·정가·분류·소개·차례) · how-to-upload.txt(서점별 등록 안내) — 파일 이름은 윈도우에서 깨지지 않게 영어로">📦 등록 꾸러미 내려받기</button><button class="btn full" data-bk="ebcopy">📋 책 정보 글 복사 (등록 칸에 붙이기)</button></div>
+        <p class="hint" style="margin:10px 0 4px"><b>어디에 올리나요?</b> (서점마다 조건이 바뀔 수 있어요 — 올리기 전에 그 누리집 안내를 꼭 확인)</p>
+        <ul class="eb-plat">${card('유페이퍼 — 여러 서점에 한 번에', '개인도 가입해 EPUB을 올리고 교보·예스24·알라딘·밀리의서재·리디 등에 판매 신청 (서점마다 심사) · 전자책 ISBN 발급도 도와줌 — 「유페이퍼」를 검색해 들어가세요')}
+          ${card('밀리의서재', '직접 넣으려면 누리집 맨 아래 「콘텐츠 제휴 문의」로 입점 문의 → 계약(사업자등록증·통장 사본) → 파트너 센터에 책 정보·EPUB 올리기. 사업자가 없으면 유통사(유페이퍼 등)를 거치는 길이 쉬움', 'https://www.millie.co.kr')}
+          ${card('교보문고', '개인 전자책은 교보 퍼플과 제휴한 「이퍼플(ePubple)」로 — 교보문고 누리집 POD 공지 참고')}
+          ${card('구글 플레이 북', '파트너 센터에 가입해 EPUB(표지 포함·epubcheck 통과)을 올림 · 해외 판매도', 'https://play.google.com/books/publish/')}</ul>`;
+    }
+    function ebookInfo(B, coverPx) {
+      const d = A.doc, E = B.eb || {}, pr = priceOf(E.price), hd = (d.book.lastFlow || {}).hd || [], dt = new Date();
+      const toc = hd.filter(h => h.st !== 'h3').map(h => (h.st === 'h2' ? '    ' : h.st === 'h1' ? '  ' : '') + ((h.no ? h.no + ' ' : '') + h.t).trim());
+      return [`[전자책 등록 정보] — 서점·유통사 등록 칸에 그대로 옮겨 쓰세요 (${dt.getFullYear()}-${dt.getMonth() + 1}-${dt.getDate()} 나라차 디자인 공방)`, '',
+        `제목: ${B.title || d.name || ''}`, `지은이: ${B.author || ''}`, `펴낸 곳: ${B.publisher || '나라차태권도'}`, B.publisherRep ? `펴낸이: ${B.publisherRep}` : null, `전자책 ISBN: ${E.isbn || '(아직 없음 — 유통사에서 받거나 국립중앙도서관 ISBN 서지정보유통지원시스템에서 신청)'}`,
+        B.isbn ? `종이책 ISBN: ${B.isbn}` : null, `전자책 정가: ${pr ? wonOf(pr) : '(정하세요)'}`, priceOf(B.price) ? `종이책 정가: ${wonOf(priceOf(B.price))}` : null, `분류: ${E.cat || ''}`, `키워드: ${E.kw || ''}`, `언어: 한국어`, `쪽 수(종이책 기준): ${d.pages.length}쪽`,
+        `파일: book.epub (EPUB 3 · 글꼴은 읽는 앱의 글꼴) · cover.jpg (표지)${coverPx ? ` (${coverPx})` : ''}`, '', '[책 소개]', String(E.desc || '').trim() || '(쓰세요)', '', '[지은이 소개]', String(E.bio || '').trim() || '(쓰세요)', '', '[차례]', ...toc].filter(l => l != null).filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\r\n');
+    }
+    const EB_GUIDE = ['[전자책 서점에 올리는 순서] — 나라차 디자인 공방', '', '1. 이 꾸러미의 book.epub(전자책)를 휴대폰 전자책 앱(리디·교보·애플 북스·구글 플레이 북)으로 먼저 열어 보세요. 차례·사진·각주가 잘 나오는지.',
+      '2. 전자책 ISBN은 종이책과 따로입니다. 유통사가 대신 받아 주거나, 국립중앙도서관 「ISBN 서지정보유통지원시스템」에서 신청합니다(출판사 신고가 있어야 함).',
+      '3. 올릴 곳을 고릅니다.', '   · 유페이퍼: 개인 가입 → book.epub·cover.jpg(표지) 올리기 → book-info.txt(책 정보) 내용을 칸에 옮겨 쓰기 → 서점(교보·예스24·알라딘·밀리의서재·리디 등) 판매 신청. 서점마다 심사.',
+      '   · 밀리의서재 직접: 누리집 맨 아래 「콘텐츠 제휴 문의」 → 계약(사업자등록증·통장 사본) → 파트너 센터에 올리기.', '   · 교보문고: 퍼플과 제휴한 「이퍼플(ePubple)」 안내를 따르기.', '   · 구글 플레이 북: 파트너 센터 가입 → 책 추가 → EPUB·표지 올리기 → 가격·판매 지역.',
+      '4. 심사가 끝나면 서점에 보입니다(며칠~몇 주). 고칠 것이 생기면 공방에서 고친 뒤 꾸러미를 다시 만들어 「파일 교체」로 올립니다.', '', '※ 서점 조건(수수료·정산·심사)은 바뀔 수 있으니 올리기 전에 그 누리집 안내를 꼭 확인하세요.'].join('\r\n');
+    async function ebookPack(opt) {
+      const d = A.doc, B = B_(); if (stale()) await flow({ quiet: true });
+      const enc = new TextEncoder(), files = [], title = String(B.title || d.name || '책').replace(/[\\/:*?"<>|]+/g, ' ').trim() || '책';
+      const ep = await exportEpub({ blobOnly: true }); files.push({ name: 'book.epub', data: new Uint8Array(await ep.arrayBuffer()) });
+      let px = ''; const cp = d.pages.find(p => p.cover);
+      if (cp && A.renderPageCanvas) { try { const cv = await A.renderPageCanvas(cp, Math.min(400, Math.max(150, Math.ceil(2400 / (d.h / 25.4))))); const bl = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.9)); if (bl) { files.push({ name: 'cover.jpg', data: new Uint8Array(await bl.arrayBuffer()) }); px = `${cv.width}×${cv.height}픽셀`; } } catch (er) { console.warn('표지 그림', er); } }
+      files.push({ name: 'book-info.txt', data: enc.encode('\ufeff' + ebookInfo(B, px)) }, { name: 'how-to-upload.txt', data: enc.encode('\ufeff' + EB_GUIDE) });
+      const blob = new Blob([zipStore(files)], { type: 'application/zip' }); if (opt && opt.blobOnly) return blob;
+      A.saveBlob(blob, `${title}_전자책_등록꾸러미.zip`); A.toast(`등록 꾸러미를 저장했습니다 — book.epub(전자책) · cover.jpg(표지${px ? ' ' + px : ''}) · book-info.txt(책 정보) · how-to-upload.txt(등록 안내)`); return blob;
+    }
     async function exportEpub(opt) {
       opt = opt || {}; const d = A.doc, B = B_(), S = ps(), bim = d.bimgs || {}; if (stale()) await flow({ quiet: true });
       const paras = parse(d.bstory.md), enc = new TextEncoder(), files = [], add = (name, s) => files.push({ name, data: typeof s === 'string' ? enc.encode(s) : s });
@@ -1521,7 +1570,7 @@
       /* 판권 (책 맨 끝 판권 쪽의 글) */
       const back = d.pages.find(p => p.back); if (back) { const t = back.els.filter(e => e.type === 'text' && !e.hidden).map(e => String(e.text || '').split('\n').filter(l => !/^\s*(주소|전화|이메일|누리집|홈페이지)\s*[:：]?\s*$/.test(l)).join('\n').trim()).filter(Boolean); /* 비워 둔 주소·전화 줄은 뺌 */ if (t.length) { newCh('판권', 'back'); ch.html.push(`<section class="colophon" epub:type="colophon">${t.map(s => `<p>${x(s).replace(/\n/g, '<br/>')}</p>`).join('')}</section>`); } }
       /* 표지 그림 (책 맨 앞 표지 쪽을 그림으로) */
-      let cover = null; const cp = d.pages.find(p => p.cover); if (cp && A.renderPageCanvas) { try { const cv = await A.renderPageCanvas(cp, 150); const bl = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.88)); if (bl) cover = new Uint8Array(await bl.arrayBuffer()); } catch (er) { console.warn('전자책 표지', er); } }
+      let cover = null; const cp = d.pages.find(p => p.cover); if (cp && A.renderPageCanvas) { try { const cv = await A.renderPageCanvas(cp, Math.min(400, Math.max(150, Math.ceil(2400 / (d.h / 25.4))))) /* 12/14 서점 표지 기준: 세로 2400픽셀쯤 */; const bl = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.88)); if (bl) cover = new Uint8Array(await bl.arrayBuffer()); } catch (er) { console.warn('전자책 표지', er); } }
       const H = (t, inner, type) => `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="ko" lang="ko"><head><meta charset="UTF-8"/><title>${x(t)}</title><link rel="stylesheet" type="text/css" href="style.css"/></head><body${type ? ` epub:type="${type}"` : ''}>${inner}</body></html>`;
       const s9 = k => S[k] || S.body, col = k => (s9(k).color || '#000000');
       const css = `@charset "UTF-8";\nbody{font-family:"${s9('body').font}",serif;line-height:${Math.max(1.5, Math.min(2, s9('body').lh || 1.7))};margin:0 4%;word-break:keep-all;overflow-wrap:break-word;color:#000}\np{margin:0;text-indent:${s9('body').indent ? '1em' : '0'};text-align:${s9('body').align === 'justify' ? 'justify' : 'left'}}\nh1,h2,h3{font-family:"${s9('h1').font}",sans-serif;line-height:1.35;page-break-after:avoid;break-after:avoid}\nh1{font-size:1.55em;color:${col('h1')};margin:2.2em 0 1.4em}\nh1 .no,h1.part .no{display:block;font-size:.55em;letter-spacing:.12em;color:${s9('h1').accent || col('h1')};margin-bottom:.4em}\nh1.part{text-align:center;margin-top:35%;color:${col('part')}}\nh2{font-size:1.2em;color:${col('h2')};margin:1.8em 0 .6em}\nh3{font-size:1.05em;color:${col('h3')};margin:1.2em 0 .4em}\nh1+p,h2+p,h3+p,figure+p,table+p{text-indent:0}\np.c{text-align:center;text-indent:0;margin:.6em 0}\np.s{font-size:.85em;text-indent:0;margin:.3em 0}\np.li{text-indent:-1em;padding-left:1em}\np.by{text-align:right;text-indent:0;margin:.6em 0;color:#333}\np.tip,p.warn{text-indent:0;margin:1em 0;padding:.7em .9em;border-left:4px solid ${s9('tip').barColor || '#2F6FB3'};background:${s9('tip').bg || '#EEF4FB'}}\np.warn{border-color:${s9('warn').barColor || '#C0392B'};background:${s9('warn').bg || '#FDF1EC'}}\nblockquote{margin:1em 1.5em;color:#333}\nblockquote p{text-indent:0}\nfigure{margin:1.2em 0;text-align:center;page-break-inside:avoid}\nfigure img{max-width:100%;height:auto}\nfigcaption{font-size:.85em;color:#444;margin-top:.4em}\n.row{display:flex;gap:.5em}.row figure{flex:1}\ntable{border-collapse:collapse;width:100%;margin:1em 0;font-size:.9em;border-top:2px solid #333;border-bottom:2px solid #333}\nth,td{border-bottom:1px solid #bbb;padding:.35em .5em;text-align:left;vertical-align:top}\nth{background:${s9('table').bg || '#EEF1F5'}}\nstrong.hl{color:${s9('h1').accent || (String(col('h1')).toUpperCase() !== '#000000' ? col('h1') : '#1E2B5A')}}\n.u{text-decoration:underline}\na.nref{font-size:.7em;vertical-align:super;line-height:0;text-decoration:none}\nsection.notes{margin-top:2.5em;border-top:1px solid #999;padding-top:.6em;font-size:.85em}\nsection.notes p{text-indent:0;margin:.2em 0}\n.colophon{margin-top:40%;font-size:.85em}.colophon p{text-indent:0;margin:.3em 0}\n.cover{margin:0;padding:0;text-align:center}.cover img{max-width:100%;max-height:100%}\nnav ol{list-style:none;padding-left:0}nav ol ol{padding-left:1.2em}nav li{margin:.35em 0}nav a{text-decoration:none;color:#000}`;
@@ -1533,7 +1582,7 @@
       for (const v of imgs.values()) if (v) add('OEBPS/' + v.f, v.data);
       const tocItems = chs.filter(c => c.kind !== 'front' || chs.length === 1).map(c => `<li><a href="${c.id}.xhtml">${x(c.t)}</a>${c.heads.length && lv >= 2 ? `<ol>${c.heads.map(h => `<li><a href="${c.id}.xhtml#${h.id}">${x(h.t)}</a></li>`).join('')}</ol>` : ''}</li>`).join('');
       add('OEBPS/nav.xhtml', H(B.tocTitle || '차례', `<nav epub:type="toc" id="toc"><h1>${x(B.tocTitle || '차례')}</h1><ol>${tocItems}</ol></nav>`));
-      const uuid = d.book.epubId || (d.book.epubId = (crypto.randomUUID ? crypto.randomUUID() : 'nc-' + Date.now().toString(36) + Math.random().toString(36).slice(2))), bookUid = isbnCheck(B_().isbn).ok ? 'urn:isbn:' + isbnCheck(B_().isbn).t : 'urn:uuid:' + uuid; /* 12/14 ISBN이 있으면 책 식별자 = ISBN (OPF·NCX 같게) */
+      const uuid = d.book.epubId || (d.book.epubId = (crypto.randomUUID ? crypto.randomUUID() : 'nc-' + Date.now().toString(36) + Math.random().toString(36).slice(2))), EB = B_().eb || {}, bookUid = isbnCheck(EB.isbn).ok ? 'urn:isbn:' + isbnCheck(EB.isbn).t : 'urn:uuid:' + uuid; /* 12/14 전자책 ISBN이 있으면 책 식별자 = 전자책 ISBN (종이책 ISBN과 다름 · OPF·NCX 같게) */
       let np = 0; const navPts = chs.map(c => `<navPoint id="n${++np}" playOrder="${np}"><navLabel><text>${x(c.t)}</text></navLabel><content src="${c.id}.xhtml"/></navPoint>`).join('');
       add('OEBPS/toc.ncx', `<?xml version="1.0" encoding="UTF-8"?>\n<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="${bookUid}"/></head><docTitle><text>${x(title)}</text></docTitle><navMap>${navPts}</navMap></ncx>`);
       const mod = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
@@ -1542,7 +1591,7 @@
         .concat(chs.map(c => `<item id="${c.id}" href="${c.id}.xhtml" media-type="application/xhtml+xml"/>`))
         .concat([...imgs.entries()].filter(([, v]) => v).map(([r, v]) => `<item id="im_${r}" href="${v.f}" media-type="${v.mt}"/>`));
       const spine = (cover ? ['<itemref idref="cover" linear="yes"/>'] : []).concat(['<itemref idref="nav"/>']).concat(chs.map(c => `<itemref idref="${c.id}"/>`));
-      add('OEBPS/content.opf', `<?xml version="1.0" encoding="UTF-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid" xml:lang="ko"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">${bookUid}</dc:identifier><dc:title>${x(title)}</dc:title>${author ? `<dc:creator>${x(author)}</dc:creator>` : ''}<dc:language>ko</dc:language><meta property="dcterms:modified">${mod}</meta>${cover ? '<meta name="cover" content="cvimg"/>' : ''}</metadata><manifest>${man.join('')}</manifest><spine toc="ncx">${spine.join('')}</spine></package>`);
+      add('OEBPS/content.opf', `<?xml version="1.0" encoding="UTF-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid" xml:lang="ko"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">${bookUid}</dc:identifier><dc:title>${x(title)}</dc:title>${author ? `<dc:creator>${x(author)}</dc:creator>` : ''}<dc:language>ko</dc:language><dc:publisher>${x(B_().publisher || '나라차태권도')}</dc:publisher>${String(EB.desc || '').trim() ? `<dc:description>${x(String(EB.desc).trim())}</dc:description>` : ''}${EB.cat ? `<dc:subject>${x(EB.cat)}</dc:subject>` : ''}${isbnCheck(B_().isbn).ok ? `<dc:source>urn:isbn:${isbnCheck(B_().isbn).t}</dc:source>` : ''}<meta property="dcterms:modified">${mod}</meta>${cover ? '<meta name="cover" content="cvimg"/>' : ''}</metadata><manifest>${man.join('')}</manifest><spine toc="ncx">${spine.join('')}</spine></package>`);
       const blob = zipStore(files); A.setStatus('');
       if (opt.blobOnly) return blob;
       const nm = `${String(title).replace(/[\\/:*?"<>|]+/g, ' ').trim() || '책'}.epub`; A.saveBlob(blob, nm);
@@ -1691,6 +1740,6 @@
 [가운데] **오늘도 한 걸음, 내일도 한 걸음.**
 [작은글] 이 책의 예시 글은 「원고 → 원고 편집기」에서 지우고 직접 쓴 원고로 바꾸어 쓰세요.`;
 
-    return { exportEpub, findPanel, linksPanel, pdfBookmarks, pdfMarkTree, isbnCheck, ean13SVG, fillColophon, barcodeOnCover, preflight, coverCheck, kinds: () => Object.entries(KINDS).map(([k, v]) => [k, v.name, v.sub, v.trim]), convertDoc, pfBad: () => pfCache ? pfCache.filter(x => x.lv === 'bad').length : null, printMsg, coverOverlay, coverSnapX, interiorN, renderSide, openNewBook, openStory, flow, masterHTML, onFrameDbl, isBook, stale, parse, preflight, htmlToMd, sanitize, makeBook, afterCommit };
+    return { exportEpub, findPanel, linksPanel, pdfBookmarks, pdfMarkTree, isbnCheck, ean13SVG, fillColophon, ebookPack, ebookInfo, ebookChecks, barcodeOnCover, preflight, coverCheck, kinds: () => Object.entries(KINDS).map(([k, v]) => [k, v.name, v.sub, v.trim]), convertDoc, pfBad: () => pfCache ? pfCache.filter(x => x.lv === 'bad').length : null, printMsg, coverOverlay, coverSnapX, interiorN, renderSide, openNewBook, openStory, flow, masterHTML, onFrameDbl, isBook, stale, parse, preflight, htmlToMd, sanitize, makeBook, afterCommit };
   };
 })();
