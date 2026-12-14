@@ -12,7 +12,19 @@ NC.pwa = (function () {
   let promptEv = null; const L = new Set();
   const emit = () => L.forEach(f => { try { f(); } catch (e) {} });
   if (ok && off) { navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {}); try { caches.delete(CACHE); } catch (e) {} }
-  else if (ok) window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(e => console.warn('서비스 워커 등록 실패', e)); });
+  else if (ok) window.addEventListener('load', () => {
+    const first = !navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').catch(e => console.warn('서비스 워커 등록 실패', e));
+    /* 처음 켜질 때: 이번에 이미 받은 프로그램 파일을 보관함에 바로 채움 — 안 그러면 두 번째 열기도 인터넷에서 다시 받음(실제 사이트 12.7초) */
+    if (first) navigator.serviceWorker.addEventListener('controllerchange', () => setTimeout(warm, 3000), { once: true });
+  });
+  async function warm() {
+    try {
+      const me = location.origin, urls = [...new Set(performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(me) && /\?v=|\/fonts\/|\/assets\//.test(u) && !/version\.json|nosw/.test(u)))];
+      const q = urls.slice(); await Promise.all([0, 1, 2].map(async () => { while (q.length) { try { await (await fetch(q.shift())).arrayBuffer(); } catch (e) {} } }));
+      const c = await caches.open(CACHE), r = await fetch('index.html?nosw=1', { cache: 'no-cache' }); if (r.ok) await c.put(new URL('index.html', location.href).href, r);
+    } catch (e) {}
+  }
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); promptEv = e; emit(); });
   window.addEventListener('appinstalled', () => { promptEv = null; try { localStorage.setItem('naracal-installed', '1'); } catch (e) {} emit(); });
   const standalone = () => { try { return matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: window-controls-overlay)').matches || navigator.standalone === true; } catch (e) { return false; } };
