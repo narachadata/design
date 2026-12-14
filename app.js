@@ -980,11 +980,12 @@ function renderThumbs() {
   pgSel = new Set([...pgSel].filter(i => i < doc.pages.length)); if (cur !== pgSelCur || !pgSel.size) { pgSel = new Set([cur]); pgSelCur = cur; pgAnchor = cur; }
   /* 11/26 성능 조: 고칠 때마다 쪽 전부를 다시 그려 200쪽이면 느린 PC에서 1초 가까이 멈추던 것 → 내용·문서 공통 설정·쪽 번호가 같은 쪽은 예전 썸네일을 그대로 씀 */
   const dsig = JSON.stringify([doc.w, doc.h, doc.bleed, doc.calendar, doc.holidays, doc.showHolidays, doc.book, doc.rules, doc.fonts && doc.fonts.length, Object.keys(doc.assets || {}).length, doc.pages.length]);
-  const old = new Map(); [...box.children].forEach(t => { if (t._pid) old.set(t._pid, t); });
+  /* 12/14 속도: 쪽을 넘길 때마다 쪽 패널을 새로 만들어(#thumbs가 빈 채) 200쪽 작은 그림을 모두 다시 그리던 것 → 지난번 그림을 문서 밖에도 기억해 두고 다시 씀 (200쪽 쪽 넘기기 200ms → 아래 숫자는 작업인계) */
+  const old = new Map(); [...(box.children.length ? box.children : renderThumbs.keep || [])].forEach(t => { if (t._pid) old.set(t._pid, t); });
   const vl9 = isVideoDoc() ? new Map(tlScenes().list.map(x => [x.pg.id, x])) : null, lab = (pg, i) => `<b>${pgNo(i)}</b><span>${esc(pg.label || '')}${vl9 && vl9.has(pg.id) && !vl9.get(pg.id).free ? ` <small>${vl9.get(pg.id).dur.toFixed(1)}초</small>` : ''}${pg.pgLock ? '<i class="tbadge" title="쪽 잠금 (오른쪽 버튼 → 잠금 풀기)">🔒</i>' : ''}${pg.dlOff ? '<i class="tbadge" title="숨긴 쪽: 다운로드·인쇄에서 빠짐">숨김</i>' : ''}</span>`;
   const out = doc.pages.map((pg, i) => { const key = dsig + '|' + i + '|' + JSON.stringify(pg); let t = old.get(pg.id); if (!t || t._key !== key) { const w = document.createElement('div'); w.innerHTML = `<button class="thumb" draggable="true" title="누르면 이 쪽으로 · Ctrl/⌘·Shift로 여러 쪽 고르기 · 끌어서 순서 바꾸기 · 오른쪽 버튼: 메뉴"><div class="tbox" style="height:${doc.h * MM * k}px">${sheetHTML(pg, 'thumb')}</div><div class="tlabel"></div></button>`; t = w.firstElementChild; t._key = key; t._pid = pg.id; const sh = t.querySelector('.tbox .sheet'); if (sh) sh.style.transform = `scale(${k})`; } old.delete(pg.id);
     t.dataset.i = i; t.className = `thumb${i === cur ? ' active' : ''}${pgSel.has(i) ? ' picked' : ''}${pg.dlOff ? ' dloff' : ''}`; const lh = lab(pg, i); if (t._lab !== lh) { t.querySelector('.tlabel').innerHTML = lh; t._lab = lh; } return t; });
-  box.replaceChildren(...out);
+  box.replaceChildren(...out); renderThumbs.keep = out;
   box.classList.toggle('bk2', isBookDoc() && doc.pages.length > 2); box.classList.toggle('facing', isBookDoc() && !!book().facing); /* 책: 쪽 목록을 두 장씩 (펼침면처럼 — 1쪽은 오른쪽) · 12/13 출판 전문가 */
   rescaleThumbs();  /* 실제 칸 너비로 다시 맞춤 (테두리·안쪽 여백만큼 오른쪽이 잘리던 것) */
   const info = $('#pgSelInfo'); if (info) info.textContent = pgSel.size > 1 ? `${pgSel.size}쪽 고름 — Ctrl+C 복사 · Ctrl+V 붙여넣기 · Delete 삭제` : '';
@@ -5924,7 +5925,7 @@ function renderManual() {
 function manZoom(im) { let z = $('#manZoom'); if (z) z.remove(); z = document.createElement('div'); z.id = 'manZoom'; z.innerHTML = `<div class="mzwrap">${im.innerHTML.replace('<span class="mzoom">🔍 크게</span>', '')}</div><button class="btn" data-mzc>닫기 (Esc)</button>`; $('#dlgManual').appendChild(z); const close = () => { z.remove(); document.removeEventListener('keydown', key, true); }; const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } }; document.addEventListener('keydown', key, true); z.onclick = close; }
 /* 매뉴얼의 '바로 해 보기' */
 function manualGo(g) { if (g === 'keys') { openManual('keys'); return; } const rail = k => { if (isVRail()) k = { video: 'v:media', tpl: 'v:tpl' }[k] || k; const b = $(`#rail [data-tab="${k}"]`); if (b) { b._fromCode = true; b.click(); } else { sideTab = k; renderRail(); renderSide(); } };
-  ({ tpl: () => rail('tpl'), aitools: () => rail('ai'), virtueTpl: () => { tplReset(); tplCat = 'virtue'; rail('tpl'); }, photo: () => rail('photo'), nara: () => rail('naracha'), elems: () => rail('elems'), video: () => rail('video'), settings: () => openSettings(), cert: () => naraGo('cert'), att: () => naraGo('att'), attPick: () => { naraGo('att'); openAttPick(); }, news: () => naraGo('news'), calendar: () => naraGo('calendar'), pages: () => rail('pages'), book: () => isBookDoc() ? bookTab('master') : goStudio('book'), bookedit: () => isBookDoc() ? bookTab('story') : goStudio('book'), bookout: () => isBookDoc() ? bookTab('out') : goStudio('book'), drive: () => openDrive(), import: () => openImport(), resize: () => openResize(), print: () => openPrint(), qr: () => openQr(), dday: () => openDday(), dojang: () => openDojang(), wizard: () => openWizard(doc.calendar.year || 2027), rules: () => openRules(), download: () => openDownload(), new: () => openNewDesign(), vkeys: () => tlKeysHelp(), aichat: () => { if (NC.aichat) NC.aichat.show(true); }, filemenu: () => $('#btnFileMenu').click() }[g] || (() => {}))(); }
+  ({ tpl: () => rail('tpl'), aitools: () => rail('ai'), virtueTpl: () => { tplReset(); tplCat = 'virtue'; rail('tpl'); }, photo: () => rail('photo'), nara: () => rail('naracha'), elems: () => rail('elems'), video: () => rail('video'), settings: () => openSettings(), backup: () => openBackup(), start: () => openAcctGuide(), about: () => openSettings('about'), cert: () => naraGo('cert'), att: () => naraGo('att'), attPick: () => { naraGo('att'); openAttPick(); }, news: () => naraGo('news'), calendar: () => naraGo('calendar'), pages: () => rail('pages'), book: () => isBookDoc() ? bookTab('master') : goStudio('book'), bookedit: () => isBookDoc() ? bookTab('story') : goStudio('book'), bookout: () => isBookDoc() ? bookTab('out') : goStudio('book'), drive: () => openDrive(), import: () => openImport(), resize: () => openResize(), print: () => openPrint(), qr: () => openQr(), dday: () => openDday(), dojang: () => openDojang(), wizard: () => openWizard(doc.calendar.year || 2027), rules: () => openRules(), download: () => openDownload(), new: () => openNewDesign(), vkeys: () => tlKeysHelp(), aichat: () => { if (NC.aichat) NC.aichat.show(true); }, filemenu: () => $('#btnFileMenu').click() }[g] || (() => {}))(); }
 /* ---- 설정 (세로 메뉴 맨 아래 ⚙): 여러 곳에 흩어져 있던 설정을 한곳에. 바꾸면 바로 적용되고 이 PC에 기억(일부는 동기화 폴더로 두 PC 같이) ---- */
 let setTab = (() => { try { return localStorage.getItem('naracal-settab') || 'view'; } catch (e) { return 'view'; } })(); /* 마지막으로 본 설정 칸 기억 */
 function openSettings(tab) {
@@ -5940,7 +5941,7 @@ const SET_TABS = [['view', '🖥', '화면 · 편집'], ['video', '🎬', '영�
 /* 설정 줄마다 그림(팀장님 11/23 「설정도 사용자 경험 고려해 고도화」 · UX 전문가 검토: 그림·지금 상태·찾기·마지막 칸 기억·줄 전체 누르기·처음대로 모으기) */
 /* 설정 아이콘: 이모지 대신 프로그램의 선 아이콘 (11/24 고급스럽게 2차 — 이모지는 PC마다 모양이 달라 어수선) */
 const SET_TAB_SVG = { view: 'i-fit', video: 'i-video', save: 'i-save', dojang: 'i-award', print: 'i-print', clean: 'i-clean', about: 'i-help' };
-const SET_SVG = { viewq: 'i-eye', guides: 'i-fit', rulers: 'i-ruler', smart: 'i-dist', snap: 'i-magnet', panels: 'i-spread', keys: 'i-text', pgm: 'i-tv', skim: 'i-eye', tlonly: 'i-video', vshare: 'i-upload', tlh: 'i-down', sync: 'i-cloud', versions: 'i-clock', local: 'i-pc', dojang: 'i-award', brandreset: 'i-theme', rules: 'i-cal', calendar: 'i-cal', print: 'i-print', ai: 'i-ai', recent: 'i-clean', blocks: 'i-elems', blocksdel: 'i-del', manual: 'i-book', help: 'i-help', vkeys: 'i-video', reload: 'i-refresh', resetall: 'i-undo', pc: 'i-pc' };
+const SET_SVG = { viewq: 'i-eye', guides: 'i-fit', rulers: 'i-ruler', smart: 'i-dist', snap: 'i-magnet', panels: 'i-spread', keys: 'i-text', pgm: 'i-tv', skim: 'i-eye', tlonly: 'i-video', vshare: 'i-upload', tlh: 'i-down', sync: 'i-cloud', versions: 'i-clock', local: 'i-pc', dojang: 'i-award', brandreset: 'i-theme', rules: 'i-cal', calendar: 'i-cal', print: 'i-print', ai: 'i-ai', recent: 'i-clean', blocks: 'i-elems', blocksdel: 'i-del', manual: 'i-book', help: 'i-help', vkeys: 'i-video', reload: 'i-refresh', resetall: 'i-undo', pc: 'i-pc', install: 'i-down', backup: 'i-save' };
 const SET_IC = { guides: '📐', rulers: '📏', snap: '🧲', panels: '↔️', keys: '⌨️', pgm: '🖥', skim: '👆', tlonly: '🎬', vshare: '📤', tlh: '↕️', sync: '☁️', versions: '🕘', local: '💻', dojang: '🥋', brandreset: '🎨', rules: '📅', calendar: '🗓', print: '🖨', ai: '🤖', recent: '🧹', blocks: '🧩', blocksdel: '🗑', manual: '📘', help: '❓', vkeys: '🎞', reload: '🔄', resetall: '↩️', pc: '🏷' };
 const setOk = (on, t1, t0) => `<em class="sst ${on ? 'ok' : 'no'}">${on ? '● ' + t1 : '○ ' + t0}</em>`;
 async function setTabHTML(k) {
@@ -5951,12 +5952,13 @@ async function setTabHTML(k) {
   if (k === 'view') h = `<h3>화면 · 편집</h3>${sw('guides', showGuides(), '인쇄 안내선', '도련(빨강)·안전 여백(파랑)·리플렛 접는 선·스토리 가림 영역')}${sw('rulers', showRulers(), '눈금자', '위·왼쪽 눈금자 — 눈금자에서 끌어 안내선 만들기')}${sw('smart', smartOn(), '다른 개체에 맞춤 (스마트 가이드)', '끌 때 다른 개체의 가장자리·가운데·같은 간격에 붙고 보라 선·mm 표시 — 끄면 쪽 기준(분홍)만. 잠깐 끄려면 ⌘/Ctrl을 누른 채 끌기')}${sw('snap', tlSnapOn, '타임라인 자석(스냅)', '끌 때 장면 경계·재생 헤드·클립 끝·마커에 붙음 (단축키 N)')}${(() => { const v = viewQPref(); return `<div class="setrow">${ic('viewq')}<span><b>편집 화면 그림</b><small>선명하게 = 화면 크기에 맞춰 곱게 줄여 가는 글자·로고도 또렷 · 가볍게 = 예전 방식(영상·사진이 아주 많은 문서에서 빠름) · 지금 문서: ${viewQ() === 'sharp' ? '선명하게' : '가볍게'}</small></span><select data-set="viewq"><option value="auto" ${v === 'auto' ? 'selected' : ''}>자동 (권장)</option><option value="sharp" ${v === 'sharp' ? 'selected' : ''}>늘 선명하게</option><option value="light" ${v === 'light' ? 'selected' : ''}>늘 가볍게</option></select></div>`; })()}${btn('panels', '패널 너비 처음대로', '왼쪽 패널·오른쪽 속성 패널을 끌어 바꾼 너비를 기본으로', '처음대로')}${btn('keys', '디자인 단축키', '복사·붙여넣기·정렬·묶기 등')}${btn('resetall', '화면 설정 모두 처음대로', '안내선·눈금자·패널 너비·타임라인 높이를 처음 상태로 (문서는 그대로)', '처음대로')}`;
   else if (k === 'video') h = `<h3>영상</h3>${sw('pgm', pgmPref, '나란히 보기 (결과 화면)', '타임라인을 열면 왼쪽 편집·오른쪽 결과 화면으로 나눠 봄')}${sw('skim', tlSkimOn, '마우스 따라 보기', '타임라인 위에서 마우스를 움직이면 왼쪽 편집 화면에 그 자리가 바로 보임 (단축키 S)')}${sw('tlonly', tlOnlyVideo, '영상 메뉴에서만 타임라인', '끄면 다른 메뉴에서도 타임라인이 열려 있음')}${sw('vshare', (() => { try { return localStorage.getItem('naracal-video-share') === '1'; } catch (e) { return false; } })(), '영상 저장 때 결과물 폴더에도', '동기화 폴더의 결과물 폴더에 MP4를 함께 저장 (다른 PC·TV에서 바로)')}${btn('tlh', '타임라인 높이 처음대로', '끌어 바꾼 타임라인 높이를 기본으로', '처음대로')}${btn('vkeys', '영상 편집 단축키', '파이널컷 방식 J·K·L·B·Q·W·I·O 등 (타임라인에서 ?)')}`;
   else if (k === 'save') { const ready = await store.folderReady().catch(() => false); let est = ''; try { const e = await navigator.storage.estimate(); est = `${(e.usage / 1048576).toFixed(0)}MB 사용 / 약 ${(e.quota / 1073741824).toFixed(0)}GB 가능`; } catch (e) {}
-    h = `<h3>저장 · 이 PC</h3><div class="svmini" data-sa="sync" title="누르면 저장 설정"><span class="ok">💻 브라우저 ✔</span><i>→</i><span class="${ready ? 'ok' : 'no'}">☁️ 드라이브 ${ready ? '✔' : '○'}</span><i>→</i><span class="${store.state.handle ? 'ok' : 'no'}">📄 지금 문서 ${store.state.handle ? '✔' : '○'}</span><b>${ready ? '바꾸기 ›' : '처음 설정 ›'}</b></div><div class="setrow"><i class="sic">🏷</i><span><b>이 PC 이름</b><small>충돌 안내·버전 기록·실시간에 표시 (예: 도장 PC, 집 맥북)</small></span><input type="text" id="setPc" value="${esc(store.pcName())}" maxlength="20" style="width:150px"></div>${btn('sync', '저장 설정 (폴더·지금 문서·종류 폴더)', ready ? `연결됨 — ${esc(store.state.dirName || '동기화 폴더')} (두 PC에서 같은 문서·설정)` : '연결 안 됨 — 구글 드라이브 폴더를 연결하면 두 PC에서 같이 씀', '', setOk(ready, '연결됨', '연결 안 됨'))}${btn('versions', '버전 기록', '자동으로 남긴 예전 판을 보고 되살리기')}${btn('local', '이 브라우저에만 있는 문서', '파일로 저장 안 한 직전 문서·다른 탭 문서')}<div class="setrow"><span><b>브라우저 저장 공간</b><small>${est || '알 수 없음'} — 사진·동영상 원본은 이 PC 파일 그대로 (저장 공간을 쓰지 않음)</small></span></div>`; }
+    h = `<h3>저장 · 이 PC</h3><div class="svmini" data-sa="sync" title="누르면 저장 설정"><span class="ok">💻 브라우저 ✔</span><i>→</i><span class="${ready ? 'ok' : 'no'}">☁️ 드라이브 ${ready ? '✔' : '○'}</span><i>→</i><span class="${store.state.handle ? 'ok' : 'no'}">📄 지금 문서 ${store.state.handle ? '✔' : '○'}</span><b>${ready ? '바꾸기 ›' : '처음 설정 ›'}</b></div><div class="setrow"><i class="sic">🏷</i><span><b>이 PC 이름</b><small>충돌 안내·버전 기록·실시간에 표시 (예: 도장 PC, 집 맥북)</small></span><input type="text" id="setPc" value="${esc(store.pcName())}" maxlength="20" style="width:150px"></div>${btn('sync', '저장 설정 (폴더·지금 문서·종류 폴더)', ready ? `연결됨 — ${esc(store.state.dirName || '동기화 폴더')} (두 PC에서 같은 문서·설정)` : '연결 안 됨 — 구글 드라이브 폴더를 연결하면 두 PC에서 같이 씀', '', setOk(ready, '연결됨', '연결 안 됨'))}${await (async () => { const b = await NC.backup.status().catch(() => null); if (!b) return ''; const l = b.last; return btn('backup', '백업 · 되살리기', `${l ? `마지막 백업 ${bkWhen(l.t)}${l.dir ? ' · ' + esc(l.dir) : ''}` : '아직 백업한 적 없음'} — ${b.has ? `백업 곳 ${esc(b.dirName)} · ${bkEveryTxt(b.every)}` : '외장 하드·USB·클라우드 폴더에 저절로 백업'}`, '', setOk(!!l && !b.due, '최근 백업', b.mode === 'drive' && !l ? '드라이브에 저장 중' : '백업 필요')); })()}${btn('versions', '버전 기록', '자동으로 남긴 예전 판을 보고 되살리기')}${btn('local', '이 브라우저에만 있는 문서', '파일로 저장 안 한 직전 문서·다른 탭 문서')}<div class="setrow"><span><b>브라우저 저장 공간</b><small>${est || '알 수 없음'} — 사진·동영상 원본은 이 PC 파일 그대로 (저장 공간을 쓰지 않음)</small></span></div>`; }
   else if (k === 'dojang') { const bc = brandColors();
     h = `<h3>도장 · 브랜드</h3>${btn('dojang', '도장 정보', '전화·주소·도장 이름 — 템플릿에 자동으로 채움', '', setOk(Object.values(getDojang()).some(v => String(v || '').trim()), '저장됨', '비어 있음'))}<div class="setrow"><span><b>브랜드 색</b><small>색 고르기 창 맨 위에 나오는 도장 색 — 색 고르기 창에서 더하거나 뺄 수 있음</small></span><span class="setcolors">${bc.map(c => `<i style="background:${esc(c)}" title="${esc(c)}"></i>`).join('')}<button class="btn sm" data-sa="brandreset">처음 색으로</button></span></div>${btn('rules', '반복 일정 · 연간 행사', '매주 수련·승급심사·생일 — 달력에 넣는 목록 (도장 기본 목록 저장)')}${btn('calendar', '캘린더 · 인성 문구', '나라차 → 캘린더 패널 (캘린더 마법사·인성 문구 넣기·공휴일)')}`; }
   else if (k === 'print') h = `<h3>출력 · AI</h3>${btn('print', '프린터 출력 설정', '용지·방향·맞춤·여백 — 이 PC에 기억 (상장은 따로)', '', (() => { const o = Object.assign({}, PR_DEF, prLoad('naracal-print') || {}); return `<em class="sst">${esc(o.paper === 'doc' ? '문서 크기' : o.paper)} · ${{ auto: '방향 자동', portrait: '세로', landscape: '가로' }[o.orient] || esc(o.orient)} · ${{ fit: '맞춤', fill: '꽉 채움', actual: '실제 크기', pct: o.pct + '%' }[o.fit] || esc(o.fit)}</em>`; })())}${btn('ai', 'AI 도우미 설정', 'Claude·Gemini 키 또는 채팅 요금제로 쓰기, 그림 스튜디오', '', chatMode() ? '<em class="sst ok">💬 채팅 요금제로</em>' : setOk(!!(AI.cfg.anthropicKey || AI.cfg.geminiKey), '키 넣음', '키 없음'))}`;
   else if (k === 'clean') h = `<h3>정리</h3>${btn('recent', '최근 사용 목록 비우기', '최근 템플릿·요소·글꼴·색·크기·넘김 목록 (문서는 그대로)', '비우기', '', true)}${btn('blocks', `내 블록 (${myBlocks.length}개)`, '요소 → 내 블록에서 보기 · 오른쪽 클릭으로 하나씩 지우기', '보기')}${myBlocks.length ? btn('blocksdel', '내 블록 모두 지우기', '이 PC 브라우저에 보관한 블록을 모두 지움 (되돌릴 수 없음)', '모두 지우기', '', true) : ''}`;
-  else if (k === 'about') h = `<h3>정보 · 도움</h3><div class="setrow"><span><b>나라차 디자인 공방</b><small>버전 ${esc(window.NARACAL_VER || '')} · 나라차태권도 전용 디자인·영상·상장·소식지·캘린더</small></span></div>${btn('manual', '매뉴얼', '나라차 운영 상황별 따라 하기 (그림으로)')}${btn('help', '도움말', '기능 설명 한눈에')}${btn('keys', '디자인 단축키', '')}${btn('vkeys', '영상 편집 단축키', '')}${btn('reload', '새 버전 확인', '새 버전이 있으면 받아서 다시 엶 (작업은 브라우저에 저장된 채)', '확인')}`;
+  else if (k === 'about') h = `<h3>정보 · 도움</h3><div class="setrow"><span><b>나라차 디자인 공방</b><small>버전 ${esc(window.NARACAL_VER || '')} · 나라차태권도 전용 디자인·영상·상장·소식지·캘린더</small></span></div>${btn('manual', '매뉴얼', '나라차 운영 상황별 따라 하기 (그림으로)')}${btn('help', '도움말', '기능 설명 한눈에')}${btn('keys', '디자인 단축키', '')}${btn('vkeys', '영상 편집 단축키', '')}${btn('reload', '새 버전 확인', '새 버전이 있으면 받아서 다시 엶 (작업을 먼저 저장 — 저장하지 못하면 새로 고치지 않음)', '확인')}${await (async () => { const o = await NC.pwa.info().catch(() => ({})); let vj = NC.ver.info; if (!vj) { try { vj = await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json(); } catch (e) {} } const notes = (vj && vj.notes || []).slice(0, 6);
+    return `${btn('install', '앱으로 설치 (선택)', o.standalone ? '지금 설치한 앱으로 쓰는 중' : '바탕화면·Dock에 공방 아이콘 — 설치하지 않아도 이 주소 그대로 빠르게 열립니다', o.standalone ? '설치됨' : '설치', o.standalone ? '<em class="sst ok">● 앱</em>' : '')}<div class="setrow"><span><b>빠르게 열기 (프로그램 파일 이 PC 보관)</b><small>${o.sw ? `켜짐 — 파일 ${o.files}개${o.mb ? ` · ${o.mb}MB` : ''}를 이 PC에 두고 인터넷을 기다리지 않고 엽니다. 새 버전은 바뀐 파일만 받습니다` : o.supported ? '다음에 열 때부터 켜집니다' : '이 브라우저는 지원하지 않습니다 (크롬·엣지 권장)'}</small></span>${o.sw ? '<button class="btn sm" data-sa="swclear" title="문제가 있을 때만 — 문서는 지워지지 않음">보관본 비우기</button>' : ''}</div>${notes.length ? `<div class="setrow"><span><b>최근 바뀐 것</b><small>${notes.map(x => `<span class="vnote">${esc(String(x.ver || '').replace(/^(\d{4})(\d\d)(\d\d)\.(\d\d)(\d\d)$/, '$2/$3 $4:$5'))} · ${esc(x.note || '')}</span>`).join('')}</small></span></div>` : ''}`; })()}`;
   return h;
 }
 let setQ = '';
@@ -6019,7 +6021,10 @@ async function settingsClick(e) {
   else if (a === 'blocksdel') { if (!window.confirm(`내 블록 ${myBlocks.length}개를 모두 지울까요? 되돌릴 수 없습니다.${myBlocks.some(b => b.synced) ? ' 동기화 폴더에 있는 블록은 다른 PC에서도 지워집니다.' : ''}`)) return; const gone = myBlocks; myBlocks = []; await store.idbSet('my-blocks', []).catch(() => {}); await blkForget(gone); renderSettings(); if (sideTab === 'elems') renderElems(); toast('내 블록을 모두 지웠습니다'); }
   else if (a === 'manual') { close(); openManual(); }
   else if (a === 'help') { close(); $('#dlgHelp').showModal(); }
-  else if (a === 'reload') { toast('새 버전을 확인합니다…'); try { await store.idbSet('doc', doc); } catch (er) {} location.reload(); }
+  else if (a === 'reload') { toast('새 버전을 확인합니다…'); const r = await NC.ver.check(true); if (r === 'same') toast('지금 쓰는 것이 최신 버전입니다 (' + (window.NARACAL_VER || '') + ')'); else if (r === 'err') toast('인터넷에서 버전을 확인하지 못했습니다 — 잠시 뒤 다시', true); else close(true); }
+  else if (a === 'install') { const r = await NC.pwa.install(); if (r === 'ok') toast('설치했습니다 — 바탕화면(맥은 Dock·런치패드)의 「디자인 공방」 아이콘으로 엽니다'); else if (r === 'already') toast('지금 설치한 앱으로 쓰고 있습니다'); else if (r === 'manual') window.alert('이 브라우저에서는 메뉴로 설치합니다:\n\n' + NC.pwa.howTo() + '\n\n설치하지 않아도 같은 주소로 빠르게 열립니다 (프로그램 파일을 이 PC에 보관해 둠).'); renderSettings(); }
+  else if (a === 'backup') { close(); openBackup(); }
+  else if (a === 'swclear') { await NC.pwa.clear(); toast('이 PC에 보관한 프로그램 파일을 지웠습니다 — 다음에 열 때 다시 받습니다 (문서는 그대로)'); renderSettings(); }
 }
 /* TV 발표 화면 (캔바 '발표'처럼): 숨긴 쪽은 빼고 지금 쪽부터 화면 가득. ←/→/스페이스/누르기로 넘김, Esc 끝 */
 function openPresent(from) {
@@ -7824,12 +7829,15 @@ function openAcctGuide(first) {
   const how = mac
     ? `<b>Mac</b>: 화면 맨 위 메뉴 막대의 <b>구글 드라이브 아이콘</b>(삼각형 모양)을 누르면 오른쪽 위 동그란 계정 사진 옆에 이메일이 보입니다. Finder 왼쪽 <b>위치</b>의 「Google Drive」에 마우스를 올려도 보입니다.`
     : `<b>Windows</b>: 작업 표시줄 오른쪽 <b>^</b> 안의 <b>구글 드라이브 아이콘</b>을 누르면 위쪽 계정 사진 옆에 이메일이 보입니다. 파일 탐색기의 <code>G:</code> 드라이브(Google Drive)가 그 계정의 드라이브입니다.`;
-  d.innerHTML = `<div class="dhead"><h2>👤 이 PC에서 공방 시작하기 <small>같은 구글 계정으로 — 로그인만 (또는 드라이브 앱 폴더)</small></h2><button class="btn sm" data-close>닫기</button></div>
+  d.innerHTML = `<div class="dhead"><h2>👤 이 PC에서 공방 시작하기 <small>저장할 곳 고르기 — 구글 계정 또는 이 PC</small></h2><button class="btn sm" data-close>닫기</button></div>
   <div class="dbody">
+    <p class="acctwho">이 공방은 <b>연결한 계정마다 따로</b>입니다. <b>내 구글 계정</b>으로 로그인하면 내 드라이브에 <b>나만의 공방</b>이 생기고(여러 PC에서 같은 계정이면 같은 공방), <b>계정 없이</b> 쓰면 이 PC에만 저장됩니다. 다른 사람의 문서·자료와 섞이지 않습니다.</p>
+    ${gdBox().replace('data-sv="gd"', 'data-ac="gd"')}
+    ${localBox('data-ac')}
+    <h3 class="svh" style="margin-top:14px">👥 여러 PC에서 같은 공방으로 쓸 때 (A·B)</h3>
     <div class="acctpic"><div class="ap-pc"><i>💻</i><b>도장 PC</b></div><span class="ap-ln"></span><div class="ap-cl"><svg width="34" height="24" viewBox="0 0 34 24" aria-hidden="true"><path d="M9 22h17a7 7 0 0 0 .8-13.95A9 9 0 0 0 9.6 7.2 7.5 7.5 0 0 0 9 22z" fill="#2f5bea"/><circle cx="17" cy="14.5" r="3.4" fill="#fff"/><path d="M11.6 21.5a5.6 5.6 0 0 1 10.8 0z" fill="#fff"/></svg><b>같은 구글 계정 하나</b><small>구글 드라이브 › 공방 폴더<br>문서 · 설정 · 자료실 · AI 결과함</small></div><span class="ap-ln"></span><div class="ap-pc"><i>🏠</i><b>집 PC · 노트북</b></div></div>
     <p class="acctwarn">⚠️ PC마다 <b>다른 계정</b>으로 연결하면 자료가 두 곳에 따로 쌓입니다 — 모든 PC가 <b>같은 계정</b>이어야 합니다.</p>
     <div id="acctSlotG">${acctBox('G')}</div>
-    ${gdBox().replace('data-sv="gd"', 'data-ac="gd"')}
     <details class="bk-more"><summary>또는 B. 구글 드라이브 앱 폴더로 — 4단계 (앱을 이미 쓰는 PC)</summary>
     <ol class="svsteps">
       <li><span>1</span><div><b>이 PC에 「Google Drive 데스크톱」 설치</b><small>구글에서 「Google Drive 데스크톱 다운로드」를 찾아 설치합니다. 이미 있으면 넘어가세요.</small></div></li>
@@ -7846,6 +7854,7 @@ function openAcctGuide(first) {
   const reAcct = () => { const sl = d.querySelector('#acctSlotG'); if (sl) { sl.innerHTML = acctBox('G'); acctBind(sl, 'G', reAcct); } }; reAcct();
   d.querySelector('[data-ac="dir"]').onclick = async () => { try { const ok = await connectFolderChecked(); if (ok) d.close(); } catch (e) { if (e.name !== 'AbortError') toast(e.message, true); } };
   { const g = d.querySelector('[data-ac="gd"]'); if (g) g.onclick = async () => { try { const ok = await connectDriveChecked(); if (ok) d.close(); } catch (e) { setStatus(''); toast(e.message, true); } }; }
+  { const g = d.querySelector('[data-ac="local"]'); if (g) g.onclick = async () => { try { const ok = await connectLocalChecked(); if (ok) d.close(); } catch (e) { if (e.name !== 'AbortError') toast(e.message, true); } }; }
   if (!d.open) d.showModal();
 }
 /* ---------- 구글 로그인으로 저장 (드라이브 앱 없이 — gdrive.js, 팀장님 11/25 「앱을 설치하지 않아도 공유」「1차로 PC에 저장, 드라이브에 업로드」) ---------- */
@@ -7861,7 +7870,7 @@ function gdDiagHTML(g) {
     ${warn.length ? `<p class="gdwarn">${warn.join('<br>')}</p>` : ''}<p class="hint" style="margin:6px 0">다른 PC와 같은 곳인지 보려면: 두 PC에서 이 점검을 눌러 <b>계정</b>과 <b>번호 끝</b>이 같은지 보세요. 다르면 아래 「다른 계정으로 다시 로그인」.</p>
     <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-sv="cfclean" title="「충돌 사본」 가운데 본 문서와 같거나 본 문서에 이미 들어 있는 옛 판만 휴지통으로 (내용이 다른 사본은 그대로 둠 · 휴지통에서 되살릴 수 있음)">🧹 충돌 사본 정리</button><button class="btn sm primary" data-sv="gdpush" title="이 PC에 있는데 드라이브에 안 올라간(또는 더 새로운) 문서·폴더를 모두 다시 올림">⏫ 이 PC 것 모두 다시 올리기</button><button class="btn sm" data-sv="gdremig" title="드라이브 앱의 예전 폴더(내 드라이브 › 나라차디자인공방)를 골라 빠진 문서를 다시 옮김">📂 예전 폴더에서 다시 옮기기</button><button class="btn sm" data-sv="gdrefresh">🔄 드라이브에서 다시 받기</button>${g.need ? '<button class="btn sm" data-sv="gdlogin">🔑 로그인</button>' : ''}<button class="btn sm" data-sv="gdswitch">👤 다른 계정으로 다시 로그인</button></div></div>`;
 }
-function gdBox() { return `<div class="gdbox"><b>✨ A. 구글 로그인으로 저장 <em>추천 · 앱 설치 없이</em></b><p>구글 계정${acctGet() ? ` <b class="acctmail-in">${esc(acctGet().email)}</b>` : ''}으로 로그인만 하면 됩니다. 저장은 <b>이 PC에 바로</b> 되고, 구글 드라이브의 「${esc(NC.gdrive.ROOT_NAME)}」 폴더에는 <b>뒤에서 올라갑니다</b> — 작업이 멈추지 않고, 인터넷이 끊겨도 다시 연결되면 이어서 올립니다. 다른 PC도 같은 계정으로 로그인하면 같은 문서·설정이 보입니다.</p><button class="btn primary" data-sv="gd">🔑 구글 로그인으로 시작</button><small>로그인 창에서 「Google에서 확인하지 않은 앱」이 나오면 메인 프로그램과 같은 우리 도장 설정이니 「계속」(또는 「고급 → 이동」)을 누르면 됩니다. 영상·음악 원본처럼 아주 큰 파일(40MB 넘게)은 그 PC에만 둡니다.</small></div>`; }
+function gdBox() { return `<div class="gdbox"><b>✨ A. 구글 로그인으로 저장 <em>추천 · 앱 설치 없이</em></b><p>구글 계정${acctGet() ? ` <b class="acctmail-in">${esc(acctGet().email)}</b>` : ''}으로 로그인만 하면 됩니다. 저장은 <b>이 PC에 바로</b> 되고, 구글 드라이브의 「${esc(NC.gdrive.ROOT_NAME)}」 폴더에는 <b>뒤에서 올라갑니다</b> — 작업이 멈추지 않고, 인터넷이 끊겨도 다시 연결되면 이어서 올립니다. 다른 PC도 같은 계정으로 로그인하면 같은 문서·설정이 보입니다.</p><button class="btn primary" data-sv="gd">🔑 구글 로그인으로 시작</button><small>로그인 창에서 「Google에서 확인하지 않은 앱」이 나오면 공방이 쓰는 구글 로그인 설정이니 「계속」(또는 「고급 → 이동」)을 누르면 됩니다. 영상·음악 원본처럼 아주 큰 파일(40MB 넘게)은 그 PC에만 둡니다.</small></div>`; }
 let gdChipT = 0;
 /* ☁ 동기화 단추 (팀장님 11/25 「자동 올리기가 안 되는 경우 올리기·동기화 버튼」) — 구글 로그인으로 쓸 때만 저장 단추 옆에.
    누르면: 로그인이 끝났으면 로그인 → 이 PC에서 안 올라간 것 모두 올리기(pushAll) → 드라이브 다시 읽기(다른 PC 것 받기) */
@@ -7979,7 +7988,7 @@ async function connectDriveChecked() {
 }
 /* 폴더를 고르고 → 안을 보고(다른 PC에서 쓰던 폴더인지) → 맞으면 연결 마무리. 연결했으면 true */
 async function connectFolderChecked() {
-  await store.connectFolder();
+  await store.connectFolder(); store.setLocal(false);
   let c = await store.folderInfo();
   const has = x => !!(x.set || x.docs);
   if (!has(c) && c.child) {
@@ -8015,7 +8024,7 @@ async function renderSaveDialog() {
   if (!st.dirSupported && !ready) todo = `<div class="svtodo warn"><b>⚠️ 이 브라우저는 폴더 연결을 못 합니다</b><p>Chrome이나 Edge에서 열면 구글 드라이브 폴더에 저장할 수 있어요. 지금은 「사본 내려받기」로 보관하세요.</p></div>`;
   else if (gd && gs.need) todo = `<div class="svtodo"><b>🔑 구글에 다시 로그인해 주세요</b><p>로그인은 한 시간쯤 지나면 끝납니다. 그동안 고친 것은 <b>이 PC에 안전하게 저장</b>되어 있고${gs.pending ? ` (드라이브에 올릴 것 ${gs.pending}개)` : ''}, 로그인하면 바로 올라갑니다.</p><button class="btn primary" data-sv="gdlogin">🔑 구글 로그인</button></div>`;
   else if (st.dir && !ready) todo = `<div class="svtodo"><b>🔑 한 번만 허락해 주세요</b><p>전에 연결한 폴더 <b>${esc(st.dirName || '')}</b>를 이 창에서 다시 쓰려면 브라우저 허락이 필요합니다.</p><button class="btn primary" data-sv="redir">폴더 다시 허락하기</button></div>`;
-  else if (!ready) todo = `<div class="svtodo"><b>🚀 처음 설정 — 두 가지 중 하나</b>${gdBox()}<details class="bk-more"><summary>또는 B. 구글 드라이브 앱 폴더로 (앱을 이미 쓰는 PC)</summary><ol class="svsteps">
+  else if (!ready) todo = `<div class="svtodo"><b>🚀 처음 설정 — 저장할 곳 하나 고르기</b>${gdBox()}${localBox('data-sv')}<details class="bk-more"><summary>또는 B. 구글 드라이브 앱 폴더로 (앱을 이미 쓰는 PC)</summary><ol class="svsteps">
       <li><span>1</span><div><b>구글 드라이브 앱 설치</b><small>각 PC에 「Google Drive 데스크톱」을 설치하고 <b>모든 PC에서 같은 구글 계정</b>으로 로그인 (이미 했으면 넘어가기)</small><button class="btn sm" data-sv="acct">👤 「이 PC에서 공방 시작하기」 4단계 안내 열기</button></div></li>
       <li><span>2</span><div><b>저장 폴더 고르기</b><small>아래 단추 → <b>내 드라이브 → 나라차디자인공방</b> 폴더 고르기. <b>다른 PC에서 쓰던 폴더가 저절로 내려오니 새로 만들지 마세요</b> (어느 PC에서도 처음일 때만 그 창에서 「새 폴더」). Windows는 <code>G:\\내 드라이브</code>, Mac은 Finder 왼쪽 <code>Google Drive</code></small><button class="btn primary" data-sv="dir">☁️ 저장 폴더 고르기</button></div></li>
       <li><span>3</span><div><b>이 PC 이름 정하기</b><small>아래 「내 저장 설정」의 이 PC 이름 (예: 도장 PC, 집 맥북) — 두 PC에서 함께 쓸 때 어느 PC인지 알려 줌</small></div></li></ol></details>
@@ -8027,7 +8036,8 @@ async function renderSaveDialog() {
   const mine = `<h3 class="svh">👤 우리 공방 구글 계정 <small>모든 PC가 같은 계정</small></h3><div id="acctSlotS">${acctBox('S')}</div><h3 class="svh">⚙ 내 저장 설정 <small>지금 값 · 바꾸기</small></h3><div class="svlist">
     ${gd ? row('☁️', '저장 곳 (구글 로그인 · 앱 없이)', `${esc(gs.root)} — ${gdLine(gs)}`, `${gs.need ? '<button class="btn sm primary" data-sv="gdlogin">로그인</button>' : ''}<button class="btn sm" data-sv="gddiag" title="이 PC가 보는 구글 계정·공방 곳·올릴 것을 점검">🔍 점검</button><button class="btn sm" data-sv="gdopen" title="구글 드라이브 웹에서 열기">드라이브 열기</button><button class="btn sm danger" data-sv="discdir">연결 끊기</button>`) : ''}
     ${!gd && ready ? row('✨', '앱 없이 쓰기로 바꾸기', '구글 로그인만으로 저장 — 지금 폴더의 문서·설정을 옮겨 드림. 다른 PC도 같은 방식으로', '<button class="btn sm primary" data-sv="gd">바꾸기</button>') : ''}
-    ${gd ? '' : row('☁️', '저장 폴더 (구글 드라이브)', ready ? `<code>${esc(st.dirName || '')}</code> — 두 PC가 이 폴더로 같아짐` : st.dir ? `${esc(st.dirName || '')} (허락 필요)` : '연결 안 함 — 이 브라우저에만 저장', ready ? `<button class="btn sm" data-sv="dir">바꾸기</button><button class="btn sm danger" data-sv="discdir">연결 끊기</button>` : st.dir ? `<button class="btn sm primary" data-sv="redir">허락</button>` : `<button class="btn sm primary" data-sv="dir" ${st.dirSupported ? '' : 'disabled'}>연결</button>`)}
+    ${await (async () => { const b = await NC.backup.status().catch(() => null); if (!b) return ''; return row('🛟', '백업 (외장 하드·USB·클라우드 폴더)', `${b.last ? '마지막 ' + bkWhen(b.last.t) : '아직 안 함'} · ${b.has ? esc(b.dirName) + ' · ' + bkEveryTxt(b.every) : (b.mode === 'drive' ? '구글 드라이브에 이미 저장 중 — 백업은 선택' : '<b style="color:#b3261e">백업 곳을 정해 주세요</b>')}`, `<button class="btn sm${b.mode !== 'drive' && !b.has ? ' primary' : ''}" data-sv="backup">백업 · 되살리기</button>`); })()}
+    ${gd ? '' : row('☁️', store.isLocal() ? '저장 폴더 (이 PC)' : '저장 폴더 (구글 드라이브)', ready ? `<code>${esc(st.dirName || '')}</code> — 두 PC가 이 폴더로 같아짐` : st.dir ? `${esc(st.dirName || '')} (허락 필요)` : '연결 안 함 — 이 브라우저에만 저장', ready ? `<button class="btn sm" data-sv="dir">바꾸기</button><button class="btn sm danger" data-sv="discdir">연결 끊기</button>` : st.dir ? `<button class="btn sm primary" data-sv="redir">허락</button>` : `<button class="btn sm primary" data-sv="dir" ${st.dirSupported ? '' : 'disabled'}>연결</button>`)}
     ${row('🏷', '이 PC 이름', '두 PC에서 함께 쓸 때·버전 기록에 표시', `<input type="text" id="svPcName" value="${esc(store.pcName())}" maxlength="20" placeholder="예: 도장 PC">`)}
     ${row('📄', '지금 문서', st.handle ? `${esc(String(st.fileName || ''))}${ready ? (curIn ? ' — 폴더 안 (자동 저장)' : ' — 폴더 밖 파일') : ' — 파일에 자동 저장'}` : '파일 없이 브라우저에만', `<button class="btn sm" data-sv="now" ${st.handle ? '' : 'disabled'}>지금 저장</button>${ready ? (curIn ? '' : '<button class="btn sm primary" data-sv="intodir">폴더에 저장</button>') : `<button class="btn sm" data-sv="connect" ${st.supported ? '' : 'disabled'}>${st.handle ? '다른 파일로' : '파일 하나 연결'}</button>`}${st.handle && !ready ? '<button class="btn sm danger" data-sv="disc">연결 해제</button>' : ''}`)}
     ${ready ? row('🗂', '새 문서 저장 위치', prefOn('naracal-kind-folders') ? '종류 폴더(이미지·영상·도서·캘린더…)를 미리 골라 둠' : '마지막에 쓴 폴더를 골라 둠', swc('svKind', prefOn('naracal-kind-folders'))) : ''}
@@ -8050,6 +8060,8 @@ async function renderSaveDialog() {
     gdswitch: async () => { const gq = NC.gdrive.status(); if ((gq.pending || gq.local) && !window.confirm(`이 PC에는 아직 드라이브에 올리지 못한 것이 ${gq.pending}개${gq.local ? `, 이 PC에만 둔 아주 큰 파일이 ${gq.local}개` : ''} 있습니다.\n다른 계정으로 바꾸면 이것들은 지금 계정 드라이브에 올라가지 않습니다.\n\n먼저 저장 옆 동기화 단추(돌아가는 화살표)로 다 올린 뒤 바꾸기를 권합니다. 그래도 바꿀까요?`)) return; NC.gdrive.forget(); const ok = await connectDriveChecked(); renderSaveDialog(); if (ok) toast('다른 계정으로 다시 연결했습니다'); },
     gdopen: async () => { window.open('https://drive.google.com/drive/search?q=' + encodeURIComponent(NC.gdrive.ROOT_NAME), '_blank'); },
     acct: async () => { openAcctGuide(); },
+    local: async () => { const ok = await connectLocalChecked(); if (ok) renderSaveDialog(); },
+    backup: async () => { d.close(); openBackup(); },
     redir: async () => { if (await store.requestFolderPermission()) { await afterFolderReady({ loadCurrent: true }); updateSaveBadge(); renderSaveDialog(); } },
     intodir: async () => { d.close(); await saveNow(); },
     discdir: async () => { const gp = store.isDrive() ? NC.gdrive.status().pending : 0; if (!window.confirm(`이 PC에서 저장 ${store.isDrive() ? '곳(구글 로그인)' : '폴더'} 연결을 끊을까요? (드라이브의 파일은 그대로 남고, 언제든 다시 연결할 수 있습니다)${gp ? `\n\n⚠️ 아직 드라이브에 올리지 못한 것이 ${gp}개 있습니다 — 다시 연결하면 이어서 올립니다.` : ''}`)) return; await store.disconnectFolder(); await store.disconnect(); updateSaveBadge(); setStatus('브라우저에만 저장됩니다'); renderSaveDialog(); },
@@ -8065,6 +8077,105 @@ async function renderSaveDialog() {
   { const sl = $('#acctSlotS'); if (sl) acctBind(sl, 'S', () => renderSaveDialog()); }
   const pn = $('#svPcName'); if (pn) pn.onchange = () => { store.setPcName(pn.value); pn.value = store.pcName(); toast('이 PC 이름을 저장했습니다'); };
   NC.live.bindSettings(d, () => { if (d.open) renderSaveDialog(); });
+}
+
+/* ---------- 계정 없이 이 PC에만 · 백업 · 되살리기 (2026-12-14 팀장님 「링크를 받은 사람이 계정 연결 없이도 개인화」 「개인 PC 저장은 백업이 중요」) ---------- */
+function localBox(attr) { return `<div class="gdbox lcbox"><b>💻 C. 계정 없이 이 PC에만 저장 <em>나만 쓰기</em></b><p>구글 계정을 연결하지 않고 <b>이 PC의 폴더</b>(예: 문서 › 디자인 공방)에 문서·자료·설정을 저장합니다. 다른 사람과 섞이지 않는 <b>나만의 공방</b>입니다. PC가 고장 나면 잃을 수 있으니 이어서 <b>백업 곳</b>(외장 하드·USB·구글 드라이브/원드라이브 앱 폴더)을 정하세요 — 정한 주기마다 저절로 백업합니다.</p><button class="btn" ${attr}="local">💻 이 PC 폴더 고르기</button><small>폴더를 고르지 않아도 이 브라우저에 저장되지만, 브라우저 기록 지우기·PC 교체에 약하니 폴더 + 백업을 권합니다.</small></div>`; }
+async function connectLocalChecked() {
+  if (!store.state.dirSupported) { toast('이 브라우저는 폴더 저장을 못 합니다 — 크롬이나 엣지에서 여세요 (지금은 이 브라우저에 저장되고, 설정 › 백업에서 「백업 파일 내려받기」를 쓰세요)', true); return false; }
+  if (store.isDrive() && !window.confirm('지금은 구글 로그인 저장을 쓰고 있습니다. 이 PC 폴더로 바꾸면 이 PC의 공방은 그 폴더를 씁니다(드라이브의 문서는 그대로 남음). 바꿀까요?')) return false;
+  await store.connectFolder(); let c = await store.folderInfo();
+  if (!(c.set || c.docs) && c.child) { await store.useFolder(c.child); c = await store.folderInfo(); }
+  store.setLocal(true);
+  await afterFolderReady(); updateSaveBadge();
+  toast(c.set || c.docs ? `「${c.name}」 폴더의 공방 자료를 열었습니다 (이 PC에만 저장)` : `「${c.name}」 폴더에 저장합니다 (이 PC에만) — 이어서 백업 곳을 정해 주세요`);
+  if (!(await NC.backup.dir())) setTimeout(() => openBackup(true), 700);
+  return true;
+}
+const bkWhen = t => { const d = Math.floor((Date.now() - t) / 864e5); return new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + (d >= 1 ? ` (${d}일 전)` : ''); };
+const bkEveryTxt = n => ({ 0: '자동 백업 끔', 1: '매일 자동', 3: '3일마다 자동', 7: '매주 자동' })[n] || n + '일마다 자동';
+async function bkRunUI(ask, quiet) {
+  const chip = $('#bkupBtn'); if (chip) chip.disabled = true;
+  try {
+    const r = await NC.backup.run({ ask, onProgress: (n, c) => { const b = $('#bkRunMsg'); if (b) b.textContent = `백업 중… 살핀 파일 ${n}개 · 복사 ${c}개`; } });
+    if (!r) return null;
+    const mb = r.bytes / 1048576, msg = `백업했습니다 — ${r.copied ? `바뀐 파일 ${r.copied}개(${mb >= 1 ? mb.toFixed(0) + 'MB' : Math.max(1, Math.round(r.bytes / 1024)) + 'KB'})` : '바뀐 것 없음'} → 「${r.dir}」${r.errs ? ` · ${r.errs}개는 못 함(${r.errNames.join(', ')})` : ''}`;
+    if (!quiet || r.errs) toast(msg, !!r.errs); else setTimeout(() => toast('자동 ' + msg), 0);
+    return r;
+  } catch (e) { if (e.name !== 'AbortError') toast('백업하지 못했습니다: ' + e.message, true); return null; }
+  finally { if (chip) chip.disabled = false; bkChip(); }
+}
+/* 위쪽 「백업할 때입니다」 단추 — 저절로 백업할 수 없을 때(브라우저가 폴더 허락을 다시 물어야 함 · 백업 곳을 아직 안 정함)만 */
+async function bkChip() {
+  const s = await NC.backup.status().catch(() => null); let b = $('#bkupBtn'); let snooze = 0; try { snooze = +localStorage.getItem('naracal-backup-snooze') || 0; } catch (e) {}
+  let first = 0; try { first = +localStorage.getItem('naracal-first-seen') || 0; if (!first) { first = Date.now(); localStorage.setItem('naracal-first-seen', first); } } catch (e) {}
+  const want = s && !s.busy && s.due && Date.now() > snooze && (s.has ? !s.ok : (s.mode === 'folder' && store.isLocal()) || (s.mode === 'browser' && Date.now() - first > 864e5));
+  if (!want) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('span'); b.id = 'bkupBtn'; b.className = 'bkchip'; const bar = $('.topbar .grow'); if (bar) bar.after(b); else document.body.appendChild(b); }
+  b.innerHTML = `<button class="btn sm" data-bk="go" title="${s.has ? '눌러서 허락하면 바로 백업합니다' : '외장 하드·USB·클라우드 폴더를 정하면 저절로 백업합니다'}"><svg class="ic"><use href="#i-save"/></svg>${s.has ? (s.last ? `백업한 지 ${Math.max(1, Math.floor((Date.now() - s.last.t) / 864e5))}일 — 지금 백업` : '지금 백업') : '백업 곳 정하기'}</button><button class="btn sm icon" data-bk="later" title="내일 다시 알림">×</button>`;
+  b.onclick = async e => { const k = e.target.closest('[data-bk]'); if (!k) return; if (k.dataset.bk === 'later') { try { localStorage.setItem('naracal-backup-snooze', Date.now() + 864e5); } catch (er) {} b.remove(); return; } if (s.has) await bkRunUI(true); else openBackup(true); };
+}
+async function bkTick() { try { const s = await NC.backup.status(); if (s.due && s.has && s.ok && !s.busy && !(typeof tl !== 'undefined' && tl.playing)) await bkRunUI(false, true); } catch (e) {} bkChip(); }
+setTimeout(bkTick, 40000); setInterval(bkTick, 30 * 60000); NC.backup.on(() => { if ($('#dlgBackup[open]')) renderBackup(); });
+function openBackup(first) {
+  let d = $('#dlgBackup'); if (!d) { d = document.createElement('dialog'); d.id = 'dlgBackup'; d.className = 'nw-dlg bkdlg'; document.body.appendChild(d); }
+  d._first = !!first; d._root = null; renderBackup(); if (!d.open) d.showModal();
+}
+async function renderBackup() {
+  const d = $('#dlgBackup'); if (!d) return; const s = await NC.backup.status(), l = s.last;
+  const modeTxt = { drive: '구글 로그인 저장 — 문서는 이미 구글 드라이브에도 있습니다. 백업은 한 벌 더 두고 싶을 때', folder: store.isLocal() ? '이 PC 폴더에만 저장 중 — <b>백업이 꼭 필요합니다</b>' : `폴더 「${esc(store.state.dirName || '')}」에 저장 중`, browser: '이 브라우저에만 저장 중 — <b>백업이 꼭 필요합니다</b> (브라우저 기록 지우기·PC 교체에 약함)' }[s.mode];
+  const ev = s.every, opt = [[1, '매일'], [3, '3일마다'], [7, '매주'], [0, '끔']].map(([v, t]) => `<option value="${v}" ${ev === v ? 'selected' : ''}>${t}</option>`).join('');
+  const root = d._root;
+  d.innerHTML = `<div class="dhead"><h2>🛟 백업 · 되살리기</h2><button class="btn sm" data-close autofocus>닫기</button></div><div class="dbody">
+    ${d._first ? '<p class="svtodo"><b>백업 곳을 정해 주세요</b><br>외장 하드·USB, 또는 구글 드라이브·원드라이브·iCloud <b>앱 폴더</b>(PC에 보이는 클라우드 폴더)를 고르면 정한 주기마다 저절로 복사해 둡니다. 이 PC가 고장 나도 그곳에서 되살릴 수 있어요.</p>' : ''}
+    <p class="hint" style="margin:0 0 8px">지금: ${modeTxt}</p>
+    <div class="svlist">
+      <div class="svrow"><i>📍</i><span><b>백업 곳</b><small>${s.has ? `<code>${esc(s.dirName)}</code> 안의 「${NC.backup.ROOT}」 폴더${s.ok ? '' : ' — 이 창에서 한 번 허락이 필요 (「지금 백업」을 누르면 물어봄)'}` : '아직 정하지 않음'}</small></span><div class="svctl"><button class="btn sm${s.has ? '' : ' primary'}" data-bk="pick">${s.has ? '바꾸기' : '백업 곳 고르기'}</button></div></div>
+      <div class="svrow"><i>⏱</i><span><b>자동 백업</b><small>공방을 켜 두면 때가 되었을 때 저절로 (바뀐 파일만 복사해 빠름)</small></span><div class="svctl"><select id="bkEvery">${opt}</select></div></div>
+      <div class="svrow"><i>✅</i><span><b>마지막 백업</b><small id="bkRunMsg">${l ? `${bkWhen(l.t)} · ${esc(l.dir || '')}${l.copied != null ? ` · 복사 ${l.copied}개` : ''}${l.errs ? ` · <b style="color:#b3261e">못 한 파일 ${l.errs}개</b>` : ''}` : '<b style="color:#b3261e">아직 없음</b>'}</small></span><div class="svctl"><button class="btn sm primary" data-bk="run" ${s.busy ? 'disabled' : ''}>${s.busy ? '백업 중…' : '지금 백업'}</button></div></div>
+      <div class="svrow"><i>💾</i><span><b>백업 파일 내려받기</b><small>이 브라우저에만 있는 문서·설정을 파일 하나로 (폴더를 못 쓰는 브라우저·USB로 옮길 때)</small></span><div class="svctl"><button class="btn sm" data-bk="dl">내려받기</button></div></div>
+    </div>
+    <h3 class="svh">↩ 백업에서 되살리기</h3>
+    <p class="hint" style="margin:0 0 6px">백업 폴더(다른 PC에 꽂은 외장 하드도 됨)를 골라 문서를 하나씩 열거나, 지금 저장 곳으로 모두 되살립니다. <b>지금 문서를 덮어쓰지 않습니다</b> — 같은 이름인데 내용이 다르면 「(백업 날짜)」를 붙여 따로 둡니다.</p>
+    <div class="row" style="gap:6px;flex-wrap:wrap">${s.has ? '<button class="btn sm" data-bk="rsame">이 백업 곳에서</button>' : ''}<button class="btn sm" data-bk="rpick">백업 폴더 고르기…</button><label class="btn sm" style="cursor:pointer">백업 파일(.backup.json) 열기…<input type="file" accept=".json,application/json" data-bk="rfile" hidden></label></div>
+    <div id="bkRestore">${root ? '<p class="hint">읽는 중…</p>' : ''}</div>
+    <details class="bk-more"><summary>ⓘ 백업에 들어가는 것 · 빠지는 것</summary><div>들어감: 저장 곳의 모든 문서(.design.json)·종류 폴더·자료실·내보낸 파일·버전 기록, 이 브라우저에만 있는 문서(지금·직전·다른 탭), 설정(도장 정보·브랜드 색·최근 목록 등). 휴지통은 빠짐.<br>빠짐: <b>AI 키</b>(외장 하드를 잃어도 새지 않게 — 되살린 뒤 다시 넣기), 이 PC에만 둔 영상·음악 원본(원래 파일을 따로 보관하세요).<br>원본에서 지운 파일도 백업에는 남고, 백업이 문서를 덮어쓸 때는 그 전 판을 「옛 판」 폴더에 날짜별로 60일 남깁니다.</div></details>
+  </div>`;
+  d.querySelectorAll('[data-close]').forEach(b => b.onclick = () => d.close());
+  $('#bkEvery').onchange = e => { NC.backup.setEvery(+e.target.value); toast(+e.target.value ? `${bkEveryTxt(+e.target.value)} 백업합니다` : '자동 백업을 껐습니다 — 잊지 말고 「지금 백업」을 눌러 주세요', !+e.target.value); bkChip(); };
+  const act = {
+    pick: async () => { await NC.backup.pick(); toast('백업 곳을 정했습니다 — 바로 첫 백업을 합니다'); d._first = false; await bkRunUI(true); renderBackup(); },
+    run: async () => { if (!(await NC.backup.dir())) { await NC.backup.pick(); d._first = false; } await bkRunUI(true); renderBackup(); },
+    dl: async () => { const n = await NC.backup.download(); toast(`이 브라우저의 문서·설정 ${n}개를 파일 하나로 내려받았습니다 — USB·클라우드에 옮겨 두세요`); renderBackup(); },
+    rsame: async () => { const h = await NC.backup.dir(); if (!(await NC.backup.perm(h, true))) return; await bkShowRoot(h); },
+    rpick: async () => { if (!window.showDirectoryPicker) { toast('이 브라우저는 폴더 고르기를 못 합니다 — 「백업 파일 열기」를 쓰세요', true); return; } const h = await window.showDirectoryPicker({ id: 'naracha-backup', mode: 'read' }); await bkShowRoot(h); },
+  };
+  d.querySelector('.dbody').onclick = async e => { const b = e.target.closest('button[data-bk]'); if (!b || !act[b.dataset.bk]) return; b.disabled = true; try { await act[b.dataset.bk](); } catch (er) { if (er.name !== 'AbortError') toast(er.message, true); } finally { b.disabled = false; } };
+  d.querySelector('[data-bk="rfile"]').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()); if (j.kind === 'naracal-backup') bkShowItems(j); else if (j.pages) { if (!(await keepCurrentDoc())) return; await loadDoc(j, '백업 파일에서 열었습니다'); d.close(); } else toast('공방 백업 파일이 아닙니다', true); } catch (er) { toast('열 수 없습니다: ' + er.message, true); } };
+  if (root) bkShowRoot(root.h, root.when);
+}
+/* 내려받은 백업 파일(.backup.json): 문서마다 「열기」 */
+function bkShowItems(j) {
+  const box = $('#bkRestore'), docs = (j.items || []).filter(x => /\.design\.json$/i.test(x.name)), set = (j.items || []).find(x => /^설정/.test(x.name));
+  box.innerHTML = `<p class="hint">${esc(new Date(j.t).toLocaleString('ko-KR'))} · ${esc(j.pc || '')}에서 만든 백업 파일 — 문서 ${docs.length}개</p><ul class="list bklist">${docs.map((x, i) => `<li><span>${esc(x.name.replace(/\.design\.json$/i, ''))}</span><button class="btn sm" data-bi="${i}">열기</button></li>`).join('')}</ul>${set ? '<button class="btn sm" data-bset>설정도 되살리기 (도장 정보·브랜드 색 등)</button>' : ''}`;
+  box.onclick = async e => { const b = e.target.closest('[data-bi]'); if (b) { if (!(await keepCurrentDoc())) return; await loadDoc(JSON.parse(docs[+b.dataset.bi].text), '백업에서 열었습니다 — 저장하면 지금 저장 곳에 들어갑니다'); $('#dlgBackup').close(); return; } if (e.target.closest('[data-bset]')) { const n = NC.backup.applySettings(JSON.parse(set.text)); toast(`설정 ${n}개를 되살렸습니다 — 다시 열면 모두 반영됩니다`); } };
+}
+/* 백업 폴더: 최신(또는 옛 판 날짜)의 문서 목록 → 하나씩 열기 · 모두 되살리기 · 설정 되살리기 */
+async function bkShowRoot(h, when) {
+  const box = $('#bkRestore'); box.innerHTML = '<p class="hint">백업을 읽는 중…</p>';
+  const root = await NC.backup.findRoot(h); if (!root) { box.innerHTML = `<p class="hint" style="color:#b3261e">「${esc(h.name)}」에서 공방 백업을 찾지 못했습니다 — 「${NC.backup.ROOT}」 폴더나 그 위 폴더를 고르세요.</p>`; return; }
+  $('#dlgBackup')._root = { h, when };
+  const [docs, days, log, set] = await Promise.all([NC.backup.listDocs(root, when), NC.backup.listDays(root), NC.backup.readLogOf(root), NC.backup.readSettings(root)]);
+  const r0 = (log.runs || [])[0], canAll = store.state.dir && await store.folderReady() && !when;
+  box.innerHTML = `<p class="hint">${r0 ? `마지막 백업 ${bkWhen(r0.t)} · ${esc(r0.pc || '')}` : ''} · 문서 ${docs.length}개 <select id="bkWhen"><option value="">최신</option>${days.map(x => `<option value="${x}" ${x === when ? 'selected' : ''}>옛 판 ${x}</option>`).join('')}</select></p>
+    <ul class="list bklist">${docs.slice(0, 300).map((x, i) => `<li><span>${esc(x.name.replace(/\.design\.json$/i, ''))}<small class="hint" style="margin:0"> ${esc(x.path.join(' › '))}</small></span><small class="hint" style="margin:0">${new Date(x.time).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</small><button class="btn sm" data-bo="${i}">열기</button></li>`).join('') || '<li><span class="hint">문서가 없습니다</span></li>'}</ul>
+    <div class="row" style="gap:6px;flex-wrap:wrap">${when ? '' : `<button class="btn sm primary" data-ball ${canAll ? '' : 'disabled title="먼저 저장 곳(구글 로그인 또는 이 PC 폴더)을 정하면 모두 되살릴 수 있습니다 — 하나씩 열기는 지금도 됩니다"'}>모두 되살리기 → 지금 저장 곳</button>`}${set ? '<button class="btn sm" data-bset>설정도 되살리기 (도장 정보·브랜드 색 등)</button>' : ''}</div>`;
+  $('#bkWhen').onchange = e => bkShowRoot(h, e.target.value || undefined);
+  box.onclick = async e => {
+    const o = e.target.closest('[data-bo]'); if (o) { try { const x = docs[+o.dataset.bo]; const j = JSON.parse(await (await x.h.getFile()).text()); if (!(await keepCurrentDoc())) return; await loadDoc(j, '백업에서 열었습니다 — 저장하면 지금 저장 곳에 들어갑니다'); $('#dlgBackup').close(); } catch (er) { toast('열 수 없습니다: ' + er.message, true); } return; }
+    if (e.target.closest('[data-ball]')) { if (!window.confirm(`백업의 문서·자료를 지금 저장 곳(${store.state.dirName || ''})으로 되살릴까요?\n\n· 없는 것만 새로 넣고, 같은 이름인데 내용이 다른 문서는 「(백업 날짜)」를 붙여 따로 둡니다.\n· 지금 있는 문서는 덮어쓰지 않습니다.`)) return; const msg = $('#bkRunMsg'); const r = await NC.backup.restoreAll(root, n => { if (msg) msg.textContent = `되살리는 중… ${n}개`; }); toast(`되살렸습니다 — 새로 넣은 것 ${r.added}개 · 이름 붙여 따로 둔 문서 ${r.twin}개 · 이미 같은 것 ${r.same}개 (저장 ▾ → 내 드라이브에서 열기)`); renderBackup(); return; }
+    if (e.target.closest('[data-bset]')) { if (!window.confirm('백업의 설정(도장 정보·브랜드 색·최근 목록 등)으로 바꿀까요? AI 키는 들어 있지 않습니다.')) return; const n = NC.backup.applySettings(set); toast(`설정 ${n}개를 되살렸습니다 — 다시 열면 모두 반영됩니다`); }
+  };
 }
 
 /* ---- 새 문서 만들기 (미리캔버스식) ---- */
@@ -12866,7 +12977,7 @@ if (NC.aichat) NC.aichat.init({ openAIPanel, chatMode,
   },
 });
 try { VIDEO.note.tail = tlTail; VIDEO.note.src = r => src(r); VIDEO.note.perm = r => mediaPerm.has(String(r || '').slice(2)); } catch (e) {}
-if (/[?&]qa\b/.test(location.search)) window.NCQA = { tl, bk: () => BK(), go: i => goto(i), studio: () => studioNow(), goStudio: (x, r) => goStudio(x, r), createDesign: (...a) => createDesign(...a), bookTab: k => bookTab(k), get sideTab() { return sideTab; }, get bkTab() { return bkTab; }, openDrive: (...a) => openDrive(...a), get doc() { return doc; }, get binSel() { return binSel; }, binAdd: (f, q) => binAdd(f, q), binPlace: (i, w) => binPlace(i, w), tlFind: id => tlFind(id), voicesQA: async () => { const ps = videoPages(), L = await videoVoices(ps, tlScenes().total); return L.map(v => ({ at: v.at, off: v.off, len: v.len, vol: v.vol, vk: v.vk })); }, newsStale: () => newsIsStale(), newsCal: { conv: newsCalConv, data: newsCalData, open: openNewsCal, wz: () => wz }, nwf: { sendGate: () => newsSendGate(), go: id => newsGo(id), bind: (w, o) => nwfBind(w, o), flush: () => nwfFlush(), get bound() { return nwfBound; }, get busy() { return nwfBusy; }, setNewsMode: on => setNewsMode(on), get win() { return newsWin; }, key: o => nwfKey(o), base: id => nwfBaseGet(id), imp: tv => newsImport(tv), seasonPack: () => newsSeasonPack(), seasonAuto: w => newsSeasonAuto(w), fillThumb: (b, x) => fillThumb(b, x) }, mm: { readFile: f => mmReadFile(f), x: mmX, dialog: () => mmXDialog(), field: (w, k) => mmField(w, k), clean: n => mmClean(n) }, view: { viewQ: () => viewQ(), prevOf, sharpOf, refresh: () => refreshViewImgs(), lzOff: () => lzOff }, freezeLines: r => freezeLines(r), exportPPTX: (...a) => exportPPTX(...a), relinkByDocId: q => relinkByDocId(q), _dbg: () => ({ sel: sel.slice(), lastClick, editing: !!editing, drag: drag && drag.kind }), setStatus, sanitizeDoc, tplItems, fitTextOffscreen, textContentH, autoFitText, elHTML: (e, m) => elHTML(e, m), openSaveDialog, openAcctGuide, connectDriveChecked, gdMigrate, cleanConflictCopies, afterFolderReady, saveFileNow: () => saveFileNow(), attFrontParts, attBackParts, attState, resizedDoc, bk: () => BK(), imp: () => IMP(), exportCopy, docKind, renderDrive, openDrive, store, tlShow, openGradeImport, gradeRounds, live: NC.live, confirmBtns, videoVoices, duckSpans, printIssues, openWizard, calOverflowDays, bleedFor, createDesign, openPrint, prUse, get prState() { return prState; }, get prKey() { return prKey; }, FORMATS, openPresent, renderPageCanvas, videoLayers, fontCSSFor, placeVideo, checkMedia, mediaMissing, tlSeekTo: t => tlSeek(t, false), tlSplit, tlTrim, loadDoc, get doc() { return doc; }, get sel() { return sel; }, get tl() { return tl; }, get cur() { return cur; }, select, goto, commit, undo, renderAll, tplItems, tplPagesFor, tplSheet, sheetHTML, fitBoxes, themeSheet: (id, kind, m, y) => { const th = CAL.THEMES.find(x => x.id === id), saved = doc; const t = Object.assign({}, saved, { calendar: Object.assign(clone(saved.calendar), { theme: clone(th), year: y || 2027 }), w: 224, h: 154, bleed: 0, cropMarks: false }); virtueTextFix(t.calendar, y || 2027); virtueArtFix(t.calendar, null, y || 2027); doc = t; try { const pv = CAL.buildPages(t, uid, { year: y || 2027, kind: kind || 'virtue', month: m || 1 })[0]; return sheetHTML(pv, 'thumb'); } finally { doc = saved; } } };
+if (/[?&]qa\b/.test(location.search)) window.NCQA = { ui: { openManual: id => openManual(id), openSettings: t => openSettings(t), openBackup: f => openBackup(f), openAcctGuide: f => openAcctGuide(f), openSaveDialog: () => openSaveDialog(), bkChip: () => bkChip(), bkShowRoot: (h, w) => bkShowRoot(h, w), localBox: a => localBox(a) }, tl, bk: () => BK(), go: i => goto(i), studio: () => studioNow(), goStudio: (x, r) => goStudio(x, r), createDesign: (...a) => createDesign(...a), bookTab: k => bookTab(k), get sideTab() { return sideTab; }, get bkTab() { return bkTab; }, openDrive: (...a) => openDrive(...a), get doc() { return doc; }, get binSel() { return binSel; }, binAdd: (f, q) => binAdd(f, q), binPlace: (i, w) => binPlace(i, w), tlFind: id => tlFind(id), voicesQA: async () => { const ps = videoPages(), L = await videoVoices(ps, tlScenes().total); return L.map(v => ({ at: v.at, off: v.off, len: v.len, vol: v.vol, vk: v.vk })); }, newsStale: () => newsIsStale(), newsCal: { conv: newsCalConv, data: newsCalData, open: openNewsCal, wz: () => wz }, nwf: { sendGate: () => newsSendGate(), go: id => newsGo(id), bind: (w, o) => nwfBind(w, o), flush: () => nwfFlush(), get bound() { return nwfBound; }, get busy() { return nwfBusy; }, setNewsMode: on => setNewsMode(on), get win() { return newsWin; }, key: o => nwfKey(o), base: id => nwfBaseGet(id), imp: tv => newsImport(tv), seasonPack: () => newsSeasonPack(), seasonAuto: w => newsSeasonAuto(w), fillThumb: (b, x) => fillThumb(b, x) }, mm: { readFile: f => mmReadFile(f), x: mmX, dialog: () => mmXDialog(), field: (w, k) => mmField(w, k), clean: n => mmClean(n) }, view: { viewQ: () => viewQ(), prevOf, sharpOf, refresh: () => refreshViewImgs(), lzOff: () => lzOff }, freezeLines: r => freezeLines(r), exportPPTX: (...a) => exportPPTX(...a), relinkByDocId: q => relinkByDocId(q), _dbg: () => ({ sel: sel.slice(), lastClick, editing: !!editing, drag: drag && drag.kind }), setStatus, sanitizeDoc, tplItems, fitTextOffscreen, textContentH, autoFitText, elHTML: (e, m) => elHTML(e, m), openSaveDialog, openAcctGuide, connectDriveChecked, gdMigrate, cleanConflictCopies, afterFolderReady, saveFileNow: () => saveFileNow(), attFrontParts, attBackParts, attState, resizedDoc, bk: () => BK(), imp: () => IMP(), exportCopy, docKind, renderDrive, openDrive, store, tlShow, openGradeImport, gradeRounds, live: NC.live, confirmBtns, videoVoices, duckSpans, printIssues, openWizard, calOverflowDays, bleedFor, createDesign, openPrint, prUse, get prState() { return prState; }, get prKey() { return prKey; }, FORMATS, openPresent, renderPageCanvas, videoLayers, fontCSSFor, placeVideo, checkMedia, mediaMissing, tlSeekTo: t => tlSeek(t, false), tlSplit, tlTrim, loadDoc, get doc() { return doc; }, get sel() { return sel; }, get tl() { return tl; }, get cur() { return cur; }, select, goto, commit, undo, renderAll, tplItems, tplPagesFor, tplSheet, sheetHTML, fitBoxes, themeSheet: (id, kind, m, y) => { const th = CAL.THEMES.find(x => x.id === id), saved = doc; const t = Object.assign({}, saved, { calendar: Object.assign(clone(saved.calendar), { theme: clone(th), year: y || 2027 }), w: 224, h: 154, bleed: 0, cropMarks: false }); virtueTextFix(t.calendar, y || 2027); virtueArtFix(t.calendar, null, y || 2027); doc = t; try { const pv = CAL.buildPages(t, uid, { year: y || 2027, kind: kind || 'virtue', month: m || 1 })[0]; return sheetHTML(pv, 'thumb'); } finally { doc = saved; } } };
 
 /* ---- 도구 막대 한 줄 (팀장님 11/24 「도구 막대 한 줄도 정리」) ----
    넘치면 덜 쓰는 묶음(정렬 → 순서 → 펜·그룹)부터 「⋯」 펼침 창으로 옮김(단추를 그대로 옮겨 동작 같음), 자리가 나면 제자리로. 세로 도구 막대는 그대로 */
@@ -12939,27 +13050,38 @@ function setFold(side, on, quiet) {
 (function () {
   const cur_ = window.NARACAL_VER || '';
   if (!cur_ || location.protocol === 'file:') return;
-  let pending = null, since = 0, timer = 0, left = 0;
+  /* 12/14: 공지에 「무엇이 바뀌었나」 한 줄(배포 설명 — version.json note) · 새로 고치기 전에 바뀐 파일을 먼저 받아 둠(pwa.js prefetch, 새로 고침이 바로 끝남) · 저장하지 못하면 새로 고치지 않음 */
+  let pending = null, since = 0, timer = 0, left = 0, note = '', reloading = false, info = null;
   const tried = () => { try { return sessionStorage.getItem('nc-reloaded-to') || ''; } catch (e) { return ''; } };
-  async function check() { if (pending) return; try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return; const j = await r.json(); if (j.ver && j.ver > cur_ && j.ver !== tried()) { pending = j.ver; since = Date.now(); start(); } } catch (e) {} }
+  try { const n0 = sessionStorage.getItem('nc-ver-note'); if (n0 != null && tried() === cur_) { sessionStorage.removeItem('nc-ver-note'); setTimeout(() => toast('새 버전으로 바꿨습니다' + (n0 ? ' — ' + n0 : '') + ' (지난 작업은 그대로 열려 있습니다)'), 2500); } } catch (e) {}
+  async function check(manual) { if (pending) return 'new'; try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return 'err'; const j = await r.json(); info = j; if (j.ver && j.ver > cur_ && (manual || j.ver !== tried())) { pending = j.ver; note = String(j.note || '').slice(0, 120); since = Date.now(); start(); return 'new'; } return 'same'; } catch (e) { return 'err'; } }
   const hardBusy = () => drag || pen || $('#cellEd') || store.state.saving || $('#dlPanel') || (typeof tl !== 'undefined' && (tl.playing || tl.starting)) || (typeof recState !== 'undefined' && recState) || (typeof ASR !== 'undefined' && ASR.busy) || /…\s*$/.test(($('#status') || {}).textContent || '');
   const softBusy = () => !!document.querySelector('dialog[open]');
-  async function reloadNow() { if (!pending) return; clearInterval(timer); try { if (editing) endEdit(); } catch (e) {} try { clearTimeout(nudgeTimer); } catch (e) {} try { if (store.state.handle && store.state.dirty) { clearTimeout(fileTimer); await saveFileNow(); } } catch (e) {} try { await store.idbSet('doc', doc); } catch (e) {} try { sessionStorage.setItem('nc-reloaded-to', pending); } catch (e) {} { const u = new URL(location.href); u.searchParams.set('v', pending); location.href = u.href; } }
+  async function reloadNow() { if (!pending || reloading) return; reloading = true; clearInterval(timer); try { if (editing) endEdit(); } catch (e) {} try { flushNudge(); } catch (e) {}
+    let ok = true, why = '';
+    for (let i = 0; i < 50 && store.state.saving; i++) await new Promise(r => setTimeout(r, 200));  /* 저장 중이면 끝날 때까지 (최대 10초) */
+    try { if (store.state.handle && store.state.dirty) { clearTimeout(fileTimer); const r = await saveFileNow(); if (!r || store.state.dirty) { ok = false; why = '파일'; } } } catch (e) { ok = false; why = '파일'; }
+    try { await store.idbSet('doc', doc); } catch (e) { if (!store.state.handle) { ok = false; why = '브라우저'; } }
+    if (!ok) { reloading = false; showBtn('저장 못 함 — 새로 고치지 않았습니다 (다시 시도)'); toast(`작업을 ${why}에 저장하지 못해 새 버전으로 새로 고치지 않았습니다. 저장 ▾에서 저장하거나 「사본 내려받기」를 한 뒤 위의 「새 버전」 단추를 누르세요`, true); return; }
+    try { sessionStorage.setItem('nc-reloaded-to', pending); sessionStorage.setItem('nc-ver-note', note); } catch (e) {} { const u = new URL(location.href); u.searchParams.set('v', pending); location.href = u.href; } }
   function showBtn(txt) {
     let b = $('#newVerBtn'); if (!b) { b = document.createElement('button'); b.id = 'newVerBtn'; b.className = 'btn sm newver'; b.title = '작업을 저장하고 새 버전으로 바로 다시 엽니다'; b.onclick = reloadNow; const bar = $('.topbar .grow'); if (bar) bar.after(b); else document.body.appendChild(b); }
     b.innerHTML = `<svg class="ic"><use href="#i-refresh"/></svg>${txt}`;
   }
-  function start() {
-    left = 10; clearInterval(timer);
+  async function start() {
+    clearInterval(timer); left = 10;
+    try { showBtn('새 버전 받는 중…'); await NC.pwa.prefetch((a, b) => showBtn(`새 버전 받는 중… ${a}/${b}`)); } catch (e) { console.warn('새 버전 미리 받기 실패 — 새로 고칠 때 받습니다', e); }
+    if (!pending) return;
     timer = setInterval(() => {
       if (hardBusy() || (softBusy() && Date.now() - since < 120000)) { showBtn('새 버전 · 작업이 끝나면 새로 엽니다'); left = Math.max(left, 3); return; }
       left--; showBtn(`새 버전 · ${Math.max(left, 0)}초 뒤 새로 엶 (지금)`);
-      if (left === 9) toast('새 버전이 나왔습니다 — 작업을 저장하고 10초 뒤 새로 엽니다 (지금 바로: 위의 단추)');
+      if (left === 9) toast(`새 버전이 나왔습니다${note ? ' — ' + note : ''} · 작업을 저장하고 10초 뒤 새로 엽니다 (지금 바로: 위의 단추)`);
       if (left <= 0) reloadNow();
     }, 1000);
   }
   setInterval(check, 60000); window.addEventListener('focus', check); document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); }); setTimeout(check, 15000);
-  if (/[?&]qa\b/.test(location.search)) window.NCQA_ver = { check, get pending() { return pending; }, set pending(v) { pending = v; since = Date.now(); if (v) start(); else { clearInterval(timer); } }, hardBusy };
+  NC.ver = { check, get info() { return info; }, get pending() { return pending; } };
+  if (/[?&]qa\b/.test(location.search)) window.NCQA_ver = { check, reloadNow, get pending() { return pending; }, set pending(v) { pending = v; since = Date.now(); if (v) start(); else { clearInterval(timer); } }, set note(v) { note = v; }, get left() { return left; }, hardBusy };
 })();
 
 /* ---- 기타 ---- */

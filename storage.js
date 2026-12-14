@@ -185,7 +185,11 @@ NC.store = (function () {
   const SYNC_KEYS = ['naracal-live', 'naracal-ai-v1', 'naracal-studio-presets', 'naracal-brand-colors', 'naracal-recent-colors', 'naracal-recent-fonts', 'naracal-recent-elems', 'naracal-recent-tpls', 'naracal-fav-tpls', 'naracal-hidden-tpls', 'naracal-recent-formats', 'naracal-rules-saved', 'naracal-dojang', 'naracal-cert-serial', 'naracal-acct'];
   Object.assign(state, { dir: null, dirName: '', dirSupported: !!window.showDirectoryPicker, setMod: 0, setBase: {} });
   /* 구글 로그인으로 저장 (드라이브 앱 없이 — gdrive.js): 이 PC에 먼저 쓰고 드라이브에는 뒤에서 올림 */
-  async function connectDrive() { const h = await NC.gdrive.connect(); return useFolder(h); }
+  async function connectDrive() { const h = await NC.gdrive.connect(); setLocal(false); return useFolder(h); }
+  /* 12/14 「계정 없이 이 PC에만」으로 고른 폴더인지 (구글 드라이브 앱 폴더와 구별 — 백업 알림·문구에 씀) */
+  const LOCAL_KEY = 'naracal-local-mode';
+  function setLocal(on) { try { if (on) localStorage.setItem(LOCAL_KEY, '1'); else localStorage.removeItem(LOCAL_KEY); } catch (e) {} }
+  const isLocal = () => { try { return !!state.dir && !state.dir.__gd && localStorage.getItem(LOCAL_KEY) === '1'; } catch (e) { return false; } };
   const isDrive = () => !!(state.dir && state.dir.__gd);
   async function connectFolder() {
     if (!state.dirSupported) throw new Error('이 브라우저는 폴더 연결을 지원하지 않습니다 (Chrome, Edge 권장).');
@@ -214,7 +218,7 @@ NC.store = (function () {
     } catch (e) { return 'none'; }
   }
   async function requestFolderPermission() { if (!state.dir) return false; return (await state.dir.requestPermission({ mode: 'readwrite' })) === 'granted'; }
-  async function disconnectFolder() { state.dir = null; state.dirName = ''; state.setMod = 0; state.setBase = {}; try { localStorage.removeItem(BASE_KEY); } catch (e) {} await idbDel('syncDir'); }
+  async function disconnectFolder() { setLocal(false); state.dir = null; state.dirName = ''; state.setMod = 0; state.setBase = {}; try { localStorage.removeItem(BASE_KEY); } catch (e) {} await idbDel('syncDir'); }
   async function folderReady() { try { return !!state.dir && (await state.dir.queryPermission({ mode: 'readwrite' })) === 'granted'; } catch (e) { return false; } }
   const BASE_KEY = 'naracal-setbase';
   function saveBase() { try { localStorage.setItem(BASE_KEY, JSON.stringify(state.setBase || {})); } catch (e) {} }
@@ -387,5 +391,5 @@ NC.store = (function () {
 
   return { prevTrim, ensureDir, writeBlobAt, listFiles, snapshot, listSnapshots, readSnapshot, state, idbGet, idbSet, idbDel, uniqueNameIn: uniqueName, dirAt, listDir, walkDocs, allFolders, makeFolder, moveEntry, toTrash, trashFrom, emptyEntry, TRASH, connectNew, openExisting, reconnect, requestPermission, readFile, writeFile, disconnect, checkExternal, download, pickLocal,
     writeCopy, pcName, setPcName, adopt, descends, baseFor, commonBase, verById, remember, noteCopy, keepLocal, pcId: () => pc().id,
-    connectFolder, connectDrive, isDrive, useFolder, folderInfo, reconnectFolder, requestFolderPermission, disconnectFolder, folderReady, pushSettings, pullSettings, findDocById, listDocs, inFolder, openHandle, saveIntoFolder, copyIntoFolder };
+    connectFolder, connectDrive, isDrive, isLocal, setLocal, useFolder, folderInfo, reconnectFolder, requestFolderPermission, disconnectFolder, folderReady, pushSettings, pullSettings, findDocById, listDocs, inFolder, openHandle, saveIntoFolder, copyIntoFolder };
 })();

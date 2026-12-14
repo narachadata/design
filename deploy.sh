@@ -4,11 +4,22 @@ set -e
 cd "$(dirname "$0")"
 VER=$(date +%Y%m%d.%H%M)
 echo "window.NARACAL_VER = \"$VER\";" > version.js
-echo "{\"ver\":\"$VER\"}" > version.json
-sed -i '' -E "s/(app\.(js|css)\?v=)[0-9a-z.]+/\1$VER/g; s/(version|effects|imgedit|elements|elements2|elements3|templates|templates2|templates3|templates4|templates5|templates6|templates7|templates8|templates9|templates10|templates11|templates12|templates13|templates14|templates15|templates16|templates17|templates18|book|import|calendar|storage|lib|ai|defaults|webfonts|fonts|news|video|media|vtemplates|vsounds|vcaps|vkit|vfx|vsmoke|pptout|vflow|astream|live|manual|attend|aichat|aistudio|gdrive|dark)\.js\?v=[0-9a-z.]+/\1.js?v=$VER/g" index.html
-# 큰 그림 묶음(assets.js 11MB 등)은 내용이 바뀔 때만 번호를 바꿈 — 배포마다 다시 받지 않게 (11/26 성능 조)
-H=$(md5 -q fonts/fonts.css | cut -c1-10); sed -i '' -E "s/(fonts\/fonts\.css\?v=)[0-9a-z.]+/\1$H/g" index.html  # 글꼴 설정도 바뀔 때만 번호 (11/26 WOFF2)
-for A in assets assets-brand; do if [ -f "$A.js" ]; then H=$(md5 -q "$A.js" | cut -c1-10); sed -i '' -E "s/($A)\.js\?v=[0-9a-z.]+/\1.js?v=$H/g" index.html; fi; done
+# version.json: 판 번호 + 「무엇이 바뀌었나」 한 줄(이 배포 설명) + 최근 10개 — 공방이 새 버전 공지·설정 › 정보에 보여 줌 (12/14)
+NOTE="${1:-업데이트}" VER="$VER" python3 - <<'PY'
+import json, os
+try: old = json.load(open('version.json', encoding='utf-8'))
+except Exception: old = {}
+note = os.environ['NOTE'].strip().split('\n')[0][:120]
+notes = [{'ver': os.environ['VER'], 'note': note}] + [x for x in old.get('notes', []) if isinstance(x, dict)][:9]
+json.dump({'ver': os.environ['VER'], 'note': note, 'notes': notes}, open('version.json', 'w', encoding='utf-8'), ensure_ascii=False)
+PY
+# 파일마다 내용 지문(md5 앞 10자)을 판 번호로 (12/14 속도): 예전엔 배포마다 57개 파일 번호가 모두 바뀌어 매번 1.85MB를 다시 받았고,
+# 깃허브가 새 번호 파일을 늦게 줄 때(파일 하나 8~14초) 첫 화면이 25초까지 걸렸음 → 이제 내용이 바뀐 파일만 새로 받음
+for F in $(grep -o -E '(src|href)="[^":?]+\.(js|css)\?v=' index.html | sed -E 's/^(src|href)="//; s/\?v=$//' | sort -u); do
+  [ -f "$F" ] || continue
+  H=$(md5 -q "$F" | cut -c1-10); FE=$(printf '%s' "$F" | sed 's/[.\/]/\\&/g')
+  sed -i '' -E "s/(\"$FE\?v=)[0-9a-z.]+/\1$H/g" index.html
+done
 # 새 파일 검사 (11/26 보안 조): 허용한 종류가 아닌 새 파일(명단 엑셀·한글·문서·사진 등)이 있으면 멈춤 — 실수로 공개되지 않게
 BAD=$(git ls-files --others --exclude-standard -z | tr '\0' '\n' | grep -v -E '^(assets/.+\.(png|jpe?g|webp|svg|gif|pdf|md)|fonts/.+\.(woff2?|ttf|otf|css|js|md)|fonts/preview/[^/]+\.png|[^/]+\.(js|css|html|md|sh)|version\.json|manifest\.json|\.nojekyll)$' || true)
 if [ -n "$BAD" ]; then echo "배포 멈춤: 공개하면 안 될 수 있는 새 파일이 있습니다 — 옮기거나 .gitignore에 넣은 뒤 다시:"; echo "$BAD"; exit 1; fi
