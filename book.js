@@ -359,7 +359,7 @@
           toc = updateToc(ixRes ? res.heads.concat([{ st: 'h1', text: ixRes.title, abs: ixRes.abs, no: '' }]) : res.heads, S); if (!toc || !toc.changed) break;
         }
         d.book.flowStamp = hashOf(d.bstory.md + imgSig() + psSig(S) + JSON.stringify([B_().mg, B_().cols, B_().gutter, d.w, d.h, B_().facing, B_().imgFloat, B_().chapNum, B_().typo, B_().tighten]));
-        d.book.flowImgs = res.placed.slice(); d.book.lastFlow = { shorts: (res.shorts || []).slice(0, 40), ix: ixRes ? ixRes.n : 0, fn: paras.reduce((a, p) => a + fnOf(p.st === 'trow' ? p.cells.flat() : p.runs).length, 0), imgs: res.placed.length, pages: res.pages.length, heads: res.heads.length, overflow: res.overflow, paras: paras.length, chars: paras.reduce((a, p) => a + (p.plain || '').length, 0) };
+        d.book.flowImgs = res.placed.slice(); d.book.lastFlow = { hd: res.heads.map(h => ({ st: h.st, t: String(h.text || '').slice(0, 120), no: h.no || '', pg: (d.pages[h.abs] || {}).id })).concat(ixRes ? [{ st: 'h1', t: ixRes.title, no: '', pg: (d.pages[ixRes.abs] || {}).id }] : []).slice(0, 400), shorts: (res.shorts || []).slice(0, 40), ix: ixRes ? ixRes.n : 0, fn: paras.reduce((a, p) => a + fnOf(p.st === 'trow' ? p.cells.flat() : p.runs).length, 0), imgs: res.placed.length, pages: res.pages.length, heads: res.heads.length, overflow: res.overflow, paras: paras.length, chars: paras.reduce((a, p) => a + (p.plain || '').length, 0) };
         if (opt.amend && A.amendCommit) A.amendCommit(); else A.commit(); /* 쪽에서 사진을 고친 뒤 다시 흘린 것은 같은 되돌리기 한 칸으로 */
         if (curFlowIdx >= 0) { const fl = d.pages.filter(p => p.flow); const tgt = fl[Math.min(curFlowIdx, fl.length - 1)]; if (tgt) A.setCur(d.pages.indexOf(tgt)); }
         else if (keepCur && d.pages.includes(keepCur)) A.setCur(d.pages.indexOf(keepCur)); else A.setCur(Math.min(A.cur, d.pages.length - 1));
@@ -1018,7 +1018,7 @@
           <li><div><b>표지 PDF</b><small>${cm && cm.id ? `${new Date(cm.at).toLocaleDateString('ko-KR')}에 만듦 · 본문 ${cm.pages}쪽 기준${cm.pages !== N + N % 2 ? ' <b style="color:#b45309">— 지금 본문과 쪽 수가 다름, 열어서 맞추기</b>' : ''}` : '펼침면 한 장 (뒤표지·책등·앞표지) — 아직 안 만듦'}</small></div>${cm && cm.id ? '<button class="btn sm primary" data-bk="opencover">📕 표지 열기</button>' : '<button class="btn sm primary" data-bk="mkcover">📕 만들기</button>'}</li>
           <li><div><b>인쇄소에 보낼 말</b><small>판형·쪽 수·제본·종이를 적은 글 — 문자·메일에 붙여 넣기</small></div><button class="btn sm" data-bk="copymsg">✉ 복사</button></li></ol>
         <div class="bk-send"><b>인쇄소에 보낼 것 세 가지</b><span>① 본문 PDF</span><span>② 표지 PDF</span><span>③ 보낼 말</span></div>
-        <div class="bk-lb">전자책 · 집에서 · 화면으로</div><div class="col" style="gap:6px"><button class="btn full" data-bk="epub" title="휴대폰·전자책 앱에서 글자 크기를 바꿔 읽는 책(EPUB 3, 리플로우) — 원고·차례·사진·각주·표지 그림이 들어갑니다 (인디자인 「EPUB 내보내기」)">📱 전자책(EPUB) 만들기</button><button class="btn full" data-bk="spread">📖 펼침면으로 보기</button><button class="btn full" data-bk="booklet" title="집 프린터 — 양면 인쇄 후 반으로 접어 스테이플">🏠 집에서 중철 소책자 인쇄 PDF</button></div>`;
+        <div class="bk-lb">전자책 · 집에서 · 화면으로</div><div class="col" style="gap:6px"><button class="btn full" data-bk="epub" title="휴대폰·전자책 앱에서 글자 크기를 바꿔 읽는 책(EPUB 3, 리플로우) — 원고·차례·사진·각주·표지 그림이 들어갑니다 (인디자인 「EPUB 내보내기」)">📱 전자책(EPUB) 만들기</button><button class="btn full" data-bk="pdfmark" title="인쇄 창으로 저장한 PDF를 골라 주면, 부·장·절 제목을 PDF 책갈피(왼쪽 목차)로 넣은 새 PDF를 내려받습니다 — 화면으로 읽는 PDF·전자 납본용">📑 저장한 PDF에 책갈피 넣기</button><button class="btn full" data-bk="spread">📖 펼침면으로 보기</button><button class="btn full" data-bk="booklet" title="집 프린터 — 양면 인쇄 후 반으로 접어 스테이플">🏠 집에서 중철 소책자 인쇄 PDF</button></div>`;
     }
     function renderSide(body, focus) {
       const d = A.doc;
@@ -1120,6 +1120,7 @@
         if (b0(e, 'copymsg')) { const msg = printMsg(); try { await navigator.clipboard.writeText(msg); A.toast('인쇄소에 보낼 말을 복사했습니다 — 문자·메일에 붙여 넣으세요'); } catch (er) { window.prompt('아래 글을 복사하세요', msg); } return; }
         const sw = e.target.closest('[data-bksw]'); if (sw) { applyBookColor(sw.dataset.bksw); await flow({ quiet: true }); A.toast('장·절 제목 색을 바꿨습니다 — 되돌리기 Ctrl+Z'); A.renderSide(); return; }
         const b = e.target.closest('[data-bk]'); if (!b) return; const k = b.dataset.bk;
+        if (k === 'pdfmark') { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/pdf,.pdf'; inp.onchange = async () => { const f = inp.files && inp.files[0]; if (!f) return; b.disabled = true; try { await pdfBookmarks(f); } catch (er) { console.warn('책갈피', er); A.toast('책갈피를 넣지 못했습니다: ' + er.message, true); } finally { b.disabled = false; } }; inp.click(); return; }
         if (k === 'epub') { b.disabled = true; try { await exportEpub(); } catch (er) { console.warn('전자책', er); A.toast('전자책을 만들지 못했습니다: ' + er.message, true); } finally { b.disabled = false; } return; }
         if (k === 'openall' || k === 'closeall') { body.querySelectorAll('details.bk-sec2').forEach(dt => { if (k === 'openall') open.add(dt.dataset.sec); else open.delete(dt.dataset.sec); }); if (k === 'openall' && !pfCache) { try { pfCache = await preflight(); } catch (er) {} } A.renderSide(); return; } /* 모두 펼치기·모두 접기 (팀장님 11/23) */
         if (k === 'mkcover') { if (d.book.coverMade && d.book.coverMade.id && !window.confirm('이미 만든 표지가 있습니다. 처음부터 새 표지를 만들까요? (만든 표지는 그대로 남습니다)')) return; await makeCover(); return; }
@@ -1390,6 +1391,37 @@
       const cl = cen.reduce((a, u) => a + u.length, 0), e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cl, true); e.setUint32(16, off, true);
       return new Blob([...parts, ...cen, new Uint8Array(e.buffer)], { type: 'application/epub+zip' });
     }
+    /* 12/13 PDF 책갈피 (인디자인 「PDF 책갈피」): 인쇄 창 PDF에는 책갈피를 넣을 수 없어, 저장한 PDF를 다시 받아 pdf-lib로 목차(Outlines)를 덧붙임.
+       쪽 맞추기: PDF 쪽 수가 ① 모든 쪽 ② 내려받기에서 뺀 쪽 제외 ③ 그중 표지 제외 와 같으면(중철 빈 쪽 0~3쪽 더 붙은 것도) 차례대로 1:1 */
+    function pdfMarkTree(d, list) {
+      const idx = new Map(list.map((p, i) => [p.id, i])), H = ((d.book.lastFlow || {}).hd || []).filter(h => idx.has(h.pg)), out = []; let part = null, h1 = null;
+      const cp = list.findIndex(p => p.cover); if (cp >= 0) out.push({ t: '표지', pg: cp, kids: [] });
+      const tc = list.findIndex(p => p.toc || p.label === '차례'); if (tc >= 0) out.push({ t: '차례', pg: tc, kids: [] });
+      H.forEach(h => { const it = { t: ((h.no ? h.no + ' ' : '') + h.t).replace(/\s+/g, ' ').trim() || '(제목 없음)', pg: idx.get(h.pg), kids: [] };
+        if (h.st === 'part') { part = it; h1 = null; out.push(it); } else if (h.st === 'h1') { h1 = it; (part ? part.kids : out).push(it); } else if (h.st === 'h2') { (h1 || part || { kids: out }).kids.push(it); } });
+      return out;
+    }
+    async function pdfBookmarks(file) {
+      const d = A.doc; if (stale()) await flow({ quiet: true });
+      if (!((d.book.lastFlow || {}).hd || []).length) { A.toast('원고에 장·절 제목이 없어 책갈피를 만들 수 없습니다', true); return; }
+      await A.loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js', () => window.PDFLib, 'sha512-z8IYLHO8bTgFqj+yrPyIJnzBDf7DDhWwiEsk4sY+Oe6J2M+WQequeGS7qioI5vT6rXgVRb4K1UVQC5ER7MKzKQ==');
+      const { PDFDocument, PDFName, PDFNull, PDFHexString, PDFNumber } = window.PDFLib;
+      const pdf = await PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: true, updateMetadata: false }), pages = pdf.getPages(), n = pages.length;
+      const all = d.pages, dl = all.filter(p => !p.dlOff), cvs = new Set(coverPagesOf(d)), body = dl.filter(p => !cvs.has(p));
+      const list = [all, dl, body].find(L => n >= L.length && n <= L.length + 3);
+      if (!list) { A.toast(`PDF 쪽 수(${n}쪽)가 이 책(${all.length}쪽)과 맞지 않습니다 — 이 책에서 낱쪽으로 저장한 PDF를 골라 주세요 (펼침면·소책자 PDF는 안 됨)`, true); return; }
+      const tree = pdfMarkTree(d, list); if (!tree.length) { A.toast('책갈피로 넣을 제목을 찾지 못했습니다', true); return; }
+      const ctx = pdf.context, cat = pdf.catalog, cnt = L => L.reduce((a, it) => a + 1 + cnt(it.kids), 0);
+      const build = (L, parent) => { const refs = L.map(() => ctx.nextRef()); L.forEach((it, i) => { const o = { Title: PDFHexString.fromText(it.t), Parent: parent, Dest: ctx.obj([pages[Math.min(it.pg, n - 1)].ref, PDFName.of('XYZ'), PDFNull, PDFNull, PDFNull]) };
+        if (i > 0) o.Prev = refs[i - 1]; if (i < L.length - 1) o.Next = refs[i + 1]; if (it.kids.length) { const k = build(it.kids, refs[i]); o.First = k[0]; o.Last = k[k.length - 1]; o.Count = PDFNumber.of(cnt(it.kids)); } ctx.assign(refs[i], ctx.obj(o)); }); return refs; };
+      const root = ctx.nextRef(), top = build(tree, root);
+      ctx.assign(root, ctx.obj({ Type: PDFName.of('Outlines'), First: top[0], Last: top[top.length - 1], Count: PDFNumber.of(cnt(tree)) }));
+      cat.set(PDFName.of('Outlines'), root); cat.set(PDFName.of('PageMode'), PDFName.of('UseOutlines'));
+      try { pdf.setTitle(d.book.title || d.name || '책'); } catch (er) {}
+      const blob = new Blob([await pdf.save()], { type: 'application/pdf' }), nm = String(file.name || 'book.pdf').replace(/\.pdf$/i, '') + '_책갈피.pdf';
+      A.saveBlob(blob, nm); A.toast(`책갈피 ${cnt(tree)}개를 넣은 PDF를 내려받았습니다 — ${nm}`);
+      return { n: cnt(tree), tree };
+    }
     async function exportEpub(opt) {
       opt = opt || {}; const d = A.doc, B = B_(), S = ps(), bim = d.bimgs || {}; if (stale()) await flow({ quiet: true });
       const paras = parse(d.bstory.md), enc = new TextEncoder(), files = [], add = (name, s) => files.push({ name, data: typeof s === 'string' ? enc.encode(s) : s });
@@ -1592,6 +1624,6 @@
 [가운데] **오늘도 한 걸음, 내일도 한 걸음.**
 [작은글] 이 책의 예시 글은 「원고 → 원고 편집기」에서 지우고 직접 쓴 원고로 바꾸어 쓰세요.`;
 
-    return { exportEpub, findPanel, linksPanel, kinds: () => Object.entries(KINDS).map(([k, v]) => [k, v.name, v.sub, v.trim]), convertDoc, pfBad: () => pfCache ? pfCache.filter(x => x.lv === 'bad').length : null, printMsg, coverOverlay, coverSnapX, interiorN, renderSide, openNewBook, openStory, flow, masterHTML, onFrameDbl, isBook, stale, parse, preflight, htmlToMd, sanitize, makeBook, afterCommit };
+    return { exportEpub, findPanel, linksPanel, pdfBookmarks, pdfMarkTree, kinds: () => Object.entries(KINDS).map(([k, v]) => [k, v.name, v.sub, v.trim]), convertDoc, pfBad: () => pfCache ? pfCache.filter(x => x.lv === 'bad').length : null, printMsg, coverOverlay, coverSnapX, interiorN, renderSide, openNewBook, openStory, flow, masterHTML, onFrameDbl, isBook, stale, parse, preflight, htmlToMd, sanitize, makeBook, afterCommit };
   };
 })();
