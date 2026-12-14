@@ -726,6 +726,54 @@
     }
 
     /* ---------- 점검 (인디자인 사전 검사) ---------- */
+    /* 12/14 출판 정보(출판 전문가 점검): ISBN 검증 숫자 · 정가 · 판권 채우기 · EAN-13 바코드(+부가기호 5자리) */
+    const isbnDigits = s => String(s || '').replace(/[^0-9Xx]/g, '');
+    function isbnCheck(s) { const t = isbnDigits(s); if (!t) return { ok: false, empty: true };
+      if (t.length !== 13) return { ok: false, msg: `숫자 13자리여야 합니다 (지금 ${t.length}자리)` }; if (!/^97[89]/.test(t)) return { ok: false, msg: '978 또는 979로 시작해야 합니다' };
+      const sum = [...t.slice(0, 12)].reduce((a, c, i) => a + Number(c) * (i % 2 ? 3 : 1), 0), cd = (10 - sum % 10) % 10;
+      if (cd !== Number(t[12])) return { ok: false, msg: `마지막 숫자(검증 숫자)가 맞지 않습니다 — 앞 12자리라면 끝은 ${cd}여야 합니다. 번호를 다시 확인하세요` }; return { ok: true, t }; }
+    const priceOf = v => { const n = Number(String(v || '').replace(/[^0-9]/g, '')); return n > 0 ? n : 0; }, wonOf = n => n.toLocaleString('ko-KR') + '원';
+    const colophonEl = d => { const pg = d.pages.find(p => p.back); return pg ? pg.els.find(e => e.type === 'text' && /^판권/.test(e.name || '')) || pg.els.find(e => e.type === 'text' && /펴낸|비매품|ISBN/.test(e.text || '')) : null; };
+    /* 판권 글 상자를 출판 정보로 다시 채움 — 주소·전화·날짜처럼 직접 쓴 줄은 그대로 둠 */
+    function fillColophon() {
+      const d = A.doc, B = B_(), el = colophonEl(d); if (!el) { A.toast('판권 쪽(책 맨 끝)에 판권 글 상자가 없습니다', true); return false; }
+      const L = String(el.text || '').split('\n'), key = l => (l.match(/^\s*([^\s].*?)\s{2,}/) || [])[1] || '', pr = priceOf(B.price), ib = isbnDigits(B.isbn);
+      const want = [['지은이', B.author], ['펴낸이', B.publisherRep], ['펴낸 곳', B.publisher || '나라차태권도'], ['출판 등록', B.pubReg], ['ISBN', ib ? `${String(B.isbn).trim()}${/^\d{5}$/.test(B.addCode || '') ? '  ' + B.addCode : ''}` : '']];
+      let last = L.findIndex(l => /^\s*펴낸 곳\s/.test(l));
+      want.forEach(([k, v]) => { const i = L.findIndex(l => key(l) === k); if (v) { if (i >= 0) { L[i] = `${k}  ${v}`; last = Math.max(last, i); } else { const at = k === 'ISBN' ? L.findIndex(l => /^\s*(비매품|값\s)/.test(l)) : k === '펴낸이' ? L.findIndex(l => /^\s*펴낸 곳\s/.test(l)) : -1; if (at >= 0) { L.splice(at, 0, `${k}  ${v}`); } else { L.splice(last + 1, 0, `${k}  ${v}`); last++; } } } else if (i >= 0 && (k === '펴낸이' || k === '출판 등록' || k === 'ISBN') && !L[i].replace(k, '').trim()) L.splice(i, 1); });
+      const pi = L.findIndex(l => /^\s*(비매품|값\s|정가\s)/.test(l)), pl = pr ? `값 ${wonOf(pr)}` : '비매품'; if (pi >= 0) L[pi] = pl; else L.push('', pl);
+      const swap = '잘못 만든 책은 바꿔 드립니다.', si = L.indexOf(swap); if (pr && si < 0) { const ci = L.findIndex(l => /허락 없이/.test(l)); L.splice(ci >= 0 ? ci : L.length, 0, swap); } else if (!pr && si >= 0) L.splice(si, 1);
+      const bot0 = (Number(el.y) || 0) + (Number(el.h) || 0); el.text = L.join('\n').replace(/\n{3,}/g, '\n\n'); delete el.html; el.h = Math.max(Number(el.h) || 0, Math.round(L.length * (Number(el.size) || 7.5) * (Number(el.lh) || 1.75) * 0.3528 + 4));
+      if (el.y + el.h > bot0) el.y = Math.max(8, Math.round((bot0 - el.h) * 10) / 10); /* 늘어난 만큼 위로 — 아래 끝(본문 아래 여백 선)은 그대로 */
+      A.commit(); A.renderAll(); A.toast(`판권을 채웠습니다 — ${pr ? '값 ' + wonOf(pr) : '비매품'}${ib ? ' · ISBN' : ''}`); return true;
+    }
+    /* EAN-13(ISBN) + 부가기호 5자리 바코드 SVG — 0.264mm 모듈(80%) 기준, 가로 44mm */
+    function ean13SVG(isbn, add5, label) {
+      const t = isbnDigits(isbn), Lc = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'], Rc = Lc.map(x => x.replace(/./g, c => c === '0' ? '1' : '0')), Gc = Rc.map(x => [...x].reverse().join(''));
+      const PAR = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'], dg = [...t].map(Number);
+      let main = '101'; for (let i = 1; i <= 6; i++) main += (PAR[dg[0]][i - 1] === 'L' ? Lc : Gc)[dg[i]]; main += '01010'; for (let i = 7; i <= 12; i++) main += Rc[dg[i]]; main += '101';
+      const ad = /^\d{5}$/.test(add5 || '') ? [...add5].map(Number) : null; let addon = '';
+      if (ad) { const AP = ['GGLLL', 'GLGLL', 'GLLGL', 'GLLLG', 'LGGLL', 'LLGGL', 'LLLGG', 'LGLGL', 'LGLLG', 'LLGLG'], ck = (3 * (ad[0] + ad[2] + ad[4]) + 9 * (ad[1] + ad[3])) % 10; addon = '01011' + ad.map((v, i) => (i ? '01' : '') + (AP[ck][i] === 'L' ? Lc : Gc)[v]).join(''); }
+      const q = 11, gap = 9, W = q + 95 + (ad ? gap + addon.length + 5 : 7), top = 12, bh = 62, H = top + bh + 12, guard = new Set([0, 1, 2, 45, 46, 47, 48, 49, 92, 93, 94]);
+      let r = '', f = 'font-family:Helvetica,Arial,sans-serif'; const bars = (bits, x0, y, h, gd) => { for (let i = 0; i < bits.length;) { if (bits[i] !== '1') { i++; continue; } let j = i; while (j < bits.length && bits[j] === '1') j++; const g = gd && [...Array(j - i).keys()].some(k => guard.has(i + k)); r += `<rect x="${x0 + i}" y="${y}" width="${j - i}" height="${h + (g ? 5 : 0)}"/>`; i = j; } };
+      bars(main, q, top, bh, true);
+      const tx = (x, y, s, sz, anc) => `<text x="${x}" y="${y}" font-size="${sz}" text-anchor="${anc || 'middle'}" style="${f}">${s}</text>`;
+      let txt = tx(q - 2, top + bh + 9, t[0], 9, 'end'); for (let i = 1; i <= 6; i++) txt += tx(q + 3 + (i - 1) * 7 + 3.5, top + bh + 9, t[i], 9); for (let i = 7; i <= 12; i++) txt += tx(q + 50 + (i - 7) * 7 + 3.5, top + bh + 9, t[i], 9);
+      if (ad) { const ax = q + 95 + gap; bars(addon, ax, top + 9, bh - 4, false); txt += tx(ax + addon.length / 2, top + 7.5, add5.split('').join(' '), 8.5); }
+      txt += tx(q, 8, (label || 'ISBN ' + t).replace(/[<&>]/g, ''), 8.5, 'start');
+      return { svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="#fff"/><g fill="#000">${r}${txt}</g></svg>`, W, H };
+    }
+    function barcodeOnCover(C) {
+      const d = A.doc, pg = d.pages[0], m = cvSpec(C), ib = isbnCheck(C.isbn); if (!ib.ok) { A.toast(ib.empty ? 'ISBN을 먼저 넣어 주세요' : 'ISBN이 맞지 않습니다 — ' + ib.msg, true); return null; }
+      pg.els = pg.els.filter(e => e.name !== 'ISBN 바코드');
+      const B = ean13SVG(ib.t, C.addCode, 'ISBN ' + String(C.isbn).trim()), w = Math.round(B.W * 0.264 * 10) / 10, h = Math.round(B.H * 0.264 * 10) / 10;
+      const qr = pg.els.find(e => /^QR 코드/.test(e.name || '') && e.x > m.x.b + m.tw / 2 && e.x < m.x.b + m.tw), x = qr ? m.x.b + 14 : m.x.b + m.tw - 14 - w, y = m.th - 14 - h;
+      const im = { id: A.uid(), type: 'image', src: A.addAsset('data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(B.svg)))), x: r1(x), y: r1(y), w, h, rot: 0, fit: 'contain', pos: '50% 50%', flip: false, radius: 0, opacity: 1, name: 'ISBN 바코드', locked: false };
+      pg.els.push(im); const pr = priceOf(C.price), pe = pg.els.find(e => e.type === 'text' && (e.name === '비매품' || e.name === '정가'));
+      if (pe) { pe.text = pr ? `값 ${wonOf(pr)}` : pe.text; pe.name = pr ? '정가' : pe.name; pe.w = Math.max(pe.w, 40); pe.x = r1(x + w - pe.w); pe.y = r1(y - (Number(pe.h) || 6) - 1.5); pe.align = 'right'; }
+      else if (pr) pg.els.push(Object.assign({}, A.TEXT_DEF, { id: A.uid(), text: `값 ${wonOf(pr)}`, x: r1(x + w - 40), y: r1(y - 7.5), w: 40, h: 6, size: 9, weight: 700, align: 'right', sizing: 'fixed', font: 'Pretendard', color: cvFg(pg.bg), name: '정가' }));
+      A.commit(); A.renderAll(); A.selectIds([im.id]); return im;
+    }
     async function preflight() {
       const d = A.doc, B = B_(), out = [], add = (lv, page, msg, fix, line) => out.push({ lv, page, msg, fix, line });
       if (stale()) add('warn', null, '원고·스타일·여백을 고친 뒤 아직 쪽에 반영하지 않았습니다', 'flow');
@@ -738,6 +786,13 @@
       const lf = d.book.lastFlow || {}; if (lf.overflow) add('bad', null, `빈 상자에도 다 안 들어가는 글이 ${lf.overflow}곳 있습니다 (큰 제목·긴 낱말) — 글자 크기를 줄이거나 줄을 나누세요`);
       d.pages.forEach((p, i) => { if (!p.blank && !p.back && !p.noMaster && !p.toc && !p.els.length) add('warn', i, '빈 쪽입니다 — 일부러 비운 쪽이 아니면 지우거나 채우세요'); });
       (lf.shorts || []).forEach(x => { const i = d.pages.findIndex(p => p.id === x.id); if (i >= 0) add('warn', i, `「${String(x.chap || '').slice(0, 14) || '장'}」의 마지막 쪽에 글이 ${x.lines}줄만 남았습니다 (과부 쪽) — 원고를 조금 줄이거나 늘리기, 또는 「글 모양」에서 줄 간격·글자 크기를 살짝 바꾸면 앞쪽으로 당겨져요`); }); /* 12/13 출판 전문가 */
+      { const ib = isbnCheck(B.isbn), pr = priceOf(B.price), ce = colophonEl(d), ci = d.pages.findIndex(p => p.back), mg = B.mg || {}, np = d.pages.length; /* 12/14 출판·디자인 전문가 점검 */
+        if (B.isbn && !ib.ok) add('bad', null, `ISBN이 맞지 않습니다 — ${ib.msg}`);
+        if (pr && !B.isbn) add('warn', null, `정가(${wonOf(pr)})를 넣었는데 ISBN이 없습니다 — 서점에서 팔려면 ISBN이 필요합니다 (국립중앙도서관 「ISBN 서지정보유통지원시스템」에서 신청 · 무료)`);
+        if (B.addCode && !/^\d{5}$/.test(String(B.addCode).trim())) add('warn', null, '부가기호는 숫자 5자리입니다 (예: 13690 — 독자 대상·발행 형태·내용 분류)');
+        if (ce) { const tx = String(ce.text || ''); if (ib.ok && !isbnDigits(tx).includes(ib.t)) add('warn', ci, '판권 쪽에 ISBN이 없습니다', 'colophon'); else if (pr && !tx.includes(wonOf(pr))) add('warn', ci, `판권 쪽에 정가(값 ${wonOf(pr)})가 없습니다`, 'colophon'); else if (!pr && /^\s*값\s/m.test(tx)) add('warn', ci, '정가를 비웠는데 판권 쪽에 「값」이 남아 있습니다', 'colophon'); }
+        if (B.facing !== false && Number(mg.inner) < Number(mg.outer)) add('warn', null, `안쪽 여백(${mg.inner}mm)이 바깥쪽(${mg.outer}mm)보다 좁습니다 — 제본하면 글이 접히는 곳으로 먹혀 읽기 어려워요 (안쪽을 바깥쪽과 같거나 넓게)`);
+        else if (B.bind !== 'saddle' && np >= 200 && Number(mg.inner) < 18) add('warn', null, `${np}쪽 무선 제본은 책이 덜 펴집니다 — 안쪽 여백을 18mm 이상으로 (지금 ${mg.inner}mm)`); }
       const n = d.pages.length; if (B.bind === 'saddle' && n % 4) add('bad', null, `중철은 4의 배수 쪽이어야 합니다 — 지금 ${n}쪽, ${4 - n % 4}쪽 더 필요`, 'pad4'); else if (n % 2) add('warn', null, `쪽 수가 홀수(${n}쪽)입니다 — 책은 짝수 쪽이어야 해서 마지막에 빈 쪽이 하나 붙습니다`, 'pad2'); else add('ok', null, `${n}쪽 — ${B.bind === 'saddle' ? '중철 4의 배수 맞음' : n % 16 ? '짝수 쪽 맞음 (16의 배수면 종이가 가장 덜 버려짐)' : '16의 배수 — 인쇄 대수에 딱 맞음'}`);
       d.pages.forEach((p, i) => p.els.forEach(el => { if (el.flowFrame || el.hidden || p.cover) return; if (el.type === 'text') { const safe = 3; if (el.x < safe || el.y < safe || el.x + el.w > d.w - safe || el.y + el.h > d.h - safe) add('warn', i, `「${el.name || (el.text || '').slice(0, 12)}」 글이 재단선 3mm 안쪽 안전 여백 밖에 있습니다 — 잘릴 수 있어요`); } }));
       const imgs = []; d.pages.forEach((p, i) => p.els.forEach(el => { if (el.type === 'image' && el.src && !el.hidden) imgs.push([i, el]); }));
@@ -865,9 +920,9 @@
       if (!src.docId) src.docId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
       const bookId = src.docId, bookName = src.name, srcAssets = src.assets || {}, srcFonts = src.fonts || [], K = KINDS[B.kind] || KINDS.general;
       const kept = await A.newDocKeep(); if (kept === false) { if (prevCM) src.book.coverMade = prevCM; else delete src.book.coverMade; A.commit(); return; } /* 저장을 취소하면 만든 표지 기록도 되돌림 */
-      const title = B.title || src.name || '책 제목', author = B.author || '', pub = '나라차태권도';
+      const title = B.title || src.name || '책 제목', author = B.author || '', pub = B.publisher || '나라차태권도', prc = priceOf(B.price);
       const d = A.newDoc(['custom', title + ' 표지', n.W, n.H]); d.name = title + ' 표지'; d.bleed = 3; d.cropMarks = true; d.fonts = A.clone(srcFonts);
-      d.bookCover = { tw: n.tw, th: n.th, pages, paper: cv.paper, thick: n.thick, board: 0.5, flap: n.f, bind: B.bind, spineFix: Number(cv.spineFix) || 0, spineOn: true, title, author, pub, font: K.head, bookId, bookName };
+      d.bookCover = { tw: n.tw, th: n.th, pages, paper: cv.paper, thick: n.thick, board: 0.5, flap: n.f, bind: B.bind, spineFix: Number(cv.spineFix) || 0, spineOn: true, title, author, pub, font: K.head, bookId, bookName, isbn: B.isbn || '', addCode: B.addCode || '', price: B.price || '' };
       const pg = A.newPage(bg); pg.label = '표지 펼침면'; d.pages = [pg]; const fg = cvFg(bg), sub = lumOf(bg) < 0.55 ? 'rgba(255,255,255,.82)' : '#444444';
       const T_ = (text, x, y, w, h, st) => Object.assign({}, A.TEXT_DEF, { id: A.uid(), text, x: r1(x), y: r1(y), w: r1(w), h: r1(h), sizing: 'fixed', color: fg, font: 'Pretendard' }, st);
       /* 앞표지: 책의 표지 쪽을 그대로 옮김 (없으면 제목·지은이) */
@@ -878,7 +933,7 @@
       const bx = n.x.b + 14, bw = n.tw - 28;
       pg.els.push(T_('이 책을 소개하는 글을 3~6줄로 쓰세요.\n누가 읽는 책인지, 무엇을 배우는지, 어떤 마음으로 만들었는지 적으면 좋습니다.', bx, n.th * 0.2, bw, n.th * 0.3, { size: 10, lh: 1.75, name: '뒤표지 책 소개 (고쳐 쓰세요)', cvPh: 1 }),
         T_(`펴낸 곳  ${pub}`, bx, n.th - 34, bw * 0.62, 14, { size: 8, lh: 1.6, color: sub, name: '뒤표지 펴낸 곳' }),
-        T_('비매품', n.x.b + n.tw - 14 - 30, n.th - 26, 30, 6, { size: 9, weight: 700, align: 'right', name: '비매품' }));
+        T_(prc ? `값 ${wonOf(prc)}` : '비매품', n.x.b + n.tw - 14 - 40, n.th - 26, 40, 6, { size: 9, weight: 700, align: 'right', name: '비매품' }));
       if (n.f) { const fx = n.x.ff + 10, fw = n.f - 18; pg.els.push(T_(`지은이 ${author}\n\n지은이를 소개하는 글을 쓰세요 — 수련 경력, 하는 일, 이 책을 쓴 까닭.`, fx, 26, fw, n.th * 0.5, { size: 8.5, lh: 1.7, name: '앞날개 지은이 소개 (고쳐 쓰세요)', cvPh: 1 }),
         T_(`${pub}\n\n도장 소개 · 수련 시간 · 연락처를 쓰세요.`, n.x.fb + 8, 26, fw, n.th * 0.5, { size: 8.5, lh: 1.7, name: '뒷날개 도장 소개 (고쳐 쓰세요)', cvPh: 1 })); }
       pg.els.forEach(el => { if (el.cvPh) el.cvPh = el.text; });
@@ -903,6 +958,8 @@
       if (n.perfect && n.s < 3) add('warn', `본문 ${n.pages}쪽은 무선 제본에 얇습니다(책등 ${n.s}mm) — 무선은 보통 책등 3mm(약 40~50쪽) 이상, 얇은 책은 중철(스테이플)이 튼튼하고 쌉니다 (인쇄소와 상의)`);  /* 11/24 검토: 10쪽 무선에도 경고가 없었음 */
       if (n.perfect && n.s < 3 && C.spineOn !== false) add('warn', `책등이 ${n.s}mm로 얇아 글씨를 넣지 않았습니다 (3mm 미만은 제본 오차로 잘림)`);
       if (n.f && n.f > n.tw * 2 / 3) add('warn', `날개(${n.f}mm)가 표지 폭의 3분의 2보다 깁니다 — 잘 접히지 않아요 (보통 70~100mm)`);
+      if (C.isbn && !pg.els.some(e => e.name === 'ISBN 바코드')) add('warn', 'ISBN이 있는데 뒤표지에 바코드가 없습니다 — 「📊 ISBN 바코드」 칸에서 넣으세요');
+      if (C.isbn && !isbnCheck(C.isbn).ok) add('bad', 'ISBN이 맞지 않습니다 — ' + isbnCheck(C.isbn).msg);
       if (n.f && n.f < 50) add('warn', `날개(${n.f}mm)가 너무 짧습니다 — 보통 70~100mm`);
       if (!n.perfect && n.pages > 64) add('warn', `중철로 ${n.pages}쪽은 많습니다 — 보통 64쪽까지 (무선 제본을 생각해 보세요)`);
       if (!(Number(C.spineFix) > 0) && n.perfect) add('warn', `책등 ${n.s}mm는 어림값입니다 — 인쇄소에 「본문 ${n.pages}쪽 · ${(PAPERS.find(p => p[0] === C.paper) || [0, '종이'])[1].replace(/ \(.*/, '')}」라고 알리고 책등 두께를 물어 「인쇄소가 알려 준 책등」에 넣으세요`);
@@ -961,6 +1018,9 @@
           ${more('본문 쪽 수·종이·날개를 바꾸면 펼침면 너비가 바뀌고 앞표지·날개의 글·사진은 접는 선을 따라 함께 옮겨집니다. 분홍 점선은 접는 선, 회색 점선 안쪽이 글자 안전 자리입니다(화면에만 보임).', '접는 선·안전 자리')}`)}
         ${sec('cvbg', '🖼 바탕 사진', `<p class="hint" style="margin-top:0">사진 한 장을 표지 바탕으로 깝니다 — 도련(사방 3mm)까지 덮고 글 아래에 놓입니다. 300dpi가 되려면 펼침 전체는 가로 ${Math.round((n.W + 6) / 25.4 * 300)}픽셀, 앞표지는 ${Math.round((n.tw + 3) / 25.4 * 300)}픽셀쯤 필요합니다.</p>
           <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm primary" data-cv="bgall">펼침 전체에 사진</button><button class="btn sm" data-cv="bgfront">앞표지에만 사진</button></div><p class="hint">사진 위 글이 잘 안 읽히면 사진을 누르고 오른쪽에서 밝기·흐리게를 조절하세요.</p>`)}
+        ${sec('cvbar', '📊 ISBN 바코드 · 정가', `<p class="hint" style="margin-top:0">팔 책은 뒤표지 오른쪽 아래에 ISBN 바코드(부가기호 포함)와 정가를 넣습니다. 비매품이면 넣지 않아도 됩니다.</p>
+          <div class="grid2"><label class="f"><span>ISBN (13자리)</span><input type="text" data-cvb="isbn" value="${esc(C.isbn || '')}" placeholder="979-11-…"></label><label class="f"><span>부가기호 (5자리)</span><input type="text" data-cvb="addCode" maxlength="5" value="${esc(C.addCode || '')}" placeholder="13690"></label><label class="f"><span>정가 (원)</span><input type="text" data-cvb="price" value="${esc(C.price || '')}" placeholder="15000"></label></div>
+          ${C.isbn ? (isbnCheck(C.isbn).ok ? '<p class="hint ok" style="margin:2px 0">✅ ISBN 검증 숫자 맞음</p>' : `<p class="hint" style="margin:2px 0;color:#c0392b">⛔ ISBN: ${esc(isbnCheck(C.isbn).msg)}</p>`) : ''}<button class="btn sm primary" data-cv="barcode">📊 뒤표지에 바코드·정가 넣기</button>`)}
         ${sec('cvqr', '🔳 QR 넣기', `<p class="hint" style="margin-top:0">도장 밴드·누리집·찾아오는 길 주소를 QR로 넣습니다 (인쇄소 관행: 뒤표지 오른쪽 아래, 가로세로 20~25mm, 흰 바탕). 넣은 뒤 꼭 휴대폰 카메라로 찍어 보세요.</p>
           <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm primary" data-cv="qrb">🔳 뒤표지에 QR</button>${n.f ? '<button class="btn sm" data-cv="qrf">🔳 뒷날개에 QR</button>' : ''}</div>`)}
         ${sec('cvcheck', '✅ 점검 · 내보내기', `<button class="btn sm" data-cv="check">🔍 점검하기</button>${ck}
@@ -980,6 +1040,7 @@
           const x = k === 'qrb' ? m.x.b + m.tw - 14 - z : m.x.fb + 8, y = k === 'qrb' ? m.th - 30 - z - 4 : m.th - 26 - z, im = { id: A.uid(), type: 'image', src: ref, x: r1(x), y: r1(y), w: z, h: z, rot: 0, fit: 'contain', pos: '50% 50%', flip: false, radius: 0, opacity: 1, name: 'QR 코드 (' + qrName(qr.text) + ')', qr };
           const cap = Object.assign({}, A.TEXT_DEF, { id: A.uid(), text: qrCap(qr.text).replace('찍으면 ', '찍으면\n'), x: r1(k === 'qrb' ? x - 44 : x + z + 3), y: r1(y + z - 10), w: k === 'qrb' ? 41 : Math.max(20, m.f - z - 19), h: 10, size: 7, lh: 1.45, color: sub, align: k === 'qrb' ? 'right' : 'left', valign: 'bottom', sizing: 'fixed', font: 'Pretendard', name: 'QR 설명' });
           pg.els.push(im, cap); A.commit(); A.renderAll(); A.selectIds([im.id]); A.toast('QR을 넣었습니다 — 휴대폰 카메라로 찍어 확인해 보세요'); } }); return; }
+        if (k === 'barcode') { const im = barcodeOnCover(C); if (im) { cvCache = null; A.toast('바코드를 넣었습니다 — 인쇄 전 휴대폰 바코드 앱으로 찍어 숫자를 꼭 확인하세요'); A.renderSide(); } return; }
         if (k === 'back') A.openPrevDoc(C.bookId, C.bookName);
         if (k === 'sync' && cvHint) { cvApply({ pages: cvHint.pages }); cvHint = null; cvCache = null; A.renderSide(); }
         if (k === 'respine') { cvSpineEls(d, cvSpec(C)); A.commit(); A.renderAll(); A.toast(`책등 ${n.s}mm에 맞춰 책등 글씨를 다시 앉혔습니다`); }
@@ -987,7 +1048,7 @@
         if (k === 'pdf') { cvCache = coverCheck(); const bad = cvCache.filter(x => x.lv === 'bad'); if (bad.length && !window.confirm(`꼭 고칠 것이 ${bad.length}개 있습니다:\n\n${bad.map(x => '· ' + x.msg).join('\n')}\n\n그래도 표지 PDF를 만들까요?`)) { open.add('cvcheck'); A.renderSide(); return; } if (!(Number(d.bleed) > 0)) d.bleed = 3; d.cropMarks = true; A.commit(); A.openDownload('pdfprint'); open.add('cvcheck'); A.renderSide(); }
         if (k === 'msg') { const m = coverMsg(); try { await navigator.clipboard.writeText(m); A.toast('인쇄소에 보낼 말을 복사했습니다 — 문자·메일에 붙여 넣으세요'); } catch (er) { window.prompt('아래 글을 복사하세요', m); } }
       };
-      body.onchange = e => { const t = e.target; if (t.dataset.cvt) { C[t.dataset.cvt] = t.value.trim(); cvSpineEls(d, cvSpec(C)); A.commit(); A.renderAll(); A.toast('책등 글씨를 바꿨습니다'); return; } const k = t.dataset.cvi; if (!k) return; let v = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Number(t.value) : t.value;
+      body.onchange = e => { const t = e.target; if (t.dataset.cvb) { C[t.dataset.cvb] = t.value.trim(); A.commit(); cvCache = null; A.renderSide(); return; } if (t.dataset.cvt) { C[t.dataset.cvt] = t.value.trim(); cvSpineEls(d, cvSpec(C)); A.commit(); A.renderAll(); A.toast('책등 글씨를 바꿨습니다'); return; } const k = t.dataset.cvi; if (!k) return; let v = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Number(t.value) : t.value;
         if (k === 'pages' && v % 2) { v += 1; A.toast(`책은 짝수 쪽이라 ${v}쪽으로 셈합니다`); }
         const patch = { [k]: v }; if (k === 'paper') { const p = PAPERS.find(q => q[0] === v); if (p && p[2]) patch.thick = p[2]; } if (k === 'thick') patch.paper = (PAPERS.find(q => q[2] === v) || ['custom'])[0];
         cvApply(patch); cvCache = null; A.renderSide(); };
@@ -1056,7 +1117,7 @@
           ${k === 'h1' ? `<div class="bk-lb">장 시작</div>${pick('ps', 'h1.start', s.start || 'right', [['right', IC.chStart('right'), '오른쪽 쪽', '오른쪽(홀수) 쪽에서 — 책 관행'], ['page', IC.chStart('page'), '새 쪽', '바로 다음 새 쪽에서'], ['none', IC.chStart('none'), '이어서', '앞 글에 이어서 (쪽을 넘기지 않음)']])}<label class="f"><span>장 제목 위 여백(mm)</span><input type="number" step="1" data-ps="h1.sink" value="${s.sink || 0}"></label>` : ''}
           ${['quote', 'list', 'toc2'].includes(k) ? `<label class="f"><span>왼쪽 들여쓰기(mm)</span><input type="number" step="0.5" data-ps="${k}.indentL" value="${s.indentL || 0}"></label>` : ''}
         </div></details>`; };
-      const FIXT = { flow: '쪽에 반영', bleed: '3mm로', pad2: '빈 쪽 더하기', pad4: '빈 쪽 더하기', line: '원고에서 보기' };
+      const FIXT = { colophon: '판권 채우기', flow: '쪽에 반영', bleed: '3mm로', pad2: '빈 쪽 더하기', pad4: '빈 쪽 더하기', line: '원고에서 보기' };
       const nb = pfCache ? pfCache.filter(x => x.lv === 'bad').length : 0, nw = pfCache ? pfCache.filter(x => x.lv === 'warn').length : 0;
       const pf = pfCache ? `<div class="bk-light ${nb ? 'bad' : nw ? 'warn' : 'ok'}"><i></i><b>${nb ? `꼭 고칠 것 ${nb}개` : nw ? '인쇄는 되지만 살펴볼 것' : '인쇄소에 보낼 준비 끝'}</b><span>${nb ? `⛔ ${nb}` : ''}${nw ? ` ⚠️ ${nw}` : ''}</span></div><div class="bk-pf">${pfCache.map((x, xi) => `<div class="bk-pfi ${x.lv}">${x.lv === 'ok' ? '✅' : x.lv === 'bad' ? '⛔' : '⚠️'} <span>${esc(x.msg)}</span>${x.fix ? `<button class="btn sm primary" data-pffix="${xi}">${FIXT[x.fix]}</button>` : ''}${x.page != null ? `<button class="btn sm" data-goto="${x.page}">${x.page + 1}쪽</button>` : ''}</div>`).join('')}</div>` : '<p class="hint">「점검하기」를 누르면 넘친 글·쪽 수·안전 여백·사진 해상도·도련을 살핍니다.</p>';
       body.innerHTML = `<div class="bk-top"><b>📚 ${esc(B.title || d.name)}</b><small>${r1(d.w)}×${r1(d.h)}mm · ${d.pages.length}쪽 (본문 ${lf.pages || 0}쪽) · 장 ${(parse(d.bstory.md).filter(p => p.st === 'h1').length)}개</small>
@@ -1066,6 +1127,10 @@
           <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-bk="story">원고 편집기 열기</button><button class="btn sm" data-bk="import">📂 원고 파일 불러오기 (docx·txt)</button></div>
           <p class="hint">단락 ${lf.paras || 0}개 · ${(lf.chars || 0).toLocaleString()}자${lf.imgs ? ` · 사진 ${lf.imgs}장` : ''} → 본문 ${lf.pages || 0}쪽${lf.overflow ? ` · <b style="color:#c0392b">넘친 글 ${lf.overflow}곳</b>` : ''}</p>`)}
         ${sec('setup', '📐 판형 · 여백 · 단', `<div class="grid2"><label class="f"><span>책 제목 ({책제목})</span><input type="text" data-bb="title" value="${esc(B.title || '')}"></label><label class="f"><span>지은이 ({지은이})</span><input type="text" data-bb="author" value="${esc(B.author || '')}"></label></div>
+          <div class="bk-pubinfo"><b>📇 출판 정보</b> <small>판권 쪽 · 표지 바코드에 들어갑니다</small><div class="grid2"><label class="f"><span>펴낸 곳</span><input type="text" data-bb="publisher" value="${esc(B.publisher || '나라차태권도')}"></label><label class="f"><span>펴낸이</span><input type="text" data-bb="publisherRep" value="${esc(B.publisherRep || '')}" placeholder="대표 이름"></label>
+          <label class="f"><span>ISBN (13자리)</span><input type="text" data-bb="isbn" inputmode="numeric" value="${esc(B.isbn || '')}" placeholder="979-11-…"></label><label class="f"><span>부가기호 (5자리)</span><input type="text" data-bb="addCode" inputmode="numeric" maxlength="5" value="${esc(B.addCode || '')}" placeholder="13690"></label>
+          <label class="f"><span>정가 (원, 비우면 비매품)</span><input type="text" data-bb="price" inputmode="numeric" value="${esc(B.price || '')}" placeholder="15000"></label><label class="f"><span>출판 등록</span><input type="text" data-bb="pubReg" value="${esc(B.pubReg || '')}" placeholder="제2026-000001호"></label></div>
+          ${B.isbn ? (isbnCheck(B.isbn).ok ? '<p class="hint ok" style="margin:2px 0">✅ ISBN 검증 숫자 맞음</p>' : `<p class="hint" style="margin:2px 0;color:#c0392b">⛔ ISBN: ${esc(isbnCheck(B.isbn).msg)}</p>`) : ''}<button class="btn sm" data-bk="colophon" title="책 맨 끝 판권 글 상자의 지은이·펴낸 곳·ISBN·값을 위 정보로 고칩니다 (주소·전화·날짜는 그대로)">📄 판권 쪽 다시 채우기</button><p class="hint" style="margin:4px 0 0">팔 책이면 ISBN(국립중앙도서관 ISBN 서지정보유통지원시스템, 무료)과 정가를 넣고, 표지 문서에서 「바코드」를 넣으세요. 도장에서 나눠 줄 책이면 비워 두면 「비매품」.</p></div>
           <div class="bk-lb" title="누르면 쪽 크기·여백을 바꾸고 원고를 다시 흘려 넣습니다 (되돌리기 Ctrl+Z)">📐 판형 <small>지금 ${Math.round(d.w)}×${Math.round(d.h)}mm</small></div><div class="nb-trims bk-trims">${TRIMS.filter(t => t[0] !== 'custom').map(t => `<button class="nb-trim ${Math.abs(d.w - t[2]) < 0.6 && Math.abs(d.h - t[3]) < 0.6 ? 'on' : ''}" data-bktrim="${t[0]}" title="${esc(t[4])}"><b>${t[1]}</b><small>${t[2]}×${t[3]}mm</small></button>`).join('')}</div>
           <div class="bk-lb">📏 여백 <small>mm · 숫자를 바꾸면 그림이 바로 바뀜</small></div>${mgViz()}
           <div class="bk-lb">▥ 단</div>${pick('bb', 'cols', Math.max(1, Number(B.cols) || 1), [[1, IC.col(1), '1단'], [2, IC.col(2), '2단'], [3, IC.col(3), '3단']])}${Number(B.cols) > 1 ? `<div class="grid2">${N('gutter', '단 사이(mm)', B.gutter, 0.5)}</div>` : ''}
@@ -1096,7 +1161,7 @@
         ${FOC ? sec('out', '🖨 인쇄소에 보내기', outHTML(B, nb, nw)) : ''}${FOC && NEXT[focus] ? `<button type="button" class="btn full bk-next" data-bktab="${NEXT[focus][0]}">다음: ${NEXT[focus][1]} →</button>` : ''}`;
       if (FOC && (focus === 'check' || focus === 'out') && !pfCache && !renderSide.busy) { renderSide.busy = true; preflight().then(r => { pfCache = r; }).catch(er => console.warn('점검', er)).finally(() => { renderSide.busy = false; A.renderSide(); }); } /* 점검·인쇄소 칸을 열면 저절로 살핌 */
       const applyPS = (k, f, v) => { if (!d.bstyles) d.bstyles = {}; const o = d.bstyles[k] = Object.assign({}, d.bstyles[k] || {}); let key = f; if (f === 'lhp') { key = 'lh'; v = v / 100; } if (f === 'lsp') { key = 'ls'; v = v / 100; } if (f === 'weight') v = Number(v); o[key] = v; flowSoon(80); };
-      const applyBB = (k, v) => { if (k === 'tocLevel' || k === 'cols') v = Number(v);
+      const applyBB = (k, v) => { if (k === 'tocLevel' || k === 'cols') v = Number(v); if (k === 'isbn' || k === 'addCode' || k === 'price') { v = String(v || '').trim(); setTimeout(() => A.renderSide(), 0); }
         if (k.startsWith('mg.')) { d.book.mg = Object.assign({}, A.BOOK_DEF.mg, d.book.mg || {}); d.book.mg[k.slice(3)] = v; } else d.book[k] = v;
         if (['mg.top', 'mg.bottom', 'mg.inner', 'mg.outer', 'cols', 'gutter', 'facing', 'tocLevel', 'tocTitle', 'start', 'numFrom', 'frontRoman', 'imgFloat', 'chapNum', 'typo', 'tighten', 'fnMode', 'index', 'ixCols', 'ixTitle'].includes(k)) flowSoon(80); else { A.commit(); A.renderCanvas(); } };
       body.onclick = async e => {
@@ -1115,11 +1180,13 @@
           if (it.fix === 'bleed') { d.bleed = 3; A.commit(); }
           if (it.fix === 'pad2' || it.fix === 'pad4') { const need = it.fix === 'pad4' ? (4 - d.pages.length % 4) % 4 : d.pages.length % 2; let bi = d.pages.findIndex(p => p.back); if (bi < 0) bi = d.pages.length; for (let j = 0; j < need; j++) { const bp = A.newPage(); bp.noMaster = true; bp.label = '빈 쪽'; d.pages.splice(bi, 0, bp); } A.commit(); A.renderAll(); A.toast(`판권 앞에 빈 쪽 ${need}개를 더했습니다 — 지금 ${d.pages.length}쪽`); }
           if (it.fix === 'line') { openStory(it.line); return; }
+          if (it.fix === 'colophon') fillColophon();
           pfCache = await preflight(); open.add('check'); A.renderSide(); return; }
         const bt = e.target.closest('[data-bktab]'); if (bt) { A.bookTab(bt.dataset.bktab); return; }
         if (b0(e, 'copymsg')) { const msg = printMsg(); try { await navigator.clipboard.writeText(msg); A.toast('인쇄소에 보낼 말을 복사했습니다 — 문자·메일에 붙여 넣으세요'); } catch (er) { window.prompt('아래 글을 복사하세요', msg); } return; }
         const sw = e.target.closest('[data-bksw]'); if (sw) { applyBookColor(sw.dataset.bksw); await flow({ quiet: true }); A.toast('장·절 제목 색을 바꿨습니다 — 되돌리기 Ctrl+Z'); A.renderSide(); return; }
         const b = e.target.closest('[data-bk]'); if (!b) return; const k = b.dataset.bk;
+        if (k === 'colophon') { fillColophon(); pfCache = null; return; }
         if (k === 'pdfmark') { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/pdf,.pdf'; inp.onchange = async () => { const f = inp.files && inp.files[0]; if (!f) return; b.disabled = true; try { await pdfBookmarks(f); } catch (er) { console.warn('책갈피', er); A.toast('책갈피를 넣지 못했습니다: ' + er.message, true); } finally { b.disabled = false; } }; inp.click(); return; }
         if (k === 'epub') { b.disabled = true; try { await exportEpub(); } catch (er) { console.warn('전자책', er); A.toast('전자책을 만들지 못했습니다: ' + er.message, true); } finally { b.disabled = false; } return; }
         if (k === 'openall' || k === 'closeall') { body.querySelectorAll('details.bk-sec2').forEach(dt => { if (k === 'openall') open.add(dt.dataset.sec); else open.delete(dt.dataset.sec); }); if (k === 'openall' && !pfCache) { try { pfCache = await preflight(); } catch (er) {} } A.renderSide(); return; } /* 모두 펼치기·모두 접기 (팀장님 11/23) */
@@ -1466,16 +1533,16 @@
       for (const v of imgs.values()) if (v) add('OEBPS/' + v.f, v.data);
       const tocItems = chs.filter(c => c.kind !== 'front' || chs.length === 1).map(c => `<li><a href="${c.id}.xhtml">${x(c.t)}</a>${c.heads.length && lv >= 2 ? `<ol>${c.heads.map(h => `<li><a href="${c.id}.xhtml#${h.id}">${x(h.t)}</a></li>`).join('')}</ol>` : ''}</li>`).join('');
       add('OEBPS/nav.xhtml', H(B.tocTitle || '차례', `<nav epub:type="toc" id="toc"><h1>${x(B.tocTitle || '차례')}</h1><ol>${tocItems}</ol></nav>`));
-      const uuid = d.book.epubId || (d.book.epubId = (crypto.randomUUID ? crypto.randomUUID() : 'nc-' + Date.now().toString(36) + Math.random().toString(36).slice(2)));
+      const uuid = d.book.epubId || (d.book.epubId = (crypto.randomUUID ? crypto.randomUUID() : 'nc-' + Date.now().toString(36) + Math.random().toString(36).slice(2))), bookUid = isbnCheck(B_().isbn).ok ? 'urn:isbn:' + isbnCheck(B_().isbn).t : 'urn:uuid:' + uuid; /* 12/14 ISBN이 있으면 책 식별자 = ISBN (OPF·NCX 같게) */
       let np = 0; const navPts = chs.map(c => `<navPoint id="n${++np}" playOrder="${np}"><navLabel><text>${x(c.t)}</text></navLabel><content src="${c.id}.xhtml"/></navPoint>`).join('');
-      add('OEBPS/toc.ncx', `<?xml version="1.0" encoding="UTF-8"?>\n<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="urn:uuid:${uuid}"/></head><docTitle><text>${x(title)}</text></docTitle><navMap>${navPts}</navMap></ncx>`);
+      add('OEBPS/toc.ncx', `<?xml version="1.0" encoding="UTF-8"?>\n<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="${bookUid}"/></head><docTitle><text>${x(title)}</text></docTitle><navMap>${navPts}</navMap></ncx>`);
       const mod = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
       const man = [`<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>`, `<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>`, `<item id="css" href="style.css" media-type="text/css"/>`]
         .concat(cover ? [`<item id="cvimg" href="images/cover.jpg" media-type="image/jpeg" properties="cover-image"/>`, `<item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/>`] : [])
         .concat(chs.map(c => `<item id="${c.id}" href="${c.id}.xhtml" media-type="application/xhtml+xml"/>`))
         .concat([...imgs.entries()].filter(([, v]) => v).map(([r, v]) => `<item id="im_${r}" href="${v.f}" media-type="${v.mt}"/>`));
       const spine = (cover ? ['<itemref idref="cover" linear="yes"/>'] : []).concat(['<itemref idref="nav"/>']).concat(chs.map(c => `<itemref idref="${c.id}"/>`));
-      add('OEBPS/content.opf', `<?xml version="1.0" encoding="UTF-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid" xml:lang="ko"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">urn:uuid:${uuid}</dc:identifier><dc:title>${x(title)}</dc:title>${author ? `<dc:creator>${x(author)}</dc:creator>` : ''}<dc:language>ko</dc:language><meta property="dcterms:modified">${mod}</meta>${cover ? '<meta name="cover" content="cvimg"/>' : ''}</metadata><manifest>${man.join('')}</manifest><spine toc="ncx">${spine.join('')}</spine></package>`);
+      add('OEBPS/content.opf', `<?xml version="1.0" encoding="UTF-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid" xml:lang="ko"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">${bookUid}</dc:identifier><dc:title>${x(title)}</dc:title>${author ? `<dc:creator>${x(author)}</dc:creator>` : ''}<dc:language>ko</dc:language><meta property="dcterms:modified">${mod}</meta>${cover ? '<meta name="cover" content="cvimg"/>' : ''}</metadata><manifest>${man.join('')}</manifest><spine toc="ncx">${spine.join('')}</spine></package>`);
       const blob = zipStore(files); A.setStatus('');
       if (opt.blobOnly) return blob;
       const nm = `${String(title).replace(/[\\/:*?"<>|]+/g, ' ').trim() || '책'}.epub`; A.saveBlob(blob, nm);
@@ -1624,6 +1691,6 @@
 [가운데] **오늘도 한 걸음, 내일도 한 걸음.**
 [작은글] 이 책의 예시 글은 「원고 → 원고 편집기」에서 지우고 직접 쓴 원고로 바꾸어 쓰세요.`;
 
-    return { exportEpub, findPanel, linksPanel, pdfBookmarks, pdfMarkTree, kinds: () => Object.entries(KINDS).map(([k, v]) => [k, v.name, v.sub, v.trim]), convertDoc, pfBad: () => pfCache ? pfCache.filter(x => x.lv === 'bad').length : null, printMsg, coverOverlay, coverSnapX, interiorN, renderSide, openNewBook, openStory, flow, masterHTML, onFrameDbl, isBook, stale, parse, preflight, htmlToMd, sanitize, makeBook, afterCommit };
+    return { exportEpub, findPanel, linksPanel, pdfBookmarks, pdfMarkTree, isbnCheck, ean13SVG, fillColophon, barcodeOnCover, preflight, coverCheck, kinds: () => Object.entries(KINDS).map(([k, v]) => [k, v.name, v.sub, v.trim]), convertDoc, pfBad: () => pfCache ? pfCache.filter(x => x.lv === 'bad').length : null, printMsg, coverOverlay, coverSnapX, interiorN, renderSide, openNewBook, openStory, flow, masterHTML, onFrameDbl, isBook, stale, parse, preflight, htmlToMd, sanitize, makeBook, afterCommit };
   };
 })();
