@@ -3005,6 +3005,10 @@ body.vdark .tsb{background:whitesmoke}
 #dlgFold #fdSeg button{padding:6px 10px;flex:none}
 /* 장면이 많은 영상(100개쯤): 화면 밖 필름 그림은 계산하지 않음 — 끝 끌기·확대가 끊기던 것 (12/12). 자리·크기가 정해진 칸이라 보이는 모습은 같음 */
 .tl-film{contain:strict;content-visibility:auto}
+/* 필름 띠: 일정한 크기의 칸 (12/15) — 아직 못 뽑은 칸(ph)은 가까운 그림을 흐리게 */
+.tl-film img.ft{position:absolute;top:0;height:100%;object-fit:cover;flex:none;border-right:1px solid rgba(0,0,0,.35);background:#1b1f29}
+.tl-film img.ft.ph{opacity:.42}
+.tl-ov.vid{height:26px}.tl-ov.vid .tl-film{border-radius:4px;opacity:.85}.tl-ov.vid>span{position:relative;z-index:1;text-shadow:0 0 3px #000,0 1px 2px #000;font-weight:600}
 .bin-hdr{position:absolute;left:4px;bottom:4px;background:rgba(180,110,0,.9);color:#fff;font:700 9.5px/1 ui-monospace,Menlo,monospace;padding:2px 4px;border-radius:4px;font-style:normal;z-index:2}
 
 /* ---- 책 공방 (12/13) ---- */

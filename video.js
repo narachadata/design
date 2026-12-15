@@ -10,13 +10,16 @@ NC.video = (function () {
   const KBS = [['none', '없음'], ['in', '천천히 다가가기'], ['out', '천천히 물러나기'], ['left', '왼쪽으로 흐르기'], ['right', '오른쪽으로 흐르기'], ['up', '위로 흐르기'], ['down', '아래로 흐르기']];
   const CAMS = [['none', '없음'], ['in', '천천히 다가가기'], ['out', '천천히 물러나기'], ['left', '왼쪽으로 흐르기'], ['right', '오른쪽으로 흐르기']];
   const TRANS = [['soft', '부드럽게 넘김'], ['fade', '겹치며 바뀜'], ['slide', '옆으로 밀기'], ['bounce', '밀고 튕기기'], ['up', '위로 밀기'], ['zoom', '다가오며'], ['pullin', '당겨 들어가기'], ['pullout', '물러나기'], ['whip', '휙 넘기기'], ['spin', '빙글 돌며'], ['blur', '흐려지며 바뀜'], ['flash', '번쩍'], ['black', '검게 넘김'], ['iris', '원으로 열기'], ['wipe', '닦아내기'], ['blinds', '블라인드'], ['glitch', '지지직'], ['shake', '흔들며 바뀜'], ['none', '바로 바뀜'],
-    ['cover', '덮으며 들어오기'], ['split', '가운데 갈라짐'], ['page', '책장 넘기기'], ['peel', '모서리 넘기기'], ['flip', '뒤집기'], ['cube', '상자 돌리기'], ['doors', '문 열기'], ['clock', '시계 닦기'], ['checker', '바둑판'], ['heart', '하트로 열기'], ['star', '별로 열기'], ['leak', '빛 번짐'], ['mosaic', '모자이크'], ['wave', '물결']];
+    ['cover', '덮으며 들어오기'], ['split', '가운데 갈라짐'], ['page', '책장 넘기기'], ['peel', '모서리 넘기기'], ['flip', '뒤집기'], ['cube', '상자 돌리기'], ['doors', '문 열기'], ['clock', '시계 닦기'], ['checker', '바둑판'], ['heart', '하트로 열기'], ['star', '별로 열기'], ['leak', '빛 번짐'], ['mosaic', '모자이크'], ['wave', '물결'],
+    /* 강렬·화려 (12/15 팀장님 「조금 더 화려하고 강력한 넘김 효과」) */
+    ['slam', '쾅 내려찍기'], ['shock', '충격파'], ['shatter', '유리 깨짐'], ['bolt', '번개 가르기'], ['slash', '칼날 베기'], ['warp', '워프 (빛의 속도)'], ['vortex', '회오리'], ['rgb', '색 갈라짐 줌'], ['burn', '불타오르기'], ['stripes', '색띠 휩쓸기'], ['tiles', '타일 뒤집기'], ['brush', '먹붓 휩쓸기']];
   // 고르는 창의 묶음 (프리미어·파이널컷 분류를 쉬운 말로). 'up'은 예전 문서용 — 이제 '옆으로 밀기 ↑'
-  const TRANS_CATS = [['basic', '기본', ['soft', 'fade', 'black', 'flash', 'none']], ['push', '밀기', ['slide', 'bounce', 'cover', 'whip', 'split']], ['move', '확대·회전', ['zoom', 'pullin', 'pullout', 'spin', 'blur']], ['shape', '닦기·모양', ['wipe', 'iris', 'clock', 'blinds', 'checker', 'heart', 'star']], ['paper', '종이·입체', ['page', 'peel', 'flip', 'cube', 'doors']], ['fx', '효과', ['leak', 'mosaic', 'wave', 'glitch', 'shake']]];
+  const TRANS_CATS = [['basic', '기본', ['soft', 'fade', 'black', 'flash', 'none']], ['power', '강렬·화려', ['slam', 'shock', 'shatter', 'bolt', 'slash', 'warp', 'vortex', 'rgb', 'burn', 'stripes', 'tiles', 'brush']], ['push', '밀기', ['slide', 'bounce', 'cover', 'whip', 'split']], ['move', '확대·회전', ['zoom', 'pullin', 'pullout', 'spin', 'blur']], ['shape', '닦기·모양', ['wipe', 'iris', 'clock', 'blinds', 'checker', 'heart', 'star']], ['paper', '종이·입체', ['page', 'peel', 'flip', 'cube', 'doors']], ['fx', '효과', ['leak', 'mosaic', 'wave', 'glitch', 'shake']]];
   // 방향을 고를 수 있는 넘김: l = 다음 장면이 오른쪽에서(왼쪽으로 감), r = 왼쪽에서, u = 아래에서 위로, d = 위에서 아래로
-  const TRANS_DIRS = { slide: 'lrud', bounce: 'lrud', cover: 'lrud', whip: 'lrud', wipe: 'lrud', page: 'lr', peel: 'lr', cube: 'lr' };
-  const TRANS_NOTE = { flash: '화면이 밝게 번쩍여요 — 자주 쓰지 마세요', glitch: '깜빡임이 있어요 — 자주 쓰지 마세요', heart: '가끔 쓰기 좋아요', star: '가끔 쓰기 좋아요', cube: '가끔 쓰기 좋아요', peel: '가끔 쓰기 좋아요' };
+  const TRANS_DIRS = { slide: 'lrud', bounce: 'lrud', cover: 'lrud', whip: 'lrud', wipe: 'lrud', page: 'lr', peel: 'lr', cube: 'lr', stripes: 'lr', brush: 'lr' };
+  const TRANS_NOTE = { slam: '제목·하이라이트 앞에', shock: '격파·발차기 순간에', shatter: '송판 격파와 잘 어울려요', bolt: '한 번 번쩍여요 — 대결·결승 앞에', slash: '빠른 컷 사이에', warp: '장소·시간이 바뀔 때', vortex: '돌려차기와 잘 어울려요', rgb: '음악 박자에 맞춰', burn: '열정·훈련 장면에', stripes: '대회·홍보 영상에', tiles: '사진이 많은 영상에', brush: '품새·전통 느낌에', flash: '화면이 밝게 번쩍여요 — 자주 쓰지 마세요', glitch: '깜빡임이 있어요 — 자주 쓰지 마세요', heart: '가끔 쓰기 좋아요', star: '가끔 쓰기 좋아요', cube: '가끔 쓰기 좋아요', peel: '가끔 쓰기 좋아요' };
   const TRANS_MIX = ['soft', 'fade', 'slide', 'cover', 'zoom', 'wipe', 'page', 'iris'];  // 골고루 섞기: 무난한 것만
+  const TRANS_MIX2 = ['slam', 'shock', 'shatter', 'slash', 'warp', 'vortex', 'rgb', 'burn', 'stripes', 'tiles', 'brush'];  // 강하게 섞기
   const DEF = { dur: 5, trans: 'soft', turn: 0.8, loop: false, q: '1080', fps: 30 };
   const ease = t => 1 - Math.pow(1 - t, 3);
   const back = t => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
@@ -435,14 +438,125 @@ NC.video = (function () {
   // 하트·별 모양 (지름 1 기준, 가운데 0,0)
   function shapePath(kind) { const p = new Path2D(); if (kind === 'heart') { p.moveTo(0, 0.32); p.bezierCurveTo(-0.55, -0.05, -0.38, -0.5, 0, -0.22); p.bezierCurveTo(0.38, -0.5, 0.55, -0.05, 0, 0.32); } else { for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 0.2 : 0.5; k ? p.lineTo(Math.cos(a) * r, Math.sin(a) * r) : p.moveTo(Math.cos(a) * r, Math.sin(a) * r); } p.closePath(); } return p; }
   const SHAPES = {};
+  /* ---------- 강렬·화려 넘김 (12/15) ---------- p=0은 앞 장면 그대로, p=1은 다음 장면 그대로. 흔들림·조각은 모두 p와 고정 난수로 정해 미리보기와 저장본이 같음. 번쩍임은 한 번씩만(눈이 편하게) */
+  /* 여러 장을 고르게 겹친 흐림: 크기(sp)와 돌기(rs)가 퍼짐 */
+  function smear(x, c, W, H, s, sp, n, rot, rs, dx, dy) { if (n > 6 && W >= 400 && sp + (rs || 0) > 0.14) { const w2 = Math.round(W / 2), h2 = Math.round(H / 2), q = off('smr', w2, h2); smear0(q.getContext('2d'), c, w2, h2, s, sp, n, rot, rs, (dx || 0) / 2, (dy || 0) / 2); x.drawImage(q, 0, 0, W, H); return; } /* 많이 흐릴 때는 절반 크기로 그려 4배 빠르게 */ smear0(x, c, W, H, s, sp, n, rot, rs, dx, dy); }
+  function smear0(x, c, W, H, s, sp, n, rot, rs, dx, dy) { for (let k = 0; k < n; k++) { const u = n > 1 ? k / (n - 1) : 0, z = s * (1 + sp * u); x.save(); x.globalAlpha = 1 / (k + 1); x.translate(W / 2 + (dx || 0), H / 2 + (dy || 0)); if (rot || rs) x.rotate((rot || 0) + (rs || 0) * (u - 0.5)); x.scale(z, z); x.drawImage(c, -W / 2, -H / 2, W, H); x.restore(); } }
+  const coverS = (a, W, H) => Math.abs(Math.cos(a)) + Math.abs(Math.sin(a)) * Math.max(W / H, H / W);  /* 돌려도 모서리가 비지 않는 크기 */
+  const white = (x, W, H, a, col) => { if (a > 0.003) { x.save(); x.globalAlpha = Math.min(1, a); x.fillStyle = col || '#fff'; x.fillRect(0, 0, W, H); x.restore(); } };
+  const polyIn = (x, pts, f) => { x.save(); x.beginPath(); pts.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.closePath(); x.clip(); f(); x.restore(); };
+  function glowLine(x, pts, w, al, cols) { x.save(); x.globalCompositeOperation = 'lighter'; x.lineJoin = 'round'; x.lineCap = 'round'; cols.forEach(([c, k, a]) => { x.globalAlpha = al * a; x.strokeStyle = c; x.lineWidth = w * k; x.beginPath(); pts.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.stroke(); }); x.restore(); }
+  /* 유리 조각: 부딪힌 점에서 퍼지는 금 + 고리 (가로세로 비율마다 한 번만 만듦, 0~1 좌표) */
+  const shardC = new Map();
+  function shards(ar) {
+    const key = ar.toFixed(3); if (shardC.has(key)) return shardC.get(key); const n = 15, R = [0, 0.1, 0.24, 0.44, 0.72, 1.5], cx = 0.5, cy = 0.46, H = 1, W = ar, P = R.map((r, j) => Array.from({ length: n }, (q, i) => { const a = (i + (rnd(i, j + 3) - 0.5) * 0.55) / n * Math.PI * 2, rr = r * (0.82 + rnd(i * 3, j) * 0.36) * Math.hypot(W, H) * 0.62; return [cx * W + Math.cos(a) * rr, cy * H + Math.sin(a) * rr]; })), out = [];
+    for (let j = 0; j < R.length - 1; j++) for (let i = 0; i < n; i++) { const i2 = (i + 1) % n, q = j ? [P[j][i], P[j][i2], P[j + 1][i2], P[j + 1][i]] : [[cx * W, cy * H], P[1][i2], P[1][i]]; let pts = q; [[0, 1, 0], [0, -1, W], [1, 1, 0], [1, -1, H]].forEach(([ax, sg, v]) => { pts = clipPoly(pts, z => sg > 0 ? z[ax] - v : v - z[ax]); }); if (pts.length < 3) continue;
+      const c = pts.reduce((a, z) => [a[0] + z[0] / pts.length, a[1] + z[1] / pts.length], [0, 0]), xs = pts.map(z => z[0]), ys = pts.map(z => z[1]); out.push({ pts, c, j, s: out.length, b: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], d: Math.hypot(c[0] - cx * W, c[1] - cy * H) }); }
+    const o = { L: out, c: [cx * W, cy * H] }; shardC.set(key, o); return o;
+  }
+  /* 불길이 번지는 순서(0~1) 무늬 */
+  const fireC = new Map();
+  function fire(ar) {
+    const key = ar.toFixed(2); if (fireC.has(key)) return fireC.get(key); const gw = ar >= 1 ? 240 : Math.round(240 * ar), gh = Math.round(gw / ar), N = new Float32Array(gw * gh), vn = (u, v, sd) => { const a = Math.floor(u), b = Math.floor(v), f = u - a, g = v - b, sx = f * f * (3 - 2 * f), sy = g * g * (3 - 2 * g), r = (i, j) => rnd(a + i + sd * 57, b + j + sd * 13); return (r(0, 0) * (1 - sx) + r(1, 0) * sx) * (1 - sy) + (r(0, 1) * (1 - sx) + r(1, 1) * sx) * sy; };
+    let mn = 9, mx = -9; for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { const u = x / gh, v = y / gh, n = vn(u * 4, v * 4, 1) * 0.5 + vn(u * 9, v * 9, 2) * 0.28 + vn(u * 21, v * 21, 3) * 0.15 + vn(u * 46, v * 46, 4) * 0.07, k = n + (1 - v) * 0.55 + Math.abs(x / gw - 0.5) * 0.12; N[y * gw + x] = k; mn = Math.min(mn, k); mx = Math.max(mx, k); }
+    for (let i = 0; i < N.length; i++) N[i] = (N[i] - mn) / (mx - mn); const o = { gw, gh, N }; fireC.set(key, o); return o;
+  }
+  const zig = (W, H, sd) => Array.from({ length: 12 }, (q, i) => [W * (0.5 + (i === 0 ? 0.1 : i === 11 ? -0.1 : 0.1 - i / 11 * 0.2 + (rnd(i, sd) - 0.5) * 0.2 * (i % 2 ? 1 : -1) * 1.1)), H * (i / 11)]);
+  const POWER = {
+    /* 다음 장면이 크게 떨어져 화면에 쾅 — 흔들림 + 충격 고리 + 사방으로 뻗는 선 */
+    slam(x, A, B, p, W, H, full) {
+      const hit = 0.45, hy = Math.hypot(W, H);
+      if (p < hit) { const q = clamp01((p - 0.05) / (hit - 0.05)), f = q * q * q; smear(x, A, W, H, 1 + 0.05 * p / hit, 0.04 * q, 3); white(x, W, H, 0.55 * q, '#000'); if (q > 0) { x.save(); x.globalAlpha = clamp01(q * 2.2); const s = 3.1 - 2.1 * f; x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = W * 0.03; x.translate(W / 2, H / 2); x.rotate(-0.16 * (1 - f)); x.scale(s, s); x.drawImage(B, -W / 2, -H / 2, W, H); x.restore(); } return; }
+      const a = (p - hit) / (1 - hit), k = Math.pow(1 - a, 2.4), dx = Math.sin(a * 40) * W * 0.028 * k, dy = Math.cos(a * 47) * H * 0.034 * k; smear(x, B, W, H, 1 + 0.085 * k, 0.05 * k, k > 0.02 ? 3 : 1, Math.sin(a * 33) * 0.012 * k, 0, dx, dy);
+      if (a < 0.99) { const e = ease(a); x.save(); x.translate(W / 2, H / 2); x.globalCompositeOperation = 'lighter'; for (let i = 0; i < 36; i++) { const t = (i + rnd(i, 2)) / 36 * Math.PI * 2, r0 = hy * (0.12 + 0.5 * e) * (0.8 + 0.4 * rnd(i, 5)), L = hy * 0.16 * (0.4 + rnd(i, 9)) * (1 - a); x.globalAlpha = 0.75 * (1 - a) * (1 - a); x.strokeStyle = i % 3 ? '#fff' : '#ffd27a'; x.lineWidth = W * 0.004 * (0.5 + rnd(i, 7) * 1.6); x.beginPath(); x.moveTo(Math.cos(t) * r0, Math.sin(t) * r0); x.lineTo(Math.cos(t) * (r0 + L), Math.sin(t) * (r0 + L)); x.stroke(); } x.globalAlpha = 0.8 * Math.pow(1 - a, 2); x.strokeStyle = '#fff'; x.lineWidth = hy * 0.03 * (1 - a) + 1; x.beginPath(); x.arc(0, 0, hy * 0.58 * e, 0, Math.PI * 2); x.stroke(); x.restore(); }
+      white(x, W, H, 0.8 * Math.pow(clamp01(1 - a * 3.2), 1.5));
+    },
+    /* 가운데서 퍼지는 충격파 고리 — 고리 안은 다음 장면, 고리 자리는 화면이 부풀어 일그러짐 */
+    shock(x, A, B, p, W, H, full) {
+      const hy = Math.hypot(W, H) / 2, bw = hy * 0.26, R = -bw * 0.1 + (hy + bw * 1.15) * Math.pow(clamp01((p - 0.08) / 0.92), 0.85) - (p < 0.08 ? bw : 0), N = 12, cx = W / 2, cy = H / 2, pre = clamp01(p / 0.1), wob = p < 0.12 ? Math.sin(p / 0.12 * Math.PI) * 0.05 : 0;
+      smear(x, A, W, H, 1 - 0 + wob, 0.02 * pre * (1 - p), p > 0.01 && p < 0.99 ? 2 : 1);
+      if (R > 0) { x.save(); x.beginPath(); x.arc(cx, cy, Math.max(0.1, R), 0, Math.PI * 2); x.clip(); smear(x, B, W, H, 1 + 0.1 * Math.pow(1 - p, 2), 0, 1); x.restore(); }
+      if (p > 0.04 && p < 0.995) { for (let k = 0; k < N; k++) { const r0 = R - bw * 0.35 + bw * k / N, r1 = r0 + bw / N + 1; if (r1 <= 0) continue; const u = (k + 0.5) / N, m = 1 + 0.2 * Math.sin(Math.PI * u) * (1 - 0.35 * p), src = r0 + bw / N / 2 < R ? B : A; x.save(); x.beginPath(); x.arc(cx, cy, r1, 0, Math.PI * 2); if (r0 > 0) x.arc(cx, cy, r0, 0, Math.PI * 2, true); x.clip(); x.translate(cx, cy); x.scale(m, m); x.drawImage(src, -cx, -cy, W, H); x.restore(); }
+        if (R > 1) { const g = x.createRadialGradient(cx, cy, Math.max(0, R - bw * 0.35), cx, cy, R + bw * 0.5), al = 0.85 * (1 - p * 0.7); g.addColorStop(0, 'rgba(120,190,255,0)'); g.addColorStop(0.38, `rgba(255,255,255,${al})`); g.addColorStop(0.52, `rgba(110,180,255,${al * 0.55})`); g.addColorStop(1, 'rgba(40,90,255,0)'); x.globalCompositeOperation = 'lighter'; x.fillStyle = g; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over'; } }
+      white(x, W, H, 0.7 * Math.pow(clamp01(1 - Math.abs(p - 0.1) / 0.1), 1.4));
+    },
+    /* 앞 장면에 금이 가고 유리처럼 깨져 조각이 쏟아짐 */
+    shatter(x, A, B, p, W, H, full) {
+      const S = shards(W / H), k = H, cr = 0.24, t = clamp01((p - cr) / (1 - cr)), ox = S.c[0] * k, oy = S.c[1] * k;
+      if (p < cr) { const q = p / cr, j = q > 0.15 && q < 0.6 ? Math.sin(q * 60) * W * 0.006 * (0.6 - q) * 2 : 0; full(A); if (j) x.drawImage(A, j, j * 0.6, W, H); x.lineJoin = 'round'; const reach = ease(clamp01(q * 1.25)) * Math.hypot(W, H) * 0.75; S.L.forEach(s => { if (s.d * k > reach) return; x.beginPath(); s.pts.forEach((z, i) => i ? x.lineTo(z[0] * k, z[1] * k) : x.moveTo(z[0] * k, z[1] * k)); x.closePath(); x.fillStyle = `rgba(${s.s % 2 ? '255,255,255' : '0,0,0'},${0.03 + 0.09 * rnd(s.s, 4)})`; x.globalAlpha = q; x.fill(); x.globalAlpha = 0.55 * clamp01(q * 3); x.strokeStyle = '#10141f'; x.lineWidth = Math.max(1.5, W * 0.0034); x.stroke(); x.globalAlpha = clamp01(q * 3); x.strokeStyle = '#fff'; x.lineWidth = Math.max(1, W * 0.0016); x.stroke(); }); x.globalAlpha = 1; white(x, W, H, 0.55 * clamp01(1 - Math.abs(q - 0.16) / 0.16)); return; }
+      smear(x, B, W, H, 1 + 0.1 * Math.pow(1 - t, 2), 0, 1); white(x, W, H, 0.3 * (1 - t), '#000');
+      S.L.slice().sort((a, b) => b.d - a.d).forEach(s => { const dl = s.d * 0.16, u = clamp01((t - dl * 0.6) / (1 - dl * 0.6)), al = 1 - clamp01((u - 0.72) / 0.28); if (al <= 0.003) return; const cx = s.c[0] * k, cy = s.c[1] * k, L = Math.hypot(cx - ox, cy - oy) || 1, f = Math.pow(u, 1.25), v = (0.35 + 0.75 * rnd(s.s, 1)) * Math.max(W, H) * 0.75, mx = (cx - ox) / L * f * v, my = (cy - oy) / L * f * v * 0.75 + u * u * H * 0.75, z = 1 + f * (0.25 + 0.95 * rnd(s.s, 2)), b = s.b.map(q => q * k), bw = b[2] - b[0], bh = b[3] - b[1], kx = A.width / W, ky = A.height / H;
+        x.save(); x.globalAlpha = al; x.translate(cx + mx, cy + my); x.rotate((rnd(s.s, 3) - 0.5) * 4.2 * f); x.scale(z * (1 - 0.65 * Math.abs(Math.sin(f * 3 * (rnd(s.s, 6) + 0.3)))), z); x.translate(-cx, -cy); x.beginPath(); s.pts.forEach((q, i) => i ? x.lineTo(q[0] * k, q[1] * k) : x.moveTo(q[0] * k, q[1] * k)); x.closePath(); x.save(); x.clip(); if (bw > 0.5 && bh > 0.5) x.drawImage(A, b[0] * kx, b[1] * ky, bw * kx, bh * ky, b[0], b[1], bw, bh); x.fillStyle = `rgba(255,255,255,${0.28 * f * rnd(s.s, 8)})`; x.fillRect(b[0], b[1], bw, bh); x.restore(); x.strokeStyle = 'rgba(235,248,255,.85)'; x.lineWidth = Math.max(1, W * 0.0016); x.stroke(); x.restore(); });
+    },
+    /* 번개가 내리꽂히고 화면이 번개 모양으로 갈라져 열림 */
+    bolt(x, A, B, p, W, H, full) {
+      const Z = zig(W, H, 4), c0 = 0.3, t = clamp01((p - c0) / (1 - c0)), e = io(t), w = Math.min(W, H) * 0.012, C = [['#3a6bff', 9, 0.22], ['#7fb2ff', 4, 0.5], ['#ffffff', 1.3, 1]];
+      if (p < c0) { const q = p / c0; full(A); white(x, W, H, 0.6 * clamp01(q * 1.8), '#02040f'); const n = clamp01((q - 0.3) / 0.55) * 11, m = Math.floor(n), P2 = Z.slice(0, m + 1); if (m < 11) { const a = Z[m], b = Z[m + 1]; P2.push([a[0] + (b[0] - a[0]) * (n - m), a[1] + (b[1] - a[1]) * (n - m)]); } if (n > 0) { glowLine(x, P2, w, 1, C); [3, 6, 8].forEach((i, z) => { if (n < i) return; const b0 = Z[i], sg = z % 2 ? 1 : -1, br = [b0]; for (let j = 1; j < 5; j++) br.push([b0[0] + sg * W * 0.06 * j * (0.7 + rnd(j, i)), b0[1] + H * 0.045 * j * (0.6 + rnd(i, j))]); glowLine(x, br, w * 0.5, 0.8, C); }); } white(x, W, H, 0.85 * clamp01((q - 0.85) / 0.15), '#e9f1ff'); return; }
+      smear(x, B, W, H, 1 + 0.12 * (1 - e), 0, 1); const d = e * W * 0.66, sh = Math.sin(t * 46) * W * 0.01 * Math.pow(1 - t, 3);
+      [[-1, [[-W * 0.2, -2], ...Z.map(z => [z[0], z[1] === 0 ? -2 : z[1] === H ? H + 2 : z[1]]), [-W * 0.2, H + 2]]], [1, [[W * 1.2, -2], ...Z.map(z => [z[0], z[1] === 0 ? -2 : z[1] === H ? H + 2 : z[1]]), [W * 1.2, H + 2]]]].forEach(([sg, pts]) => { if (t >= 1) return; x.save(); x.translate(W / 2 + sg * d + sh, H / 2); x.rotate(sg * 0.1 * e); x.translate(-W / 2, -H / 2); x.shadowColor = 'rgba(0,0,0,.55)'; polyIn(x, pts, () => x.drawImage(A, 0, 0, W, H)); glowLine(x, Z, w * (1 - 0.5 * t), Math.pow(1 - t, 0.8), C); x.restore(); });
+      white(x, W, H, 0.85 * Math.pow(clamp01(1 - t * 3.4), 1.6), '#e9f1ff');
+    },
+    /* 빛나는 칼날이 비스듬히 지나가고 화면이 두 동강 나 미끄러짐 */
+    slash(x, A, B, p, W, H, full) {
+      const a0 = [-W * 0.06, H * 0.86], b0 = [W * 1.06, H * 0.14], cut = 0.3, dx = b0[0] - a0[0], dy = b0[1] - a0[1], L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, t = clamp01((p - cut) / (1 - cut)), e = t < 0.18 ? t * 0.12 : 0.0216 + (1 - 0.0216) * Math.pow((t - 0.18) / 0.82, 2.1);
+      if (p < cut) { full(A); white(x, W, H, 0.25 * p / cut, '#000'); } else { smear(x, B, W, H, 1 + 0.14 * (1 - ease(t)), 0, 1);
+        [[1, [[-W, -H * 2], [W * 2, -H * 2], [W * 2, b0[1] + (W * 2 - b0[0]) * dy / dx], [-W, a0[1] + (-W - a0[0]) * dy / dx]]], [-1, [[-W, H * 3], [W * 2, H * 3], [W * 2, b0[1] + (W * 2 - b0[0]) * dy / dx], [-W, a0[1] + (-W - a0[0]) * dy / dx]]]].forEach(([sg, pts]) => { if (t >= 1) return; const m = e * L * 0.95, n = e * H * 0.5; x.save(); x.translate(sg * ux * m + sg * uy * n, sg * uy * m - sg * ux * n); polyIn(x, pts, () => { x.drawImage(A, 0, 0, W, H); white(x, W, H, 0.25 * (1 - t), '#000'); }); glowLine(x, [a0, b0], Math.min(W, H) * 0.005, 1 - t * 0.6, [['#9fd0ff', 3, 0.5], ['#fff', 1, 1]]); x.restore(); }); }
+      const h = clamp01(p / cut), q0 = clamp01(h * 1.5 - 0.5), q1 = clamp01(h * 1.5), fade = p < cut ? 1 : clamp01(1 - t * 3.5); if (fade > 0) { const tail = p < cut ? ease(q0) * 0.7 : 0, P0 = [a0[0] + dx * tail, a0[1] + dy * tail], P1 = [a0[0] + dx * ease(q1), a0[1] + dy * ease(q1)], ww = Math.min(W, H) * 0.022 * fade; x.save(); x.globalCompositeOperation = 'lighter'; [['#2f7bff', 3.2, 0.3], ['#a8d4ff', 1.6, 0.6], ['#fff', 0.7, 1]].forEach(([c, k, al]) => { x.globalAlpha = al * fade; x.fillStyle = c; const mx = (P0[0] * 0.35 + P1[0] * 0.65), my = (P0[1] * 0.35 + P1[1] * 0.65); x.beginPath(); x.moveTo(P0[0], P0[1]); x.lineTo(mx + uy * ww * k, my - ux * ww * k); x.lineTo(P1[0], P1[1]); x.lineTo(mx - uy * ww * k, my + ux * ww * k); x.closePath(); x.fill(); }); x.restore(); }
+      white(x, W, H, 0.5 * clamp01(1 - Math.abs(p - cut) / 0.07));
+    },
+    /* 별빛이 길게 늘어나며 빨려 들어갔다가 다음 장면으로 튀어나옴 */
+    warp(x, A, B, p, W, H, full) {
+      const m = Math.pow(Math.sin(Math.PI * p), 1.5), hy = Math.hypot(W, H) / 2; if (p < 0.5) { const q = Math.pow(p * 2, 2.4); smear(x, A, W, H, 1 + 1.6 * q, 0.9 * q, q > 0.01 ? 9 : 1, 0.12 * q); } else { const q = Math.pow(2 - 2 * p, 2.4); smear(x, B, W, H, 1 + 0.9 * q, 0.9 * q, q > 0.01 ? 9 : 1, -0.12 * q); }
+      if (m < 0.005) return; white(x, W, H, 0.35 * m, '#050a2a'); x.translate(W / 2, H / 2); x.globalCompositeOperation = 'lighter'; for (let i = 0; i < 130; i++) { const a = rnd(i, 1) * Math.PI * 2, sp = 0.6 + rnd(i, 2), u = (rnd(i, 3) + p * 1.7 * sp) % 1, r0 = hy * 1.15 * u * u + hy * 0.03, r1 = r0 + hy * (0.08 + 0.75 * m * u) * sp; x.globalAlpha = m * Math.min(1, u * 2) * 0.85; x.strokeStyle = ['#fff', '#bfe0ff', '#7fb4ff', '#ffe3b0'][i % 4]; x.lineWidth = Math.max(0.6, W * 0.0026 * u * sp); x.beginPath(); x.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); x.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); x.stroke(); }
+      const g = x.createRadialGradient(0, 0, 0, 0, 0, hy * (0.25 + 0.8 * m)); g.addColorStop(0, `rgba(255,255,255,${0.95 * Math.pow(m, 1.6)})`); g.addColorStop(0.35, `rgba(150,200,255,${0.4 * m})`); g.addColorStop(1, 'rgba(60,110,255,0)'); x.globalAlpha = 1; x.fillStyle = g; x.fillRect(-W / 2, -H / 2, W, H);
+    },
+    /* 소용돌이치며 빨려 들어가고, 이어서 풀려 나오며 다음 장면 */
+    vortex(x, A, B, p, W, H, full) {
+      const a = p < 0.5 ? Math.pow(p * 2, 2.6) * Math.PI * 1.25 : -Math.pow(2 - 2 * p, 2.6) * Math.PI * 1.25, k = p < 0.5 ? Math.pow(p * 2, 2.6) : Math.pow(2 - 2 * p, 2.6), s = coverS(a, W, H), c = p < 0.5 ? A : B; smear(x, c, W, H, Math.max(1, s * (1 + 0.5 * k)), 0.18 * k, k > 0.005 ? 12 : 1, a, 0.75 * k);
+      if (k > 0.01) { const g = x.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.hypot(W, H) / 2); g.addColorStop(0, `rgba(255,255,255,${0.55 * k * k})`); g.addColorStop(0.4, 'rgba(255,255,255,0)'); g.addColorStop(1, `rgba(0,0,0,${0.6 * k})`); x.fillStyle = g; x.fillRect(0, 0, W, H); }
+    },
+    /* 빨강·초록·파랑이 갈라지며 줌 — 뮤직비디오 느낌 */
+    rgb(x, A, B, p, W, H, full) {
+      const k = Math.pow(1 - Math.abs(2 * p - 1), 1.6), src = p < 0.5 ? A : B, s = p < 0.5 ? 1 + 0.75 * k : 1 + 0.55 * k; if (k < 0.004) { full(src); return; }
+      const d = 0.075 * k, c = off('rgb', W, H), g = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, W, H); [['#ff0000', -1, 1 + d], ['#00ff00', 0, 1 + d * 0.5], ['#0000ff', 1, 1]].forEach(([col, o, z]) => { g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; const S = s * z * (1 + 2 * d), dx = o * W * d, dy = o * H * d * 0.25; g.drawImage(src, W / 2 + dx - W * S / 2, H / 2 + dy - H * S / 2, W * S, H * S); g.globalCompositeOperation = 'multiply'; g.fillStyle = col; g.fillRect(0, 0, W, H); x.globalCompositeOperation = 'lighter'; x.drawImage(c, 0, 0); });
+      x.globalCompositeOperation = 'source-over'; if (k > 0.25) { const st = Math.floor(p * 18); g.globalCompositeOperation = 'copy'; g.drawImage(x.canvas, 0, 0, x.canvas.width, x.canvas.height, 0, 0, W, H); g.globalCompositeOperation = 'source-over'; for (let i = 0; i < 9; i++) { const y = rnd(st, i * 3) * H, h = H * (0.015 + 0.07 * rnd(st, i * 5)), o = (rnd(st, i * 7) - 0.5) * W * 0.22 * k; x.drawImage(c, 0, y, W, h, o, y, W, h); } }
+      white(x, W, H, 0.4 * Math.pow(k, 5));
+    },
+    /* 아래에서 불길이 번져 올라오며 앞 장면이 타서 사라짐 */
+    burn(x, A, B, p, W, H, full) {
+      const F = fire(W / H), { gw, gh, N } = F, th = -0.16 + 1.18 * (p * 0.94 + 0.06 * p * p), m = off('bm', gw, gh), gl = off('bg', gw, gh), mx = m.getContext('2d'), gx = gl.getContext('2d'), M = mx.createImageData(gw, gh), G = gx.createImageData(gw, gh), a = M.data, b = G.data;
+      for (let i = 0, j = 0; i < N.length; i++, j += 4) { const d = N[i] - th; a[j + 3] = d < -0.012 ? 255 : d > 0.004 ? 0 : 255 * (0.004 - d) / 0.016; if (d > -0.035 && d < 0.16) { if (d < 0.03) { const u = 1 - Math.abs(d + 0.002) / 0.034; b[j] = 255; b[j + 1] = 120 + 130 * u; b[j + 2] = 20 + 150 * u * u; b[j + 3] = 255 * clamp01(u * 1.5); } else { const u = (d - 0.03) / 0.13; b[j] = 90 * (1 - u); b[j + 1] = 22 * (1 - u); b[j + 2] = 4; b[j + 3] = 235 * (1 - u); } } }
+      mx.putImageData(M, 0, 0); gx.putImageData(G, 0, 0); full(A); const c = off('bn', W, H), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(m, 0, 0, W, H); g.globalCompositeOperation = 'source-in'; g.drawImage(B, 0, 0, W, H); g.globalCompositeOperation = 'source-over'; x.drawImage(gl, 0, 0, W, H); x.drawImage(c, 0, 0); x.globalCompositeOperation = 'lighter'; const z = Math.sin(Math.PI * p); x.globalAlpha = 0.75 * z; x.drawImage(gl, 0, 0, W, H); if (W >= 400) { x.filter = `blur(${Math.round(W * 0.012)}px)`; x.globalAlpha = 0.8 * z; x.drawImage(gl, 0, 0, W, H); x.filter = 'none'; }
+      for (let i = 0; i < 70; i++) { const u = (rnd(i, 1) + p * (0.8 + rnd(i, 2))) % 1, fy = H * (1.05 - (th + 0.1) * 0.9 - u * 0.5 + (rnd(i, 4) - 0.5) * 0.3), fx = W * (rnd(i, 3) + 0.03 * Math.sin(u * 9 + i)); x.globalAlpha = z * (1 - u); x.fillStyle = i % 3 ? '#ffb347' : '#fff1b8'; const r = W * 0.0022 * (0.6 + rnd(i, 5) * 1.6); x.beginPath(); x.arc(fx, fy, r, 0, 7); x.fill(); }
+    },
+    /* 빨강·노랑·남색 띠가 비스듬히 휩쓸고 지나가면 다음 장면 (도장 띠 색) */
+    stripes(x, A, B, p, W, H, full) {
+      if (p <= 0) { full(A); return; } const sk = H * 0.45, C = ['#e0252f', '#ffffff', '#ffc71f', '#123a8c', '#0b0d14'], n = C.length, dl = 0.075, at = i => { const u = expoIO(clamp01((p - i * dl) / (1 - n * dl))) * 0.35 + io(clamp01((p - i * dl) / (1 - n * dl))) * 0.65; return W + sk * 0.5 + 2 - (W + sk + 4) * u; }, side = e => [[e + sk / 2, 0], [W + sk * 2, 0], [W + sk * 2, H], [e - sk / 2, H]];
+      const e9 = at(n), push = clamp01(1 - (e9 + sk / 2) / (W + sk)); x.drawImage(A, -W * 0.12 * io(clamp01(p * 1.3)), 0, W * 1.001, H); if (p > 0) { const w0 = W * 0.12 * io(clamp01(p * 1.3)); if (w0 > 0.5) x.drawImage(A, A.width - 2, 0, 2, A.height, W - w0 - 1, 0, w0 + 1, H); }
+      C.forEach((c, i) => { const e = at(i); if (e > W + sk / 2) return; x.save(); polyPath(x, side(e)); x.fillStyle = c; x.fill(); x.restore(); const P = side(e), q = x.createLinearGradient(e, 0, e + W * 0.06, 0); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(0,0,0,.0)'); });
+      if (e9 <= W + sk / 2) polyIn(x, side(e9), () => { const o = W * 0.16 * (1 - push); x.drawImage(B, o, 0, W, H); if (o > 0.5) x.drawImage(B, 0, 0, 2, B.height, 0, 0, o + 1, H); });
+    },
+    /* 화면이 바둑판 타일로 나뉘어 대각선으로 파도처럼 뒤집힘 */
+    tiles(x, A, B, p, W, H, full) {
+      if (p <= 0.001 || p >= 0.999) { full(p < 0.5 ? A : B); return; } const cols = W >= H ? 12 : 7, rows = Math.max(3, Math.round(cols * H / W)), cw = W / cols, ch = H / rows, kx = A.width / W, ky = A.height / H; x.fillStyle = '#07090f'; x.fillRect(0, 0, W, H); const T = []; for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const dl = (c / cols + r / rows) / 2 * 0.58 + rnd(r * 17 + c, 3) * 0.05; T.push([r, c, clamp01((p - dl) / 0.37)]); }
+      T.sort((a, b) => Math.sin(Math.PI * a[2]) - Math.sin(Math.PI * b[2])).forEach(([r, c, u]) => { const e = io(u), s = Math.sin(Math.PI * e), sx = Math.abs(Math.cos(Math.PI * e)), src = e < 0.5 ? A : B, z = 1 + 0.32 * s; x.save(); x.translate((c + 0.5) * cw, (r + 0.5) * ch - s * H * 0.02); x.rotate(0.22 * s * (rnd(c, r) - 0.5)); x.scale(Math.max(0.004, sx) * z, z); x.drawImage(src, c * cw * kx, r * ch * ky, cw * kx, ch * ky, -cw / 2 - 0.4, -ch / 2 - 0.4, cw + 0.8, ch + 0.8); if (s > 0.01) { x.fillStyle = e < 0.5 ? `rgba(0,0,0,${0.55 * s})` : `rgba(255,255,255,${0.5 * s})`; x.fillRect(-cw / 2 - 0.4, -ch / 2 - 0.4, cw + 0.8, ch + 0.8); } x.restore(); });
+    },
+    /* 굵은 먹붓이 엇갈려 휩쓸고 지나간 자리에 다음 장면 */
+    brush(x, A, B, p, W, H, full) {
+      if (p >= 0.999) { full(B); return; } full(A); if (p <= 0.001) return; const n = W >= H ? 4 : 6, bh = H / n, BR = 64, draw = (g, lead) => { for (let r = 0; r < n; r++) { const u = clamp01((p * 1.02 - r * 0.11) / (1 - (n - 1) * 0.11)), e = io(u) * 0.6 + u * 0.4, rt = r % 2; for (let b = -5; b < BR + 5; b++) { const y = r * bh + bh * b / BR, rough = (rnd(b + r * 40, 1) * 0.35 + rnd(Math.floor(b / 7) + r * 9, 2) * 0.55 + Math.abs(b / BR - 0.5) * 0.5) * 0.24, x1 = -0.34 + (1.36 + 0.34) * e - rough * (1 - u * 0.3) + lead * (0.6 + 0.8 * rnd(b, r + 5)); if (x1 <= 0 || u <= 0) continue; const q = Math.min(1.02, u >= 1 ? 1.02 : x1) * W, tilt = Math.sin(b * 0.3 + r) * bh * 0.01; if (rt) g.rect(W - q, y + tilt - 0.5, q, bh / BR + 2); else g.rect(0, y + tilt - 0.5, q, bh / BR + 2); } } };
+      const fade = clamp01((1 - p) * 8); x.save(); x.globalAlpha = 0.92 * fade; x.fillStyle = '#0c0d12'; x.beginPath(); draw(x, 0.13); x.fill(); for (let i = 0; i < 46; i++) { const r = Math.floor(rnd(i, 1) * n), u = clamp01((p * 1.02 - r * 0.11) / (1 - (n - 1) * 0.11)), e = io(u) * 0.6 + u * 0.4, q = (-0.2 + 1.6 * e + rnd(i, 2) * 0.16) * W, z = Math.min(W, H) * (0.003 + 0.013 * Math.pow(rnd(i, 3), 3)); if (u <= 0 || u >= 1) continue; x.beginPath(); x.arc(r % 2 ? W - q : q, (r + rnd(i, 4)) * bh, z, 0, 7); x.fill(); } x.restore();
+      x.save(); x.beginPath(); draw(x, 0); x.clip(); x.drawImage(B, 0, 0, W, H); x.restore();
+    }
+  };
   function trans(x, A, B, p, st, W, H, bg, f, dir) {
-    if (dir === 'r' && /^(page|peel|cube)$/.test(st)) { /* 왼쪽에서 넘기기: 좌우를 뒤집어 그린 뒤 다시 뒤집음 */
+    if (dir === 'r' && /^(page|peel|cube|stripes|brush)$/.test(st)) { /* 왼쪽에서 넘기기: 좌우를 뒤집어 그린 뒤 다시 뒤집음 */
       const fa = off('fa', W, H), fb = off('fb', W, H), fo = off('fo', W, H), m = (c, s) => { const g = c.getContext('2d'); g.save(); g.translate(W, 0); g.scale(-1, 1); g.drawImage(s, 0, 0, W, H); g.restore(); };
       m(fa, A); m(fb, B); trans(fo.getContext('2d'), fa, fb, p, st, W, H, bg, f, 'l'); x.save(); x.translate(W, 0); x.scale(-1, 1); x.drawImage(fo, 0, 0, W, H); x.restore(); return;
     }
     const U = { l: [-1, 0], r: [1, 0], u: [0, -1], d: [0, 1] }[dir] || [-1, 0], DL = U[0] ? W : H;
     const e = io(p), full = (c, al) => { if (al != null) { x.save(); x.globalAlpha = al; x.drawImage(c, 0, 0, W, H); x.restore(); } else x.drawImage(c, 0, 0, W, H); };
     const zoomed = (c, s, al, rot, n, spread) => { n = n || 1; for (let k = 0; k < n; k++) { const sk = s * (1 + (spread || 0) * k); x.save(); x.globalAlpha = (al == null ? 1 : al) / (n > 1 ? (k === 0 ? 1 : 2.2 * k) : 1); x.translate(W / 2, H / 2); if (rot) x.rotate(rot); x.scale(sk, sk); x.drawImage(c, -W / 2, -H / 2, W, H); x.restore(); } };
+    if (POWER[st]) { x.save(); POWER[st](x, A, B, p, W, H, full); x.restore(); return; }
     switch (st) {
       case 'slide': case 'bounce': case 'cover': { const ee = st === 'bounce' ? back(p) : e, d = Math.round(DL * ee), ax = U[0] * d, ay = U[1] * d, bx = ax - U[0] * DL, by = ay - U[1] * DL;
         if (st === 'cover') { full(A); x.save(); x.fillStyle = 'rgba(0,0,0,' + (0.25 * ee) + ')'; x.fillRect(0, 0, W, H); x.restore(); } else { full(A); x.drawImage(A, ax, ay, W, H); }
@@ -830,5 +944,5 @@ NC.video = (function () {
     let n = 0; list.slice(0, 8).forEach((u, k) => { const an = { t: u.t, d: Math.round(0.18 * k * 100) / 100, s: 0.7 }; u.els.forEach(e => { e.anim = Object.assign({}, an); n++; }); });
     return n;
   }
-  return { mvAt, mvPts, spAt, spSrc, spLen, note: NOTE, limiter, mixVoices, aacPriming, aacEdit, trans, TRANS_CATS, TRANS_DIRS, TRANS_NOTE, TRANS_MIX, vkAt, thudTimes, ANIMS, TEXT_ANIMS, OUTS, LOOPS, KBS, CAMS, TRANS, DEF, outSize, build, timing, setFin, finalTotal, trackEnd, drawAt, sceneStarts, at, player, record, encode, canFast, setTimes, voiceX, decode, peaks, hasAnim, moves, autoAnimate, defragMulti, ctx, schedule, scheduleSfx, playVoices, mixVoices, syncVideos, seekVideos, CAP_STYLES, drawCaption };
+  return { envAt, mvAt, mvPts, spAt, spSrc, spLen, note: NOTE, limiter, mixVoices, aacPriming, aacEdit, trans, TRANS_CATS, TRANS_DIRS, TRANS_NOTE, TRANS_MIX, TRANS_MIX2, vkAt, thudTimes, ANIMS, TEXT_ANIMS, OUTS, LOOPS, KBS, CAMS, TRANS, DEF, outSize, build, timing, setFin, finalTotal, trackEnd, drawAt, sceneStarts, at, player, record, encode, canFast, setTimes, voiceX, decode, peaks, hasAnim, moves, autoAnimate, defragMulti, ctx, schedule, scheduleSfx, playVoices, mixVoices, syncVideos, seekVideos, CAP_STYLES, drawCaption };
 })();
