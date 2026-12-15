@@ -3124,3 +3124,19 @@ body.bin-dragging #bin .bin-fd>*,body.bin-dragging #bin .bin-up>*{pointer-events
 .bin-none{text-align:center;padding:18px 6px;line-height:1.7}
 .bin-fds.list .bin-fd{padding:3px 4px 3px 8px;background:none}.bin-fds.list .bin-fd:hover{background:var(--ui-field)}.bin-fds.list .bin-fd>span{flex-direction:row;align-items:baseline;gap:8px}.bin-fds.list .bin-fd small{flex:none}
 .bin-act{padding:6px}.bin-act .btn.sm{padding-left:8px;padding-right:8px}
+
+/* 오른쪽 「효과」 칸 · 왼쪽에서 끌어 놓기 (12/15) */
+.tl-bd{cursor:pointer;pointer-events:auto}.tl-bd:hover{filter:brightness(1.2)}
+.tl-tr.tr-over{outline:3px solid #ffd34d;opacity:1;transform:scale(1.15)}.tl-an.fx-over,#scroller .el.fx-over{outline:3px solid #e07ad0}#pgm.fx-over{outline:3px solid #e07ad0;outline-offset:-3px}
+#sidebody [draggable=true]{cursor:grab}#sidebody [draggable=true]:active{cursor:grabbing}
+.fxi-sum{font-size:12px;color:var(--ui-muted);margin:0 0 8px}.fxi-sum b{color:var(--ui-fg)}
+.fxi-g{font-size:11.5px;font-weight:700;color:var(--ui-muted);margin:12px 0 5px}.fxi-g small{font-weight:400}
+.fxi-c{border:1px solid var(--ui-line);border-left:3px solid #b0479f;border-radius:9px;padding:7px 8px 8px;margin:0 0 6px;background:var(--ui-field)}.fxi-c.sp{border-left-color:#c07a12}.fxi-c.mv{border-left-color:#2f8f6b}.fxi-c.co{border-left-color:#3b82c4}.fxi-c.tr{border-left-color:#5b8cff}.fxi-c.al{border-left-color:#7a6bd6}.fxi-c.sel{box-shadow:0 0 0 2px var(--ui-accent)}
+.fxi-c.off{opacity:.62}.fxi-c.off .fxi-n{text-decoration:line-through}
+.fxi-t{display:flex;align-items:center;gap:2px;min-height:26px}.fxi-n{flex:1 1 0;min-width:0;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;border:0;background:none;color:inherit;padding:2px 4px;font-family:inherit}button.fxi-n{cursor:pointer}button.fxi-n:hover{text-decoration:underline}.fxi-n small{font-weight:400;color:var(--ui-muted)}
+.fxi-b{flex:none;border:0;background:none;color:var(--ui-fg2,inherit);min-width:26px;height:26px;border-radius:6px;cursor:pointer;font-size:13px;line-height:1;padding:0 4px;display:inline-flex;align-items:center;justify-content:center}.fxi-b:hover{background:color-mix(in srgb,var(--ui-accent) 16%,transparent)}.fxi-b:disabled{opacity:.25;cursor:default}.fxi-b svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.fxi-b.del:hover{background:#d9404022;color:#d94040}
+.fxi-r{display:grid;grid-template-columns:minmax(52px,auto) 1fr 46px;align-items:center;gap:7px;font-size:12px;margin:3px 4px 0}.fxi-r input[type=range]{width:100%;min-width:0;margin:0}.fxi-r small{text-align:right;white-space:nowrap}
+.fxi-l{display:flex;flex-wrap:wrap;align-items:center;gap:5px 10px;margin:5px 4px 0;font-size:12px}.fxi-l input[type=number]{width:58px;background:var(--ui-panel);border:1px solid var(--ui-line2);color:var(--ui-fg);border-radius:6px;padding:3px 5px}.fxi-l .vd-chk{margin:0}
+.fxi-sv{display:block;width:100%;height:44px;margin:4px 0 2px}.fxi-sv .z{stroke:var(--ui-line2);stroke-dasharray:3 3}.fxi-sv path{fill:none;stroke:#c07a12;stroke-width:2.5}
+.fxi-no{border:1.5px dashed var(--ui-line2);border-radius:10px;padding:12px;font-size:12.5px;line-height:1.6;margin:0 0 8px;color:var(--ui-fg2)}
+.fxi-add{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 6px}

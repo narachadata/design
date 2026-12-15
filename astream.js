@@ -256,18 +256,18 @@ NC.astream = (function () {
     const S = trak.samples.map(q => ({ o: q.offset, z: q.size, t: q.cts / q.timescale - sh, key: !!q.is_sync })); if (!S.length || !S[0].key) return null;
     const cfg = { codec: vt.codec, codedWidth: vt.video.width, codedHeight: vt.video.height }; if (desc) cfg.description = desc;
     try { if (!(await VideoDecoder.isConfigSupported(cfg)).supported) return null; } catch (e) { return null; }
-    return { cfg, S, rot };
+    return { cfg, S, rot, hdr: hdrOf(entry) };
   }
   const tick = (() => { const ch = new MessageChannel(), q = []; ch.port1.onmessage = () => { const f = q.shift(); if (f) f(); }; return () => new Promise(r => { q.push(r); ch.port2.postMessage(0); }); })();
-  async function frames(blob) {
-    const info = await probeVideo(blob); if (!info) return null; const { cfg, S, rot } = info;
+  async function frames(blob, anyColor) {
+    const info = await probeVideo(blob, anyColor); if (!info) return null; const { cfg, S, rot } = info;
     let dec = null, i = 0, out = [], err = null, tgt = 0, last = -1, ended = false, buf = null, bo = 0;
     const drop = () => { while (out.length > 1 && out[1].timestamp <= tgt) out.shift().close(); };
     const stop = () => { if (dec && dec.state !== 'closed') { try { dec.close(); } catch (e) {} } dec = null; out.forEach(f => f.close()); out = []; };
     const keyAt = t => { let k = 0; for (let j = 0; j < S.length; j++) if (S[j].key && S[j].t <= t + 1e-4) k = j; return k; };
     function open(t) { stop(); err = null; ended = false; i = keyAt(t); const me = dec = new VideoDecoder({ output: f => { if (dec !== me) { f.close(); return; } out.push(f); drop(); }, error: e => { if (dec === me) err = e; } }); dec.configure(cfg); }
     async function bytes(s) { if (!buf || s.o < bo || s.o + s.z > bo + buf.length) { bo = s.o; buf = new Uint8Array(await blob.slice(bo, bo + Math.max(s.z, 4 << 20)).arrayBuffer()); } return buf.subarray(s.o - bo, s.o - bo + s.z); }
-    return { rot, async at(t) {
+    return { rot, hdr: info.hdr, async at(t) {
       const jump = dec && t > last + 1 && (() => { const k = keyAt(t); return k > i; })();
       tgt = Math.round((t + 0.005) * 1e6); if (!dec || t < last - 0.001 || jump) open(t); last = t; drop();
       const t0 = performance.now();
@@ -284,11 +284,11 @@ NC.astream = (function () {
      동영상은 첫 장(키 프레임)부터 차례로만 풀 수 있어서, 움직일 때마다 <video>를 감으면 매번 수십 장을 다시 풀어야 했음.
      여기서는 키 프레임 묶음(휴대폰은 보통 1초)을 통째로 풀어 두고, 마우스가 그 안에서 움직이는 동안은 기억해 둔 그림을 바로 씀.
      want(t) 지금 자리 · near(t) 가장 가까운 그림 { bm, t, gap, ok } · busy · close */
-  async function skimmer(blob, onFrame) {
+  async function skimmer(blob, onFrame, o) {
     const info = await probeVideo(blob, true); if (!info) return null; const { cfg, S, rot } = info;
     const G = []; S.forEach((q, i) => { if (q.key) { if (G.length) G[G.length - 1].b = i; G.push({ i: G.length, a: i, b: S.length, t0: q.t, f: [], full: false }); } }); const PT = S.map(q => q.t).sort((a, b) => a - b), END = PT[PT.length - 1];
     G.forEach((g, i) => { g.t1 = i + 1 < G.length ? G[i + 1].t0 : Infinity; g.len = Math.min(END, g.t1) - g.t0; g.long = g.len > 3; g.e = g.b; const N = G[i + 1]; if (N) for (let j = N.a + 1; j < N.b && j < N.a + 9; j++) if (S[j].t < N.t0 - 1e-4) g.e = j + 1; });  /* e: 다음 키 프레임 뒤에 저장됐지만 그보다 앞에 나오는 장(아이폰 HEVC)까지 */
-    const cw = cfg.codedWidth, ch = cfg.codedHeight, k = Math.min(1, 800 / Math.max(cw, ch)), w0 = Math.max(2, Math.round(cw * k)), h0 = Math.max(2, Math.round(ch * k)), W = rot % 180 ? h0 : w0, H = rot % 180 ? w0 : h0, SZ = W * H * 4, MAX = Math.max(40, Math.floor(((navigator.deviceMemory || 8) <= 4 ? 90 : 200) * 1048576 / SZ));
+    const cw = cfg.codedWidth, ch = cfg.codedHeight, k = Math.min(1, ((o && o.max && (navigator.deviceMemory || 8) > 4 && o.max) || 800) / Math.max(cw, ch)), w0 = Math.max(2, Math.round(cw * k)), h0 = Math.max(2, Math.round(ch * k)), W = rot % 180 ? h0 : w0, H = rot % 180 ? w0 : h0, SZ = W * H * 4, MAX = Math.max(40, Math.floor(((navigator.deviceMemory || 8) <= 4 ? 90 : (o && o.mem) || 200) * 1048576 / SZ));
     const cv = new OffscreenCanvas(W, H), cx = cv.getContext('2d'), STEP = 1 / 32, WIN = 2.5; cx.imageSmoothingQuality = 'medium';
     let dec = null, err = null, run = false, shut = false, held = null, want = S[0].t, dir = 1, sp = 0, lastAt = 0, n = 0, cur = null, buf = null, bo = 0, outs = 0;
     const gAt = t => { let a = 0, b = G.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (G[m].t0 <= t + 0.004) a = m; else b = m - 1; } return G[a]; };
@@ -342,8 +342,10 @@ NC.astream = (function () {
       return null;
     }
     async function loop() { if (run || shut) return; run = true; let bad = 0; try { for (let q; !shut && (q = next());) { try { await doG(q[0], q[1]); bad = 0; } catch (e) { if (shut) break; if (++bad > 2) { api.bad = true; break; } q[0].err = (q[0].err || 0) + 1; err = null; try { if (dec && dec.state !== 'closed') dec.close(); } catch (e2) {} dec = null; } } } finally { run = false; cur = null; } }
-    const api = { W, H, bad: false, near, get busy() { return run; }, get n() { return n; }, get outs() { return outs; },
-      want(t) { const now = performance.now(), dt = (now - lastAt) / 1000; if (Math.abs(t - want) > 1e-4) { if (dt < 0.4 && dt > 0) sp = sp * 0.7 + Math.abs(t - want) / Math.max(0.004, dt) * 0.3; else sp = 0; dir = t > want || want - t > 1.5 ? 1 : -1;  /* 멀리 건너뛰어 왔으면 앞으로 간다고 봄 */ lastAt = now; want = t; } else if (dt > 0.15) sp = 0; if (!run) loop(); },
+    /* t 바로 앞 그림과 그다음 그림 — 거꾸로 재생·사이 그림 그리기용. 아직이면 가까운 한 장 */
+    const pair = t => { const r = near(t); if (!r || r.gap > 0.5) return null; const w = q => q && { timestamp: Math.round(q.t * 1e6), bm: q.bm }; if (!r.ok) return [w(r), null]; const g = gAt(t), i = g.f.findIndex(q => q.bm === r.bm), N = i >= 0 ? g.f[i + 1] || (G[g.i + 1] && G[g.i + 1].f[0]) : null; return [w(r), N && N.t - r.t < 0.15 ? w(N) : null]; };
+    const api = { W, H, bad: false, near, pair, get busy() { return run; }, get n() { return n; }, get outs() { return outs; },
+      want(t, d) { const now = performance.now(), dt = (now - lastAt) / 1000; if (Math.abs(t - want) > 1e-4) { if (dt < 0.4 && dt > 0) sp = sp * 0.7 + Math.abs(t - want) / Math.max(0.004, dt) * 0.3; else sp = 0; dir = t > want || want - t > 1.5 ? 1 : -1;  /* 멀리 건너뛰어 왔으면 앞으로 간다고 봄 */ lastAt = now; want = t; } else if (dt > 0.15) sp = 0; if (d) dir = d; if (!run) loop(); },
       close() { shut = true; try { if (dec && dec.state !== 'closed') dec.close(); } catch (e) {} dec = null; G.forEach(g => { g.f.forEach(q => q.bm.close()); g.f = []; }); n = 0; buf = null; } };
     return api;
   }

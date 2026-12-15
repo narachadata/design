@@ -229,35 +229,57 @@ NC.video = (function () {
     let m = spSrc(k, d.tin, q); if (q >= all && !(d.sc && d.sc.xo && t > d.sc.dur)) m = Math.min(m, d.tout - 0.002); return Math.max(0, Math.min(top, m));
   }
   const rateAt = (L, t) => L.video.spc ? spAt(L.video.spc, curveTime(L, t)) : L.video.sp || 1;
-  /* ---- 매끄러운 슬로모션(el.smo): 느린 동안 원본 그림 사이를 새로 그려 채움(vflow.js) ---- */
-  const isSmo = (L, t) => !!(L.video.el.smo && window.NC && NC.vflow && rateAt(L, t) < 0.95);
-  function smoothFrame(L, st, mt, cap) {
-    const [a, b] = st.pair(), v = L.vEl, gap = a && b ? b.timestamp - a.timestamp : 0; if (!b || !(gap > 0 && gap < 2e5) || !NC.vflow.ok()) { setFrame(L, st, a); return; }
-    const f = clamp01((mt * 1e6 + 1000 - a.timestamp) / gap), k = Math.min(1, cap / Math.max(v.videoWidth, v.videoHeight)), W = Math.round(v.videoWidth * k / 2) * 2, H = Math.round(v.videoHeight * k / 2) * 2, S = L._sm = L._sm || { a: { c: document.createElement('canvas') }, b: { c: document.createElement('canvas') }, o: document.createElement('canvas'), id: Math.random() };
-    const put = (s, fr) => { if (s.ts === fr.timestamp && s.c.width === W && s.c.height === H) return; s.ts = fr.timestamp; s.c.width = W; s.c.height = H; const g = s.c.getContext('2d'); g.imageSmoothingQuality = 'high'; if (st.rot) { g.translate(W / 2, H / 2); g.rotate(st.rot * Math.PI / 180); const w = st.rot % 180 ? H : W, h = st.rot % 180 ? W : H; g.drawImage(fr, -w / 2, -h / 2, w, h); } else g.drawImage(fr, 0, 0, W, H); };
-    if (S.b.ts === a.timestamp) { const q = S.a; S.a = S.b; S.b = q; } put(S.a, a); put(S.b, b); const r = NC.vflow.mix(S.a.c, S.b.c, f, S.id + ':' + a.timestamp + ':' + b.timestamp); if (!r) { setFrame(L, st, a); return; }
-    if (S.o.width !== W || S.o.height !== H) { S.o.width = W; S.o.height = H; } S.o.getContext('2d').drawImage(r, 0, 0); L.fr = S.o;
+  /* ---- 매끄러운 슬로모션: 느린 동안 원본 그림 사이를 새로 그려 채움(vflow.js) ----
+     12/15 팀장님 「드드득」: ① 따로 끄지 않으면(el.smo === 0) 느린 장면은 늘 매끄럽게 ② 느려지는 장면은 처음부터 끝까지 같은 해독기로 — <video>와 번갈아 쓰면 바뀔 때 앞뒤로 튐
+     ③ 재생 전·장면 1.5초 전에 미리 열어 둠(warm) ④ 거꾸로는 되감지 않고 미리 풀어 둔 그림(astream skimmer)으로 */
+  const slowClip = L => { const d = L.video; return !!d && d.el.smo !== 0 && !!(window.NC && NC.vflow) && (d.spc ? d.spc.some(q => q[1] < 0.95) : (d.sp || 1) < 0.95); };
+  /* 사이 그림을 얼마나 섞을지: 느리면 1, 보통 속도로 돌아오면 서서히 0 (경계에서 튀지 않게) */
+  const smoW = (L, t) => clamp01((1.2 - rateAt(L, t)) / 0.25);
+  const isSmo = (L, t) => slowClip(L) && smoW(L, t) > 0.01;
+  function smoothFrame(L, st, mt, cap, w, own) {
+    const [a, b] = st.pair(), v = L.vEl, gap = a && b ? b.timestamp - a.timestamp : 0; if (!a) return;
+    const k = Math.min(1, cap / Math.max(v.videoWidth, v.videoHeight)), W = Math.round(v.videoWidth * k / 2) * 2, H = Math.round(v.videoHeight * k / 2) * 2, S = L._sm = L._sm || { a: { c: document.createElement('canvas') }, b: { c: document.createElement('canvas') }, o: document.createElement('canvas'), id: Math.random() };
+    const put = (s, fr) => { if (s.ts === fr.timestamp && s.c.width === W && s.c.height === H) return; s.ts = fr.timestamp; s.c.width = W; s.c.height = H; const g = s.c.getContext('2d'), im = fr.bm || fr; g.imageSmoothingQuality = 'high'; if (st.rot) { g.translate(W / 2, H / 2); g.rotate(st.rot * Math.PI / 180); const w = st.rot % 180 ? H : W, h = st.rot % 180 ? W : H; g.drawImage(im, -w / 2, -h / 2, w, h); } else g.drawImage(im, 0, 0, W, H); };
+    const show = c => { if (S.o.width !== W || S.o.height !== H) { S.o.width = W; S.o.height = H; } S.o.getContext('2d').drawImage(c, 0, 0); L.fr = S.o; };
+    const f = (gap > 0 && gap < 2e5 ? clamp01((mt * 1e6 + 1000 - a.timestamp) / gap) : 0) * (w == null ? 1 : w);
+    if (f < 0.004 || !NC.vflow.ok()) { if (!own) { setFrame(L, st, a); return; } if (S.b.ts === a.timestamp) { const q = S.a; S.a = S.b; S.b = q; } put(S.a, a); show(S.a.c); return; }  /* own: 해독기 그림은 곧 닫히므로 옮겨 그려 둠 */
+    if (S.b.ts === a.timestamp) { const q = S.a; S.a = S.b; S.b = q; } put(S.a, a); put(S.b, b); const r = NC.vflow.mix(S.a.c, S.b.c, f, S.id + ':' + a.timestamp + ':' + b.timestamp + ':' + W); if (!r) { if (own) show(S.a.c); else setFrame(L, st, a); return; }
+    show(r);
   }
-  const PV = new Set();
-  function pvSmooth(L, mt) {
-    if (L.pv === undefined) { L.pv = null; L.pvBusy = true; PV.add(L); (async () => { try { const s = await NC.astream.frames(await NC.media.blobOf(L.video.el.src, false)); if (PV.has(L)) L.pv = s; else if (s) s.close(); } catch (e) {} L.pvBusy = false; })(); return; }
-    if (!L.pv || L.pvBusy) return; const s = L.pv; L.pvBusy = true; s.at(mt).then(() => { if (L.pv === s && PV.has(L)) smoothFrame(L, s, mt, 1280); }).catch(() => { if (L.pv === s) { L.pv = null; L.fr = null; s.close(); } }).finally(() => { L.pvBusy = false; });
+  const PV = new Set(), hdrOK = new Map(); let pvCap = 1280, pvT = 0, pvAvg = 16;
+  /* 느린 장면용 해독기 열기 — HDR(아이폰)은 브라우저 화면과 색이 같은지 한 번 견준 뒤에만 */
+  function pvOpen(L, mt) {
+    if (L.pv !== undefined) return L.pvP || Promise.resolve(); L.pv = null; L.pvBusy = true; PV.add(L); const ref = L.video.el.src, rev = L.video.rev;
+    return L.pvP = (async () => { let s = null; try { const f = await NC.media.blobOf(ref, false);
+      if (rev) { s = await NC.astream.skimmer(f, null, { max: 1120, mem: 320 }); if (s) { s.want(mt); s.want(mt - 0.01, -1); for (let i = 0; i < 80 && PV.has(L) && !s.near(mt)?.ok && !s.bad; i++) await new Promise(r => setTimeout(r, 12)); } }
+      else { s = await NC.astream.frames(f, true); if (s) { if (s.hdr && !hdrOK.has(ref)) { const ok = await sameLook(L, s, mt); hdrOK.set(ref, ok); } if (s.hdr && !hdrOK.get(ref)) { s.close(); s = null; } else await s.at(mt); } } } catch (e) { if (s) { s.close(); s = null; } }
+      if (PV.has(L) && L.pv === null) { L.pv = s; L.pvBad = !s; } else if (s) s.close(); L.pvBusy = false; })();
   }
-  function pvStop(L) { PV.delete(L); if (L.pv) L.pv.close(); L.pv = undefined; L.pvBusy = false; L.fr = null; }
+  /* 지금 시각의 그림을 준비. 해독기 그림을 쓰고 있으면 true → <video>는 쉬게 둠 */
+  function pvSmooth(L, mt, t) {
+    if (L.pvBad) return false; if (L.pv === undefined) { pvOpen(L, mt); return false; } if (!L.pv) return !!L.fr; const s = L.pv;
+    if (L.video.rev) { s.want(mt, -1); const p = s.pair(mt); if (p) smoothFrame(L, { rot: 0, pair: () => p }, mt, pvCap, slowClip(L) ? smoW(L, t) : 0, true); if (s.bad) { pvStop(L); L.pvBad = true; return false; } return !!L.fr; }
+    if (!L.pvBusy) { L.pvBusy = true; s.at(mt).then(() => { if (L.pv === s && PV.has(L)) smoothFrame(L, s, mt, pvCap, smoW(L, t), true); }).catch(() => { if (L.pv === s) { pvStop(L); L.pvBad = true; } }).finally(() => { L.pvBusy = false; }); } return !!L.fr;
+  }
+  function pvStop(L) { PV.delete(L); if (L.pv) L.pv.close(); L.pv = undefined; L.pvP = null; L.pvBusy = false; L.fr = null; }
+  const pvWants = L => !!L.vEl && !L.pvBad && !L.vEl.error && !!NC.astream && (L.video.rev || slowClip(L));
+  /* 재생을 누르면 지금 장면의 해독기부터 (늦어도 0.8초) */
+  const warm = (V, T) => Promise.race([Promise.all(activeVideos(V, T).filter(a => pvWants(a.L)).map(({ L, t }) => { L.pvTill = T + 2; return pvOpen(L, mediaTime(L, t)); })), new Promise(r => setTimeout(r, 800))]);
   function mediaTime(L, t) { if (L.video.spc && !L.video.loop) return curveTime(L, t); const d = L.video, sp = d.sp || 1, len = vLen(d, t), u = Math.max(0, t - d.d0) * sp; if (d.rev) { const full = Math.max(0.05, d.tout - d.tin), use = d.sc ? Math.min(full, Math.max(0.05, (d.sc.dur - d.d0) * sp)) : full, top = Math.max(0, Number(d.el.dur || d.tout) - 0.04); return Math.max(0, Math.min(top, d.tin + use - 0.02 - (t < 0 ? t * sp : u))); } /* 거꾸로 재생 */ if (t < 0 && !d.loop) return Math.max(0, d.tin + t * sp); /* 넘김 동안(장면 시작 전): 사용 구간 앞쪽 원본을 미리 재생 → 멈춘 화면으로 들어오지 않음(파이널컷 '핸들') */ return d.tin + (d.loop ? u % len : Math.min(u, len - (Number(d.el.dur || 0) && d.tin + len < Number(d.el.dur) - 0.06 ? 0.002 : 0.04))); }  /* 원본 끝이 아니면 마지막 프레임까지 그대로 */
   // 시각 T에 화면에 나오는 동영상 층들
   function activeVideos(V, T) { const { A, B, ta, tb } = pairAt(V, T), out = []; A.layers.forEach(L => { if (L.vEl) out.push({ L, t: ta }); }); if (B) B.layers.forEach(L => { if (L.vEl) out.push({ L, t: tb }); }); (V.overlays || []).forEach(o => { if (o.L && o.L.vEl && T >= o.at && T < o.at + Number(o.dur || 3)) out.push({ L: o.L, t: T - o.at }); }); /* 덮는 영상 */ return out; }
   // 미리보기: 재생 중이면 동영상도 재생(어긋나면 맞춤), 멈췄으면 그 시각으로 감기
-  function syncVideos(V, T, playing) { const act = new Set(); activeVideos(V, T).forEach(({ L, t }) => { const v = L.vEl, mt = mediaTime(L, t); act.add(v); const dv = L.video; if (dv.rev) { if (!v.paused) v.pause(); if (!v.seeking && Math.abs(v.currentTime - mt) > 0.02) v.currentTime = mt; return; } if (playing && isSmo(L, t)) pvSmooth(L, mt); else if (L.pv !== undefined) { if (playing) L.fr = null; else pvStop(L); } const sp = dv.spc ? Math.max(0.0625, rateAt(L, t)) : dv.sp || 1, hold = !dv.loop && ((t < 0 && dv.tin + t * sp <= 0) || (t >= 0 && t < dv.d0) || ((t - dv.d0) * (dv.sp || 1) >= vLen(dv, t) - 0.04)); /* 등장 전·원본 끝: 한 화면에 멈춰 있어야 하는 동안은 재생을 멈춤(예전엔 계속 재생하다 되감겨 떨림) */ if (playing && hold) { if (!v.paused) v.pause(); if (Math.abs(v.currentTime - mt) > 0.04) v.currentTime = mt; return; } if (playing) { const d = v.currentTime - mt; if (Math.abs(d) > Math.max(dv.spc ? 0.12 : 0, 0.25 * sp)) { v.currentTime = mt; v.playbackRate = sp; } else if (!v.seeking) v.playbackRate = sp * (Math.abs(d) > 0.03 ? Math.max(0.95, Math.min(1.05, 1 - d * 0.8 / sp)) : 1); if (v.paused) v.play().catch(() => {}); } else { if (!v.paused) v.pause(); if (v.playbackRate !== 1) v.playbackRate = 1; if (Math.abs(v.currentTime - mt) > 0.004) v.currentTime = mt; } }); (V.videos || []).forEach(v => { if (!act.has(v) && !v.paused) v.pause(); }); PV.forEach(L => { if (!playing || !act.has(L.vEl)) pvStop(L); });
+  function syncVideos(V, T, playing) { const act = new Set(); if (playing) { const n9 = performance.now(), d9 = n9 - pvT; pvT = n9; if (PV.size && d9 < 200) { pvAvg = pvAvg * 0.97 + d9 * 0.03; if (pvAvg > 27 && pvCap > 640) { pvCap = pvCap > 900 ? 854 : 640; pvAvg = 16; } } /* 느린 PC에서는 사이 그림을 작게 */ if (T + 1.5 < V.total) activeVideos(V, T + 1.5).forEach(({ L, t }) => { if (pvWants(L)) { L.pvTill = T + 2; if (L.pv === undefined) pvOpen(L, mediaTime(L, Math.max(0, t - 1.5))); } }); }
+    activeVideos(V, T).forEach(({ L, t }) => { const v = L.vEl, mt = mediaTime(L, t); act.add(v); const dv = L.video; if (playing && pvWants(L)) { L.pvTill = T + 0.1; if (pvSmooth(L, mt, t)) { if (!v.paused) v.pause(); return; } } if (dv.rev) { if (!v.paused) v.pause(); if (!v.seeking && Math.abs(v.currentTime - mt) > 0.02) v.currentTime = mt; return; } const sp = dv.spc ? Math.max(0.0625, rateAt(L, t)) : dv.sp || 1, hold = !dv.loop && ((t < 0 && dv.tin + t * sp <= 0) || (t >= 0 && t < dv.d0) || ((t - dv.d0) * (dv.sp || 1) >= vLen(dv, t) - 0.04)); /* 등장 전·원본 끝: 한 화면에 멈춰 있어야 하는 동안은 재생을 멈춤(예전엔 계속 재생하다 되감겨 떨림) */ if (playing && hold) { if (!v.paused) v.pause(); if (Math.abs(v.currentTime - mt) > 0.04) v.currentTime = mt; return; } if (playing) { const d = v.currentTime - mt; if (Math.abs(d) > Math.max(dv.spc ? 0.12 : 0, 0.25 * sp)) { v.currentTime = mt; v.playbackRate = sp; } else if (!v.seeking) v.playbackRate = sp * (Math.abs(d) > 0.03 ? Math.max(0.95, Math.min(1.05, 1 - d * 0.8 / sp)) : 1); if (v.paused) v.play().catch(() => {}); } else { if (!v.paused) v.pause(); if (v.playbackRate !== 1) v.playbackRate = 1; if (Math.abs(v.currentTime - mt) > 0.004) v.currentTime = mt; } }); (V.videos || []).forEach(v => { if (!act.has(v) && !v.paused) v.pause(); }); PV.forEach(L => { if (!playing || !(L.pvTill >= T && L.pvTill < T + 4)) pvStop(L); });
     if (playing && T + 0.9 < V.total) { const N = pairAt(V, T + 0.9), S = N.B || N.A; if (!N.B || S.hi) S.layers.forEach(L => { const v = L.vEl; if (!v || act.has(v) || v.seeking) return; const m0 = mediaTime(L, -(S.hi || 0)); if (L.video.rev && !v.paused) v.pause(); if (Math.abs(v.currentTime - m0) > 0.04) v.currentTime = m0; }); } if (playing) (V.overlays || []).forEach(o => { if (!o.L || !o.L.vEl || !(o.at > T && o.at < T + 0.9)) return; const v = o.L.vEl; if (act.has(v) || v.seeking) return; if (!v.paused) v.pause(); if (Math.abs(v.currentTime - o.L.video.tin) > 0.04) v.currentTime = o.L.video.tin; }); }  /* 곧 나올 동영상을 첫 장면에 미리 감아 둠(바뀌는 순간 끊김 막기) */
   // 저장: 프레임마다 정확한 시각으로 감고 기다림
   async function frameVideos(V, T) {
     const act = activeVideos(V, T), on = new Set(act.map(a => a.L)), slow = [];
     for (const L of V._vs || []) if (!on.has(L)) { L._vs.close(); L._vs = undefined; L.fr = null; V._vs.delete(L); }  /* 지나간 동영상은 닫음 */
     for (const { L, t } of act) {
-      if (L._vs === undefined) { L._vs = null; try { const ref = L.video.el.src; if (!V._noFast.has(ref)) { const fs = await NC.astream.frames(await NC.media.blobOf(ref, false)); if (fs && await sameLook(L, fs, mediaTime(L, t))) { L._vs = fs; (V._vs = V._vs || new Set()).add(L); } else { if (fs) fs.close(); V._noFast.add(ref); } } } catch (e) { console.warn('동영상을 감는 방식으로 저장합니다', e); V._noFast.add(L.video.el.src); } }
+      if (L._vs === undefined) { L._vs = null; try { const ref = L.video.el.src; if (!V._noFast.has(ref)) { const fs = await NC.astream.frames(await NC.media.blobOf(ref, false), slowClip(L)); if (fs && await sameLook(L, fs, mediaTime(L, t))) { L._vs = fs; (V._vs = V._vs || new Set()).add(L); } else { if (fs) fs.close(); V._noFast.add(ref); } } } catch (e) { console.warn('동영상을 감는 방식으로 저장합니다', e); V._noFast.add(L.video.el.src); } }
       if (!L._vs) { slow.push(L); continue; }
-      try { const mt = mediaTime(L, t), f0 = await L._vs.at(mt); if (isSmo(L, t)) smoothFrame(L, L._vs, mt, 1920); else setFrame(L, L._vs, f0); } catch (e) { console.warn('동영상을 감는 방식으로 바꿉니다', e); L._vs.close(); L._vs = null; V._vs.delete(L); L.fr = null; V._noFast.add(L.video.el.src); slow.push(L); }
+      try { const mt = mediaTime(L, t), f0 = await L._vs.at(mt); if (isSmo(L, t)) smoothFrame(L, L._vs, mt, 1920, smoW(L, t)); else setFrame(L, L._vs, f0); } catch (e) { console.warn('동영상을 감는 방식으로 바꿉니다', e); L._vs.close(); L._vs = null; V._vs.delete(L); L.fr = null; V._noFast.add(L.video.el.src); slow.push(L); }
     }
     if (slow.length) await seekVideos(V, T, slow);
   }
@@ -270,7 +292,7 @@ NC.video = (function () {
     await new Promise(res => { const done = () => { v.removeEventListener('seeked', done); clearTimeout(to); res(); }, to = setTimeout(done, 3000); v.addEventListener('seeked', done); v.currentTime = mt + 0.005; });
     const a = grab(v); setFrame(L, st, await st.at(mt)); const b = grab(L.fr); L.fr = null; let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]); return d / (64 * 36 * 3) < 9;
   }
-  async function seekVideos(V, T, only) { await Promise.all(activeVideos(V, T).filter(a => !only || only.includes(a.L)).map(({ L, t }) => new Promise((res, rej) => { const v = L.vEl, mt = mediaTime(L, t) + 0.005; if (v.error) { rej(Object.assign(new Error(`동영상 «${(L.video.el && L.video.el.name) || ''}»을 읽다가 멈췄습니다`), { dead: true })); return; } /* 5ms 안쪽: 딱 프레임 경계로 감으면 앞 장이 나와 저장본이 버벅였음(3장에 1장꼴) */ if (Math.abs(v.currentTime - mt) < 0.001 && v.readyState >= 2 && !v.seeking) { res(); return; } const done = () => { v.removeEventListener('seeked', done); clearTimeout(to); res(); }, to = setTimeout(done, 1500); v.addEventListener('seeked', done); v.currentTime = mt; }))); }
+  async function seekVideos(V, T, only) { if (!only && PV.size) PV.forEach(pvStop);  /* 멈춘 화면에 재생하던 느린 그림이 남지 않게 */ await Promise.all(activeVideos(V, T).filter(a => !only || only.includes(a.L)).map(({ L, t }) => new Promise((res, rej) => { const v = L.vEl, mt = mediaTime(L, t) + 0.005; if (v.error) { rej(Object.assign(new Error(`동영상 «${(L.video.el && L.video.el.name) || ''}»을 읽다가 멈췄습니다`), { dead: true })); return; } /* 5ms 안쪽: 딱 프레임 경계로 감으면 앞 장이 나와 저장본이 버벅였음(3장에 1장꼴) */ if (Math.abs(v.currentTime - mt) < 0.001 && v.readyState >= 2 && !v.seeking) { res(); return; } const done = () => { v.removeEventListener('seeked', done); clearTimeout(to); res(); }, to = setTimeout(done, 1500); v.addEventListener('seeked', done); v.currentTime = mt; }))); }
   /* 훑어보기: 지금 시각에 나오는 동영상과 그 원본 시각 · 동영상 자리에 준비해 둔 그림을 넣어 그리기 */
   const skimAt = (V, T) => activeVideos(V, T).map(({ L, t }) => ({ L, mt: mediaTime(L, t), ref: L.video.el.src, v: L.vEl }));
   function drawWith(x, V, T, pics) { const keep = pics.map(([L]) => L.fr); pics.forEach(([L, p]) => { L.fr = p; }); try { drawAt(x, V, T); } finally { pics.forEach(([L], i) => { L.fr = keep[i]; }); } }
@@ -947,5 +969,5 @@ NC.video = (function () {
     let n = 0; list.slice(0, 8).forEach((u, k) => { const an = { t: u.t, d: Math.round(0.18 * k * 100) / 100, s: 0.7 }; u.els.forEach(e => { e.anim = Object.assign({}, an); n++; }); });
     return n;
   }
-  return { envAt, mvAt, mvPts, spAt, spSrc, spLen, note: NOTE, limiter, mixVoices, aacPriming, aacEdit, trans, TRANS_CATS, TRANS_DIRS, TRANS_NOTE, TRANS_MIX, TRANS_MIX2, vkAt, thudTimes, ANIMS, TEXT_ANIMS, OUTS, LOOPS, KBS, CAMS, TRANS, DEF, outSize, build, timing, setFin, finalTotal, trackEnd, drawAt, sceneStarts, at, player, record, encode, canFast, setTimes, voiceX, decode, peaks, hasAnim, moves, autoAnimate, defragMulti, ctx, schedule, scheduleSfx, playVoices, mixVoices, syncVideos, seekVideos, skimAt, drawWith, CAP_STYLES, drawCaption };
+  return { envAt, mvAt, mvPts, spAt, spSrc, spLen, note: NOTE, limiter, mixVoices, aacPriming, aacEdit, trans, TRANS_CATS, TRANS_DIRS, TRANS_NOTE, TRANS_MIX, TRANS_MIX2, vkAt, thudTimes, ANIMS, TEXT_ANIMS, OUTS, LOOPS, KBS, CAMS, TRANS, DEF, outSize, build, timing, setFin, finalTotal, trackEnd, drawAt, sceneStarts, at, player, record, encode, canFast, setTimes, voiceX, decode, peaks, hasAnim, moves, autoAnimate, defragMulti, ctx, schedule, scheduleSfx, playVoices, mixVoices, syncVideos, seekVideos, warm, skimAt, drawWith, CAP_STYLES, drawCaption };
 })();

@@ -3015,7 +3015,7 @@ async function openVideoEl(el) {
 }
 // 동영상 속 소리: 장면 시작 시각에 사용 구간만큼 (소리 끄기면 빼기)
 async function videoOverlays(V) {
-  V.captions = []; V.overlays = []; V.fxs = []; V.vfxAll = (doc.video || {}).vfx || []; { const ps9 = videoPages(); if (ps9.length === V.scenes.length) V.scenes.forEach((s, i) => { s.vfx = ps9[i].pg.vdis ? [] : ps9[i].pg.vfx || []; }); }  /* 효과(vfx.js) */ if (!V.vid0) V.vid0 = V.videos || [];
+  V.captions = []; V.overlays = []; V.fxs = []; V.vfxAll = ((doc.video || {}).vfx || []).filter(o => !o.off); { const ps9 = videoPages(); if (ps9.length === V.scenes.length) V.scenes.forEach((s, i) => { s.vfx = ps9[i].pg.vdis ? [] : (ps9[i].pg.vfx || []).filter(o => !o.off); }); }  /* 효과(vfx.js) */ if (!V.vid0) V.vid0 = V.videos || [];
   for (const t of tracks()) { if (t.mute) continue;
     if (t.type === 'vfx') (t.items || []).forEach(c => { if (!c.dis) V.fxs.push(Object.assign({}, c)); });
     if (t.type === 'caption') (t.items || []).forEach(c => { if (!c.dis) V.captions.push(Object.assign({}, c)); });
@@ -3071,17 +3071,18 @@ function renderVideoSide(body) {
   } else if (vTab === 'text') {
     const presets = [['thud', '꽝! 구름', '쿵 떨어지며 구름이 피어오름'], ['wordthud', '단어씩 꽝! 구름', '낱말마다 쿵쿵'], ['type', '타자기', '한 글자씩 쳐지듯'], ['char', '한 글자씩', '톡톡 떠오르기'], ['word', '단어씩', '말하듯 끊어서'], ['line', '한 줄씩', '줄마다 떠오르기'], ['pop', '톡 튀어나오기', '제목 강조'], ['blur', '흐릿하게', '부드럽게 또렷'], ['spin', '돌며 나타나기', '경쾌하게'], ['bounce', '통통 튀며', '아이들 느낌']];
     h = `<p class="hint">${selT.length ? `고른 글자 ${selT.length}개에 적용합니다.` : '글자를 고르면 그 글자에 적용하고, 고른 글자가 없으면 그 효과가 들어간 <b>새 제목</b>을 넣습니다.'}</p>
-    <div class="vfx-grid">${presets.map(([v, t, d]) => `<button data-tfx="${v}"><i class="am am-${['type', 'char', 'word', 'line'].includes(v) ? 'wipe' : v}"></i><b>${t}</b><small>${d}</small></button>`).join('')}</div>
-    <h3>계속 움직이기</h3><div class="vfx-grid">${VIDEO.LOOPS.slice(1).map(([v, t]) => `<button data-tloop="${v}"><i class="am am-zoom"></i><b>${t}</b></button>`).join('')}</div>`;
+    <div class="vfx-grid">${presets.map(([v, t, d]) => `<button data-tfx="${v}" draggable="true"><i class="am am-${['type', 'char', 'word', 'line'].includes(v) ? 'wipe' : v}"></i><b>${t}</b><small>${d}</small></button>`).join('')}</div>
+    <h3>계속 움직이기</h3><div class="vfx-grid">${VIDEO.LOOPS.slice(1).map(([v, t]) => `<button data-tloop="${v}" draggable="true"><i class="am am-zoom"></i><b>${t}</b></button>`).join('')}</div>`;
   } else if (vTab === 'motion') {
     h = `<p class="hint">${selAny.length ? `고른 요소 ${selAny.length}개에 적용합니다.` : '요소를 고른 뒤 누르세요. 아래 단추는 모든 쪽에 한꺼번에 적용합니다.'} 자세한 조정은 오른쪽 <b>애니메이션</b> 칸에서 합니다.</p>
-    <h3>나타나기</h3><div class="vfx-grid">${VIDEO.ANIMS.slice(1).map(([v, t]) => `<button data-mfx="anim:${v}"><i class="am am-${v}"></i><b>${t}</b></button>`).join('')}</div>
-    <h3>사라지기</h3><div class="vfx-grid">${VIDEO.OUTS.slice(1).map(([v, t]) => `<button data-mfx="animOut:${v}"><i class="am am-${v}"></i><b>${t}</b></button>`).join('')}</div>
+    <h3>장면 통째로 움직이기 <small>누르거나 장면으로 끌기</small></h3><div class="vfx-grid">${MV_PRE.map(([t], i) => `<button data-mvc="${i}" draggable="true"><b>${t}</b></button>`).join('')}</div>
+    <h3>글자·그림 나타나기 <small>누르거나 글자로 끌기</small></h3><div class="vfx-grid">${VIDEO.ANIMS.slice(1).map(([v, t]) => `<button data-mfx="anim:${v}" draggable="true"><i class="am am-${v}"></i><b>${t}</b></button>`).join('')}</div>
+    <h3>사라지기</h3><div class="vfx-grid">${VIDEO.OUTS.slice(1).map(([v, t]) => `<button data-mfx="animOut:${v}" draggable="true"><i class="am am-${v}"></i><b>${t}</b></button>`).join('')}</div>
     <h3>한꺼번에</h3><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" id="vdAutoAnim"><svg class="ic"><use href="#i-anim"/></svg>차례로 나타나기 (모든 쪽)</button><button class="btn sm" id="vdCamAll">카메라 천천히 (모든 쪽)</button><button class="btn sm" id="vdClrAnim">움직임 모두 빼기</button></div>`;
   } else if (vTab === 'trans') {
     const tg = trTarget(), pg = tg ? doc.pages[tg.i] : page(); trPanelCur = cur;
-    h = `<p class="hint">${tg ? `<b>${tg.i + 1}번 장면 → ${tg.j + 1}번 장면</b> 사이의 넘김입니다.${tg.last ? ' (마지막 장면이라 바로 앞 장면과의 사이)' : ''}` : '<b>장면이 하나뿐입니다.</b> 장면을 하나 더 넣으면 넘김을 고를 수 있습니다.'} <b>마우스를 올리면</b> 실제 장면으로 움직여 보이고, 누르면 적용됩니다.</p>
-    ${VIDEO.TRANS_CATS.map(([ck, ct, vs]) => `<h3>${ct}</h3><div class="trx-grid${doc.w < doc.h ? ' tall' : ''}">${vs.map(v => `<button data-trx="${v}" data-trv="${v}" class="${(pg.vtrans || V.trans) === v ? 'on' : ''}" title="${esc((VIDEO.TRANS.find(t => t[0] === v) || [0, v])[1])} — 마우스를 올리면 움직임, 누르면 적용">${trCv()}<b>${esc((VIDEO.TRANS.find(t => t[0] === v) || [0, v])[1])}</b></button>`).join('')}</div>`).join('')}
+    h = `<p class="hint">${tg ? `<b>${tg.i + 1}번 장면 → ${tg.j + 1}번 장면</b> 사이의 넘김입니다.${tg.last ? ' (마지막 장면이라 바로 앞 장면과의 사이)' : ''}` : '<b>장면이 하나뿐입니다.</b> 장면을 하나 더 넣으면 넘김을 고를 수 있습니다.'} <b>마우스를 올리면</b> 실제 장면으로 움직여 보이고, 누르면 적용됩니다. <b>장면과 장면 사이로 끌어다 놓으면</b> 바로 그 자리에 들어갑니다.</p>
+    ${VIDEO.TRANS_CATS.map(([ck, ct, vs]) => `<h3>${ct}</h3><div class="trx-grid${doc.w < doc.h ? ' tall' : ''}">${vs.map(v => `<button data-trx="${v}" data-trv="${v}" draggable="true" class="${(pg.vtrans || V.trans) === v ? 'on' : ''}" title="${esc((VIDEO.TRANS.find(t => t[0] === v) || [0, v])[1])} — 마우스를 올리면 움직임, 누르면 적용, 장면 사이로 끌어다 놓아도 됨">${trCv()}<b>${esc((VIDEO.TRANS.find(t => t[0] === v) || [0, v])[1])}</b></button>`).join('')}</div>`).join('')}
     <label class="f"><span>넘김 길이 <small id="vdTurnV">${Number(pg.vturn || V.turn)}초</small></span><input type="range" id="vdPgTurn" min="0.2" max="2" step="0.1" value="${Number(pg.vturn || V.turn)}"></label>
     <button class="btn sm" id="vdTrAll">모든 장면에 같은 넘김</button>${fadeH}`;
   } else if (vTab === 'tpl') {
@@ -3103,7 +3104,7 @@ function renderVideoSide(body) {
   if (vTab === 'tpl') vtPaint(body);
   if (body._trH) { if (body._trH.stop) body._trH.stop(); } if (body.querySelector('[data-trv]')) { trPaint(body); trHover(body, { i: vTab === 'trans' && trTarget() ? trTarget().i : cur, big: true }); }
   const setV = (k, v) => { const f = () => { doc.video = Object.assign(vset(), { [k]: v }); }; if (['dur', 'trans', 'turn'].includes(k)) tlTiming(f); else f(); commit(); renderSide(); renderTimeline(); };
-  const applyTo = (els, k, v) => { const defs = { anim: { d: 0, s: 0.8 }, animOut: { s: 0.6, at: 0 }, animLoop: { T: 1.2, a: 1 } }; els.forEach(el => { el[k] = Object.assign({}, defs[k], el[k] || {}, { t: v }); if (k === 'anim' && VIDEO.TEXT_ANIMS.some(x => x[0] === v) && el.type === 'text' && (!el.anim.s || el.anim.s < 1.2)) el.anim.s = Math.max(1.2, Math.min(4, (el.text || '').length * 0.06)); }); commit(); renderAll(); };
+  const applyTo = anApply;
   body.onclick = async e => {
     const t = e.target;
     const vt = t.closest('[data-vtab]'); if (vt) { vTab = vt.dataset.vtab; renderSide(); if (isVRail()) renderRail(); return; }
@@ -3119,6 +3120,7 @@ function renderVideoSide(body) {
     const as = t.closest('[data-addsfx]'); if (as) { addSfx(as.dataset.addsfx, as.dataset.name); return; }
     const tf = t.closest('[data-tfx]'); if (tf) { const v = tf.dataset.tfx; if (selT.length) { applyTo(selT, 'anim', v); if (/thud$/.test(v)) thudOffer(selT); else toast('글자 효과를 넣었습니다'); } else { const el = addText('h', { text: '제목을 입력하세요', noEdit: true }); el.anim = { t: v, d: 0.2, s: 1.4 }; commit(); renderAll(); if (/thud$/.test(v)) thudOffer([el]); } return; }
     const tlp = t.closest('[data-tloop]'); if (tlp) { const els = selAny.length ? selAny : []; if (!els.length) { toast('먼저 요소를 고르세요', true); return; } applyTo(els, 'animLoop', tlp.dataset.tloop); return; }
+    const mc = t.closest('[data-mvc]'); if (mc) { const S9 = tlSelScenes().filter(sceneVid), P9 = S9.length ? S9 : [page()]; if (!P9.some(sceneVid)) { toast('동영상이 있는 장면을 고르세요', true); return; } P9.forEach(p => mvPut(p, Number(mc.dataset.mvc))); commit(); fxiTab(); renderTimeline(); pgmSoon(); toastUndo(`「${MV_PRE[Number(mc.dataset.mvc)][0]}」 움직임을 넣었습니다`); return; }
     const mf = t.closest('[data-mfx]'); if (mf) { if (!selAny.length) { toast('먼저 요소를 고르세요 (또는 아래 «차례로 나타나기»)', true); return; } const [k, v] = mf.dataset.mfx.split(':'); applyTo(selAny, k, v); if (/thud$/.test(v)) thudOffer(selAny); return; }
     const tx = t.closest('[data-trx]'); if (tx) { const tg = trTarget(); if (!tg) { toast('장면이 하나뿐이라 넘어갈 다음 장면이 없습니다 — 장면을 하나 더 넣은 뒤 고르세요', true); return; } const pg9 = doc.pages[tg.i], v9 = tx.dataset.trx, ds9 = VIDEO.TRANS_DIRS[v9] || ''; tlTiming(() => { pg9.vtrans = v9; if (!ds9 || (pg9.vdir && !ds9.includes(pg9.vdir))) delete pg9.vdir; }); delete pg9.vsplit; commit(); renderSide(); renderTimeline(); trPreview(tg.i); return; }
     const vtp = t.closest('[data-vtpl]'); if (vtp) { applyVideoTpl(vtp.dataset.vtpl); return; }
@@ -3594,14 +3596,18 @@ async function colorAuto(el) {
     lum.sort((p, q) => p - q); const p2 = lum[Math.floor(lum.length * 0.02)], p98 = lum[Math.floor(lum.length * 0.98)], mid = lum[Math.floor(lum.length * 0.5)], s = clamp(0.9 / Math.max(0.15, p98 - p2), 0.85, 1.6), con = clamp((0.46 + p2 * s) / 0.5, 0.9, 1.25); let bri = clamp(s / con, 0.8, 1.5); const after = ((mid * bri) - 0.5) * con + 0.5; if (after > 0.62) bri *= clamp(0.62 / after, 0.8, 1); else if (after < 0.36 && after > 0.05) bri = Math.min(1.6, bri * clamp(0.36 / after, 1, 1.25));
     const dif = N > lum.length * 0.05 ? (B - R) / N / 255 : 0, f9 = Object.assign({}, el.fx, { bri: Math.round(bri * 100), con: Math.round(con * 100), sat: Math.max(105, Number((el.fx || {}).sat || 0) || 105) }); if (Math.abs(dif) > 0.035) f9.tmp = Math.round(clamp(dif * 200, -35, 35)); else delete f9.tmp; tlDraw().catch(() => {}); return f9; } catch (e) { toast(e.message, true); return null; }
 }
+/* 글자·그림에 움직임 넣기 */
+function anApply(els, k, v) { const defs = { anim: { d: 0, s: 0.8 }, animOut: { s: 0.6, at: 0 }, animLoop: { T: 1.2, a: 1 } }; els.forEach(el => { el[k] = Object.assign({}, defs[k], el[k] || {}, { t: v }); if (k === 'anim' && VIDEO.TEXT_ANIMS.some(x => x[0] === v) && el.type === 'text' && (!el.anim.s || el.anim.s < 1.2)) el.anim.s = Math.max(1.2, Math.min(4, (el.text || '').length * 0.06)); }); commit(); renderAll(); }
+/* 색감을 화면에만 바로 (문서는 그대로) */
+function colLive(el, fx9) { const V = tl.V, el9 = Object.assign({}, el, { fx: fx9 || el.fx }); if (V && V.scenes) V.scenes.forEach(s => s.layers.forEach(L => { if (L.video && L.video.el.id === el.id) L.video.el = Object.assign({}, L.video.el, { fx: el9.fx }); }));  /* 화면에 그리는 사본만 바꿈 — 문서의 색감은 건드리지 않음 */ if (V && pgmOn()) { const c = $('#pgmCv'); if (c && c.width === V.W) VIDEO.drawAt(c.getContext('2d'), V, clamp(tl.T, 0, V.total - 0.001)); } $$('#stage .scroller .page .el[data-id="' + el.id + '"] .imgclip img').forEach(i => { i.style.filter = FX.imageFilter(el9).replace(/^filter:/, '').replace(/;$/, ''); }); }
 function renderColorSide(body) {
   const el = colorTarget(), fx = (el && el.fx) || {}, u = el ? (el.type === 'video' ? (el.poster ? src(el.poster) : '') : src(el.src)) : '';
   if (!el) { body.innerHTML = '<p class="hint">이 장면에는 동영상이나 사진이 없습니다. 타임라인에서 동영상 장면을 고르세요.</p>'; body.onclick = body.oninput = body.onchange = null; return; }
-  body.innerHTML = `<p class="hint" style="margin-top:0"><b>${cur + 1}번 장면 ${el.type === 'video' ? '동영상' : '사진'}</b>${el.name ? ' — ' + esc(el.name) : ''}</p><div class="col-grid">${FX.IMG_PRESETS.map(([id, n, f]) => `<button data-colp="${id}" class="${JSON.stringify(f) === JSON.stringify(fx) ? 'on' : ''}">${u ? `<img src="${esc(u)}" alt="" style="${FX.imageFilter({ fx: f })}">` : '<i></i>'}<b>${n}</b></button>`).join('')}</div>
+  body.innerHTML = `<p class="hint" style="margin-top:0"><b>${cur + 1}번 장면 ${el.type === 'video' ? '동영상' : '사진'}</b>${el.name ? ' — ' + esc(el.name) : ''}</p><div class="col-grid">${FX.IMG_PRESETS.map(([id, n, f]) => `<button data-colp="${id}" draggable="true" class="${JSON.stringify(f) === JSON.stringify(fx) ? 'on' : ''}">${u ? `<img src="${esc(u)}" alt="" draggable="false" style="${FX.imageFilter({ fx: f })}">` : '<i></i>'}<b>${n}</b></button>`).join('')}</div><p class="hint" style="margin:0 0 8px">타임라인 장면으로 <b>끌어다 놓아도</b> 됩니다.</p>
   ${FX_COL.map(([k, n]) => `<label class="f"><span>${n} <small data-colv="${k}">${fx[k] == null ? 100 : fx[k]}%</small></span><input type="range" data-col="${k}" min="30" max="200" step="1" value="${fx[k] == null ? 100 : fx[k]}"></label>`).join('')}
   ${el.type === 'video' ? `<label class="f"><span>색온도 (차갑게 ↔ 따뜻하게) <small data-colv="tmp">${fx.tmp || 0}</small></span><input type="range" data-col="tmp" min="-100" max="100" step="1" value="${fx.tmp || 0}"></label>` : ''}
   <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${el.type === 'video' ? '<button class="btn sm primary" data-colx="auto" title="화면 밝기와 색을 재서 알맞게 맞춥니다">자동 보정</button><button class="btn sm" data-colo title="누르고 있는 동안 고치기 전 모습을 봅니다">누르면 원본</button>' : ''}<button class="btn sm" data-colx="reset">원래대로</button><button class="btn sm" data-colx="all">모든 장면 동영상에 같게</button></div><p class="hint">저장되는 영상에도 그대로 들어갑니다. 원본 파일은 바뀌지 않습니다.</p>`;
-  const live = fx9 => { const V = tl.V, el9 = Object.assign({}, el, { fx: fx9 || el.fx }); if (V && V.scenes) V.scenes.forEach(s => s.layers.forEach(L => { if (L.video && L.video.el.id === el.id) L.video.el = Object.assign({}, L.video.el, { fx: el9.fx }); }));  /* 화면에 그리는 사본만 바꿈 — 문서의 색감은 건드리지 않음 */ if (V && pgmOn()) { const c = $('#pgmCv'); if (c && c.width === V.W) VIDEO.drawAt(c.getContext('2d'), V, clamp(tl.T, 0, V.total - 0.001)); } $$('#stage .scroller .page .el[data-id="' + el.id + '"] .imgclip img').forEach(i => { i.style.filter = FX.imageFilter(el9).replace(/^filter:/, '').replace(/;$/, ''); }); };
+  const live = fx9 => colLive(el, fx9);
   const end = () => { commit(); rerender(); renderTimeline(); renderColorSide(body); };
   body.oninput = e => { const k = e.target.dataset.col; if (!k) return; el.fx = Object.assign({}, el.fx, { [k]: Number(e.target.value) }); const s = body.querySelector(`[data-colv="${k}"]`); if (s) s.textContent = e.target.value + (k === 'tmp' ? '' : '%'); live(); };
   body.onchange = e => { if (e.target.dataset.col) end(); };
@@ -3619,9 +3625,9 @@ let fxFav = []; try { const q = JSON.parse(localStorage.getItem('naracal-fxfav')
 const fxSelIt = () => { const f = tl.selIt ? tlFind(tl.selIt) : null; return f && f.t.type === 'vfx' ? f : null; };
 function fxPages() { const S = tlSelScenes(); if (S.length) return S; const x = tlSceneAt(tl.T); return x ? [x.pg] : [page()]; }
 function clipBadge(pg) {
-  const v = sceneVid(pg), n = (pg.vfx || []).length; let h = '';
-  if (n) h += `<i class="tl-bd fx" title="걸린 효과: ${esc(pg.vfx.map(q => (NC.vfx.info(q.vfx) || {}).name || '').join(', '))}">효과 ${n}</i>`;
-  if (v && v.spc) h += `<i class="tl-bd sp" title="속도가 변하는 장면">〰 ${esc(v.spc.n || '속도 곡선')}</i>`; else if (v && Number(v.speed || 1) !== 1) h += `<i class="tl-bd sp">${v.speed}배</i>`; if (v && v.rev) h += '<i class="tl-bd sp">◀ 거꾸로</i>';
+  const v = sceneVid(pg), L = fxiNames(pg), n = L.length; let h = '';
+  if (n) h += `<i class="tl-bd fx" title="걸린 효과: ${esc(L.join(', '))} — 누르면 오른쪽 「효과」 칸에서 고칩니다">효과 ${n}</i>`;
+  if (v && v.spc) h += `<i class="tl-bd sp" title="속도가 변하는 장면 — 누르면 오른쪽 「효과」 칸에서 고칩니다">〰 ${esc(v.spc.n || '속도 곡선')}</i>`; else if (v && Number(v.speed || 1) !== 1) h += `<i class="tl-bd sp" title="누르면 오른쪽 「효과」 칸에서 고칩니다">${Math.round(v.speed * 100) / 100}배</i>`; if (v && v.rev) h += '<i class="tl-bd sp">◀ 거꾸로</i>';
   return h;
 }
 /* 효과 카드의 바탕: 지금 화면(자막·효과 없이). 아직 준비 전이면 그려 둔 그림 */
@@ -3665,17 +3671,17 @@ function renderFxSide(body) {
 }
 let fxDragId = null;
 /* 지금 걸린 효과: 고른 조각 · 이 장면 · 영상 전체 */
-const fxRef = k => { const [w, a, b] = k.split('|'); if (w === 'it') { const f = fxSelIt(); return f ? f.it : null; } if (w === 'all') return ((doc.video || {}).vfx || [])[Number(a)]; const pg = doc.pages.find(p => p.id === a); return pg && (pg.vfx || [])[Number(b)]; };
+const fxRef = k => { const [w, a, b] = k.split('|'); if (w === 'it') { const f = a ? tlFind(a) : fxSelIt(); return f ? f.it : null; } if (w === 'all') return ((doc.video || {}).vfx || [])[Number(a)]; const pg = doc.pages.find(p => p.id === a); return pg && (pg.vfx || [])[Number(b)]; };
 function fxTop(force) {
   const B = $('#fxTop'); if (!B || (!force && B.contains(document.activeElement) && document.activeElement.tagName === 'INPUT')) return; const f = fxSelIt(), pg = fxPages()[0], rows = [];
   const row = (k, o) => { const q = NC.vfx.info(o.vfx); if (!q) return ''; const v = Math.round((o.a == null ? q.a : o.a) * 100); return `<div class="fx-row"><b>${esc(q.name)}</b><input type="range" min="5" max="100" step="5" value="${v}" data-fxa="${k}" title="세기"><small>${v}%</small><button data-fxdel="${k}" title="빼기">✕</button></div>`; };
   if (f) rows.push(`<h4>고른 효과</h4>${row('it', f.it)}<div class="row" style="gap:10px;align-items:center;margin:2px 0 4px"><label style="font-size:12px">길이 <input type="number" id="fxDur" min="0.1" step="0.1" value="${Number(f.it.dur || 1)}" style="width:62px"> 초</label><label class="vd-chk" style="margin:0"><input type="checkbox" id="fxUp" ${f.it.top ? 'checked' : ''}> 자막·로고에도</label></div>`);
-  const L = pg && pg.vfx || [], A = (doc.video || {}).vfx || []; if (L.length) rows.push(`<h4>${doc.pages.indexOf(pg) + 1}번 장면에 걸린 효과</h4>${L.map((o, i) => row(`sc|${pg.id}|${i}`, o)).join('')}`); if (A.length) rows.push(`<h4>영상 전체에 걸린 효과</h4>${A.map((o, i) => row(`all|${i}`, o)).join('')}`);
+  const L = pg && pg.vfx || [], A = (doc.video || {}).vfx || []; if (L.length) rows.push(`<h4>${doc.pages.indexOf(pg) + 1}번 장면에 걸린 효과 <small>· 오른쪽에서 끄기·순서</small></h4>${L.map((o, i) => row(`sc|${pg.id}|${i}`, o)).join('')}`); if (A.length) rows.push(`<h4>영상 전체에 걸린 효과</h4>${A.map((o, i) => row(`all|${i}`, o)).join('')}`);
   const h = rows.join(''); if (B._h === h) return; B._h = h; B.innerHTML = h ? `<div class="fx-now">${h}</div>` : '';
 }
-function fxLive() { const V = tl.V; if (!V || !pgmOn() || tl.playing) return; const f = fxSelIt(); if (f) { const o = (V.fxs || []).find(q => q.id === f.it.id); if (o) o.a = f.it.a; } const c = $('#pgmCv'); if (c && c.width === V.W) VIDEO.drawAt(c.getContext('2d'), V, clamp(tl.T, 0, V.total - 0.001)); }
+function fxLive(it) { const V = tl.V; if (!V || !pgmOn() || tl.playing) return; const f = it && it.id ? { it } : fxSelIt(); if (f) { const o = (V.fxs || []).find(q => q.id === f.it.id); if (o) o.a = f.it.a; } const c = $('#pgmCv'); if (c && c.width === V.W) VIDEO.drawAt(c.getContext('2d'), V, clamp(tl.T, 0, V.total - 0.001)); }
 function fxDel(k) {
-  const [w, a, b] = k.split('|'); if (w === 'it') { const f = fxSelIt(); if (!f) return; f.t.items = f.t.items.filter(q => q !== f.it); tl.selIt = null; if (!f.t.items.length && tracks().filter(t => t.type === 'vfx').length && /^효과( \d+)?$/.test(f.t.name)) doc.tracks = tracks().filter(t => t !== f.t); }
+  const [w, a, b] = k.split('|'); if (w === 'it') { const f = a ? tlFind(a) : fxSelIt(); if (!f) return; f.t.items = f.t.items.filter(q => q !== f.it); if (tl.selIt === f.it.id) tl.selIt = null; if (!f.t.items.length && tracks().filter(t => t.type === 'vfx').length && /^효과( \d+)?$/.test(f.t.name)) doc.tracks = tracks().filter(t => t !== f.t); }
   else if (w === 'all') { doc.video.vfx.splice(Number(a), 1); if (!doc.video.vfx.length) delete doc.video.vfx; } else { const pg = doc.pages.find(p => p.id === a); if (!pg || !pg.vfx) return; pg.vfx.splice(Number(b), 1); if (!pg.vfx.length) delete pg.vfx; }
   commit(); renderTimeline(); fxTop(true); pgmSoon(); toastUndo('효과를 뺐습니다');
 }
@@ -3688,18 +3694,158 @@ function fxPlace(id, at, dur, quiet) {
   tlSelClear(); tl.selIt = it.id; tl.selTr = t.id; return it;
 }
 function fxSound(sid, at) { const s = NC.media.SOUNDS.find(z => z.id === sid); if (!s) return; const TR = tracks(), free = t => (t.items || []).every(i => Number(i.at) >= at + s.dur || Number(i.at) + itemDur(i) <= at + 0.01); let t = TR.find(x => x.type === 'audio' && /효과음/.test(x.name) && !x.mute && free(x)) || TR.find(x => x.type === 'audio' && !(x.items || []).length); if (!t) { t = { id: uid(), type: 'audio', name: '효과음 ' + (TR.filter(x => x.type === 'audio' && /효과음/.test(x.name)).length + 1), items: [] }; TR.push(t); } t.items.push({ id: uid(), ref: 'b:' + sid, name: s.name, at: tlFrame(at), vol: 0.8 }); }
-function fxToScene(id, P) { const q = NC.vfx.info(id), L = q.set ? q.set.list.map(([i, , , a]) => ({ vfx: i, a })) : [{ vfx: id, a: q.a }]; P.forEach(p => { const v = p.vfx = (p.vfx || []).slice(); L.forEach(o => { if (!v.some(z => z.vfx === o.vfx)) v.push(Object.assign({}, o)); }); }); }
+function fxToScene(id, P) { let n9 = 0; const q = NC.vfx.info(id), L = q.set ? q.set.list.map(([i, , , a]) => ({ vfx: i, a })) : [{ vfx: id, a: q.a }]; P.forEach(p => { const v = p.vfx = (p.vfx || []).slice(); L.forEach(o => { const z9 = v.find(z => z.vfx === o.vfx); if (!z9) { v.push(Object.assign({}, o)); n9++; } else if (z9.off) { delete z9.off; n9++; } }); }); return n9; }
 function fxAdd(id) {
   if (vBlank()) { toast('먼저 보관함에서 동영상이나 사진을 타임라인에 넣으세요', true); return; } tlPause(); const q = NC.vfx.info(id), to = fxTo === 'auto' ? (q.hit ? 'at' : 'sc') : fxTo; let msg;
   if (to === 'at') { const end = tlScenes().total, at = tl.T > end - 0.1 ? Math.max(0, end - (q.hit || 3)) : tl.T; fxPlace(id, at); msg = `「${q.name}」 효과를 ${fmtTC(at).slice(3)}에 걸었습니다`; }
   else if (to === 'sc') { const P = fxPages(); if (q.hit) { P.forEach(p => { const x = tlScenes().list.find(z => z.pg === p); if (x) fxPlace(id, x.t0); }); } else fxToScene(id, P); msg = P.length > 1 ? `장면 ${P.length}개에 「${q.name}」 효과를 걸었습니다` : `${doc.pages.indexOf(P[0]) + 1}번 장면에 「${q.name}」 효과를 걸었습니다`; }
   else { if (q.hit) { tlScenes().list.forEach(x => fxPlace(id, x.t0)); msg = `모든 장면이 시작할 때 「${q.name}」 효과를 걸었습니다`; } else { const o = { vfx: (doc.video || {}).vfx }; fxToScene(id, [o]); doc.video = Object.assign(vset(), { vfx: o.vfx }); msg = `영상 전체에 「${q.name}」 효과를 걸었습니다`; } }
-  commit(); renderTimeline(); fxTop(true); tlDraw().catch(() => {}); if (!pgmOn()) msg += ' — 「크게 보기」로 확인하세요'; toastUndo(msg);
+  commit(); fxiTab(); renderTimeline(); fxTop(true); tlDraw().catch(() => {}); if (!pgmOn()) msg += ' — 「크게 보기」로 확인하세요'; toastUndo(msg);
 }
 /* 카드를 타임라인으로 끌어 놓기: 장면 위 = 장면 전체(순간 효과는 그 시각), 그 밖 = 그 시각 */
-function fxHit(e) { const inn = $('#tlInner'); if (!inn) return null; const T = Math.max(0, (e.clientX - inn.getBoundingClientRect().left) / tl.pxs), el = document.elementFromPoint(e.clientX, e.clientY), c = el && el.closest && el.closest('.tl-clip:not(.empty)'), q = NC.vfx.info(fxDragId || ''), s = tlSnapTo(T, tlSnapPts()); return { T: tlFrame(s != null ? s : T), clip: c && !(q && q.hit) ? c : null }; }
-function fxOver(e, v) { if (!v || !tl.open) { binDropMark(null); return; } e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; const t = fxHit(e); $$('#vtl .fx-over').forEach(x => x.classList.remove('fx-over')); if (!t) return; if (t.clip) { binDropMark(null); t.clip.classList.add('fx-over'); } else binDropMark({ aud: true, T: t.T, n: '효과 걸기' }); }
-function fxDrop(e, v) { const id = e.dataTransfer.getData('text/x-nc-vfx'), t = v && fxHit(e); fxDragId = null; $$('#vtl .fx-over').forEach(x => x.classList.remove('fx-over')); if (!v || !id || !t || vBlank()) return; e.preventDefault(); e.stopPropagation(); const q = NC.vfx.info(id); if (t.clip) { const pg = doc.pages[Number(t.clip.dataset.ci)]; fxToScene(id, [pg]); toastUndo(`${Number(t.clip.dataset.ci) + 1}번 장면에 「${q.name}」 효과를 걸었습니다`); } else { fxPlace(id, t.T); toastUndo(`「${q.name}」 효과를 ${fmtTC(t.T).slice(3)}에 걸었습니다`); } commit(); renderTimeline(); fxTop(true); tlDraw().catch(() => {}); }
+const fxOverClear = () => { $$('.fx-over').forEach(x => x.classList.remove('fx-over')); $$('#tlInner .tr-over').forEach(x => x.classList.remove('tr-over')); };
+function fxHit(e) {
+  const q = NC.vfx.info(fxDragId || ''); if (e.target.closest && e.target.closest('#pgm')) { const x = tlSceneAt(tl.T); return x ? { T: tl.T, clip: q && q.hit ? null : $(`#tlInner .tl-clip[data-ci="${x.i}"]`), pgm: true } : null; }  /* 결과 화면에 놓으면 지금 보이는 장면에 */
+  const inn = $('#tlInner'); if (!inn) return null; const T = Math.max(0, (e.clientX - inn.getBoundingClientRect().left) / tl.pxs), el = document.elementFromPoint(e.clientX, e.clientY), c = el && el.closest && el.closest('.tl-clip:not(.empty)'), s = tlSnapTo(T, tlSnapPts()); return { T: tlFrame(s != null ? s : T), clip: c && !(q && q.hit) ? c : null };
+}
+function fxOver(e, v) { fxOverClear(); const pm = e.target.closest('#pgm'); if ((!v && !pm) || !tl.open || vBlank()) { binDropMark(null); return; } e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; const t = fxHit(e); if (!t) return; if (pm) pm.classList.add('fx-over'); if (t.clip) { binDropMark(null); t.clip.classList.add('fx-over'); } else binDropMark({ aud: true, T: t.T, n: '효과 걸기' }); }
+function fxDrop(e, v) {
+  const id = e.dataTransfer.getData('text/x-nc-vfx'), t = (v || e.target.closest('#pgm')) && fxHit(e); fxDragId = null; fxOverClear(); binDropMark(null); if (!id || !t || vBlank()) return; e.preventDefault(); e.stopPropagation(); tlPause(); const q = NC.vfx.info(id); let msg;
+  if (t.clip) { const i = Number(t.clip.dataset.ci), pg = doc.pages[i], n = fxToScene(id, [pg]), all = fxiNames(pg).length; commit(); fxiGo(pg); msg = n ? `${i + 1}번 장면에 「${q.name}」 효과를 걸었습니다${all > 1 ? ` (지금 ${all}개)` : ''} — 오른쪽 「효과」 칸에서 세기를 고칩니다` : `「${q.name}」 효과는 이미 걸려 있습니다 — 오른쪽 「효과」 칸에서 세기를 고치세요`; }
+  else { const it = fxPlace(id, t.T), x = tlSceneAt(t.T); commit(); if (x) fxiGo(x.pg, it.id, t.T); msg = `「${q.name}」 효과를 ${fmtTC(t.T).slice(3)}에 걸었습니다`; }
+  renderTimeline(); fxTop(true); tlDraw().catch(() => {}); toastUndo(msg);
+}
+/* ---- 왼쪽의 넘김·속도·색감·움직임을 끌어다 놓기 (12/15 팀장님 「왼쪽에서 끌어서 해당 클립이나 넘김 장소에 넣으면 바로 적용」) ----
+   끄는 것 = vaD { k, v, n }. 넘김은 가장 가까운 장면 사이, 「이 순간 슬로모션」은 놓은 시각, 글자 움직임은 그 글자(편집 화면·타임라인 줄), 나머지는 놓은 장면 */
+let vaD = null;
+const VA_SEL = '[data-trx],[data-spp],[data-spv],[data-spx=go],[data-spx=rev],[data-colp],[data-mvc],[data-mfx],[data-tfx],[data-tloop]';
+document.addEventListener('dragstart', e => {
+  const b = e.target.closest && e.target.closest(VA_SEL); if (!b || !b.closest('#sidebody, #pgVmenu')) return; const d = b.dataset, n = ((b.querySelector('b') || b).textContent || '').trim();
+  vaD = d.trx ? { k: 'tr', v: d.trx } : d.spp ? { k: 'spp', v: d.spp } : d.spv ? { k: 'spv', v: Number(d.spv) } : d.spx ? { k: d.spx } : d.colp ? { k: 'col', v: d.colp } : d.mvc ? { k: 'mv', v: Number(d.mvc) } : { k: 'an', v: d.mfx || (d.tfx ? 'anim:' + d.tfx : 'animLoop:' + d.tloop) }; vaD.n = n;
+  e.dataTransfer.setData('text/x-nc-vadd', vaD.k); e.dataTransfer.effectAllowed = 'copy'; const pic = b.querySelector('canvas, img, svg'); if (pic) try { e.dataTransfer.setDragImage(pic, 30, 20); } catch (er) {}
+});
+document.addEventListener('dragend', () => { if (vaD) { vaD = null; binDropMark(null); } fxOverClear(); });
+const anEls = pg => pg.els.filter(q => !q.hidden && !q.locked && q.type !== 'video' && !(q.type === 'image' && q.w * q.h > doc.w * doc.h * 0.9) && !(q.type === 'shape' && q.w * q.h > doc.w * doc.h * 0.9));
+function vaHit(e) {
+  if (!vaD || !tl.open || vBlank()) return null; const k = vaD.k, v = e.target.closest('#vtl'), pm = e.target.closest('#pgm');
+  if (k === 'an') { const n = e.target.closest('#scroller .page .el[data-id]'); if (n) { const q = page().els.find(x => x.id === n.dataset.id); return q && q.type !== 'video' && !q.locked ? { els: [q], pg: page(), n } : null; } const a = e.target.closest('#tlInner .tl-an'); if (a) { const pg = doc.pages[Number(a.dataset.ap)], q = pg.els.find(x => x.id === a.dataset.ael); return q ? { els: [q], pg, n: a } : null; } }
+  if (!v && !pm) return null; const inn = $('#tlInner'), { list } = tlScenes(); if (!inn || !list.length) return null; const T = pm ? tl.T : Math.max(0, (e.clientX - inn.getBoundingClientRect().left) / tl.pxs);
+  if (k === 'tr') { if (list.length < 2) return null; let best = null; list.slice(0, -1).forEach(x => { const b = x.t0 + x.dur + (x.xo ? 0 : (x.turn || 0) / 2), d = Math.abs(T - b); if (!best || d < best.d) best = { d, i: x.i, T: b }; }); return best; }
+  const x = tlSceneAt(T); if (!x || (!pm && T > x.t0 + x.dur + (x.turn || 0) + 0.5)) return null; const n = $(`#tlInner .tl-clip[data-ci="${x.i}"]`);
+  if (k === 'an') { const L = anEls(x.pg); return L.length ? { els: L, pg: x.pg, n } : null; }
+  if (k === 'col' || k === 'mv' ? !x.pg.els.some(q => !q.hidden && (q.type === 'video' || q.type === 'image')) : !sceneVid(x.pg)) return null;
+  return { pg: x.pg, i: x.i, n, T: tlFrame(Math.max(x.t0, Math.min(x.t0 + x.dur - 0.05, T))), pm };
+}
+function vaOver(e) {
+  fxOverClear(); const t = vaHit(e); if (!t) { binDropMark(null); return; } e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy';
+  if (vaD.k === 'tr') { binDropMark({ aud: true, T: t.T, n: `${t.i + 1} → ${t.i + 2}번 사이에 넘김` }); const b = $(`#tlInner .tl-tr[data-tr="${t.i}"]`); if (b) b.classList.add('tr-over'); return; }
+  if (vaD.k === 'go') { binDropMark({ aud: true, T: t.T, n: '이 순간 느리게' }); return; } binDropMark(null); if (t.n) t.n.classList.add('fx-over'); if (t.pm) t.pm.classList.add('fx-over');
+}
+function vaDrop(e) {
+  const d = vaD, t = vaHit(e); fxOverClear(); binDropMark(null); if (!d) return; if (!t) { if (d.k === 'tr' && e.target.closest('#vtl') && tlScenes().list.length < 2) toast('장면이 하나뿐이라 넘김을 넣을 자리가 없습니다 — 장면을 하나 더 넣으세요', true); vaD = null; return; }
+  e.preventDefault(); e.stopPropagation(); vaD = null; tlPause(); const no = t.pg ? doc.pages.indexOf(t.pg) + 1 : 0;
+  if (d.k === 'tr') { trPut(t.i, d.v); commit(); fxiGo(doc.pages[t.i]); renderSide(); trPreview(t.i); toastUndo(`${t.i + 1}번과 ${t.i + 2}번 장면 사이에 「${d.n}」 넘김을 넣었습니다`); return; }
+  if (d.k === 'go') { fxiGo(t.pg, null, t.T); spMoment(); return; }
+  if (d.k === 'an') { const [k, v] = d.v.split(':'); anApply(t.els, k, v); if (doc.pages[cur] !== t.pg) goto(no - 1); if (t.els.length === 1) select([t.els[0].id]); renderTimeline(); pgmSoon(); toastUndo(t.els.length === 1 ? `「${elName(t.els[0])}」에 「${d.n}」 움직임을 넣었습니다` : `${no}번 장면의 글자·그림 ${t.els.length}개에 「${d.n}」 움직임을 넣었습니다`); return; }
+  if (d.k === 'spp') { if (d.v === 'none') vidSpeed(t.pg, 1); else spPut(t.pg, d.v); } else if (d.k === 'spv') vidSpeed(t.pg, d.v); else if (d.k === 'rev') vidRev(t.pg); else if (d.k === 'mv') { mvPut(t.pg, d.v); commit(); }
+  else if (d.k === 'col') { const el = sceneVid(t.pg) || t.pg.els.filter(q => q.type === 'image' && !q.hidden).sort((x, y) => y.w * y.h - x.w * x.h)[0], f = FX.IMG_PRESETS.find(x => x[0] === d.v)[2]; if (Object.keys(f).length) el.fx = Object.assign({}, f); else delete el.fx; delete el.fxX; commit(); }
+  fxiGo(t.pg, null, null); renderAll(); renderTimeline(); pgmSoon(); if (sideTab === 'video' && vTab === 'speed') spRefresh(true); toastUndo(d.k === 'rev' ? (sceneVid(t.pg).rev ? `${no}번 장면을 거꾸로 재생합니다` : `${no}번 장면을 바로 재생으로 되돌렸습니다`) : `${no}번 장면에 「${d.n}」${{ spp: ' 속도를', spv: ' 속도를', col: ' 색감을', mv: ' 움직임을' }[d.k]} 걸었습니다 — 오른쪽 「효과」 칸에서 고칩니다`);
+}
+function trPut(i, v) { const pg = doc.pages[i], ds = VIDEO.TRANS_DIRS[v] || ''; tlTiming(() => { pg.vtrans = v; if (!ds || (pg.vdir && !ds.includes(pg.vdir))) delete pg.vdir; }); delete pg.vsplit; }
+function spPut(pg, id) { const q = SP_PRE.find(z => z[0] === id); return vidCurve(pg, (A, B) => q[3].map(([u, v]) => [A + (B - A) * u, v]), q[1]); }
+function mvPut(pg, i) { const el = sceneVid(pg) || pg.els.filter(q => q.type === 'image' && !q.hidden).sort((x, y) => y.w * y.h - x.w * x.h)[0], P = MV_PRE[i]; if (!el) return; mvPt = 'a'; delete el.mvX; el.mv = { a: P[1].slice(), b: P[2].slice(), ...(P[3] ? { d: 0, l: P[5] || 0.8 } : {}), ...(P[4] ? { k: clone(P[4]) } : {}) }; }
+/* ======================= 오른쪽 「효과」 칸 (12/15 팀장님 「클립에 어떤 효과들이 적용되었는지 오른쪽에 효과라는 카테고리 — 세부조정·삭제·관리」) =======================
+   장면 하나에 겹쳐 걸린 것을 모두: 속도 · 화면 효과(pg.vfx, 위에서부터 차례로 겹침) · 순간 효과(타임라인 조각) · 움직임 · 글자 움직임 · 색감 · 앞뒤 넘김 · 영상 전체
+   끄기: 효과 {off:1} · 조각 {dis} · 색감 el.fx→el.fxX · 움직임 el.mv→el.mvX */
+const FXI = { drag: false, h: '' };
+const fxiEl = pg => sceneVid(pg) || pg.els.filter(e => e.type === 'image' && !e.hidden).sort((x, y) => y.w * y.h - x.w * x.h)[0] || null;
+const colName = f => { const p = FX.IMG_PRESETS.find(x => x[0] !== 'none' && JSON.stringify(x[2]) === JSON.stringify(f)); return p ? p[1] : '직접 맞춤'; };
+const mvZoomOnly = m => !(m.k && m.k.length) && [0, 1, 3, 4].every(i => m.a[i] === m.b[i]) && m.a[0] === 0 && m.a[1] === 0;
+const mvName = m => { const q = MV_PRE.find(P => JSON.stringify([P[1], P[2]]) === JSON.stringify([m.a, m.b])); return q ? q[0] : mvZoomOnly(m) ? (m.b[2] >= m.a[2] ? '다가가기' : '멀어지기') : '직접 만든 움직임'; };
+/* 켜져 있는 것의 이름들 (클립의 「효과 N」) */
+function fxiNames(pg) { const L = (pg.vfx || []).filter(o => !o.off).map(o => (NC.vfx.info(o.vfx) || {}).name).filter(Boolean), el = fxiEl(pg); if (el && el.fx && Object.keys(el.fx).length) L.push('색감: ' + colName(el.fx)); if (el && el.mv) L.push('움직임: ' + mvName(el.mv)); if (pg.vcam && pg.vcam !== 'none') L.push('카메라: ' + (VIDEO.CAMS.find(c => c[0] === pg.vcam) || [0, ''])[1]); return L; }
+function fxiPieces(x) { const a = x.t0, b = x.t0 + x.dur, L = []; tracks().forEach(t => { if (t.type === 'vfx') (t.items || []).forEach(it => { const s = Number(it.at || 0), e = s + Number(it.dur || 1); if (e > a + 0.02 && s < b - 0.02) L.push({ it, t }); }); }); return L.sort((p, q) => p.it.at - q.it.at); }
+const spU = v => Math.round((Math.log(v) - Math.log(0.1)) / (Math.log(4) - Math.log(0.1)) * 100), spV = u => { const v = Math.exp(Math.log(0.1) + (Math.log(4) - Math.log(0.1)) * u / 100); return Math.abs(v - 1) < 0.06 ? 1 : v < 1 ? Math.max(0.1, Math.round(v * 20) / 20) : Math.round(v * 10) / 10; };
+const FXI_EYE = on => on ? '<svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM4 4l16 16"/></svg>';
+function fxiHTML(pg) {
+  const { list } = tlScenes(), x = list.find(q => q.pg === pg), el = fxiEl(pg), vid = sceneVid(pg), G = [], k0 = list.indexOf(x);
+  const eye = (a, on) => `<button class="fxi-b" data-fi="${a}" aria-pressed="${on}" title="${on ? '잠깐 끄기 (지우지 않음)' : '다시 켜기'}">${FXI_EYE(on)}</button>`, del = (a, t) => `<button class="fxi-b del" data-fi="${a}" title="${t || '빼기'}">✕</button>`;
+  const rng = (n, k, v, lab, lo, hi, st) => `<label class="fxi-r"><span>${n}</span><input type="range" data-fii="${k}" min="${lo}" max="${hi}" step="${st || 1}" value="${v}"><small>${lab}</small></label>`;
+  const pct = o => Math.round((o.a == null ? (NC.vfx.info(o.vfx) || {}).a : o.a) * 100);
+  const row = (k, o, i, n, one) => { const q = NC.vfx.info(o.vfx); if (!q) return ''; return `<div class="fxi-c${o.off ? ' off' : ''}${k[0] === 'a' ? ' al' : ''}"><div class="fxi-t">${eye('off|' + k, !o.off)}<span class="fxi-n" title="${esc(q.tip || q.name)}">${esc(q.name)}</span>${n > 1 ? `<button class="fxi-b" data-fi="up|${k}" ${i ? '' : 'disabled'} title="먼저 걸기 (순서 위로)">▲</button><button class="fxi-b" data-fi="dn|${k}" ${i < n - 1 ? '' : 'disabled'} title="나중에 걸기 (순서 아래로)">▼</button>` : ''}${one ? `<button class="fxi-b" data-fi="part|${k}" title="장면의 일부에만 — 타임라인 조각으로 바꿔 길이를 정합니다">일부만</button>` : ''}${del('del|' + k)}</div>${rng('세기', 'a|' + k, pct(o), pct(o) + '%', 5, 100, 5)}</div>`; };
+  /* 속도 */
+  if (vid) { const sp = Number(vid.speed || 1), c = []; if (vid.spc && vid.spc.k) { const K = vid.spc.k, lo = Math.min(...K.map(q => q[1])), hi = Math.max(...K.map(q => q[1])); c.push(`<div class="fxi-c sp"><div class="fxi-t"><span class="fxi-n">〰 ${esc(vid.spc.n || '속도 곡선')}</span><button class="fxi-b" data-fi="go|v:speed" title="왼쪽 「속도」에서 곡선을 손으로 고치기">곡선 고치기</button>${del('spdel', '보통 속도로')}</div><svg class="fxi-sv" viewBox="0 0 240 44" preserveAspectRatio="none"><line x1="4" x2="236" y1="${(4 + 36 * spY(1)).toFixed(1)}" y2="${(4 + 36 * spY(1)).toFixed(1)}" class="z"/><path d="${spPath(spCtl(vid, Number(vid.tin || 0), spEnd(pg, vid)), 240, 44, 4)}"/></svg>${lo < 0.99 ? rng('가장 느린 곳', 'splo', spU(lo), Math.round(lo * 100) / 100 + '배', 0, spU(0.95)) : ''}${hi > 1.01 ? rng('가장 빠른 곳', 'sphi', Math.round(hi * 10), Math.round(hi * 10) / 10 + '배', 11, 60) : ''}<div class="fxi-l"><label class="vd-chk"><input type="checkbox" data-fii="smo" ${vid.smo !== 0 ? 'checked' : ''}> 매끄럽게</label></div></div>`); }
+    else if (sp !== 1) c.push(`<div class="fxi-c sp"><div class="fxi-t"><span class="fxi-n">${sp < 1 ? '슬로모션' : '빠르게'} <small>${Math.round(sp * 100) / 100}배</small></span>${del('spdel', '보통 속도로')}</div>${rng('빠르기', 'sp', spU(sp), Math.round(sp * 100) / 100 + '배', 0, 100)}<div class="fxi-l">${(sp < 1 ? [0.2, 0.3, 0.5, 0.75] : [1.5, 2, 3, 4]).map(v => `<button class="btn sm${sp === v ? ' on' : ''}" data-fi="sp|${v}">${v}배</button>`).join('')}${sp < 1 ? `<label class="vd-chk"><input type="checkbox" data-fii="smo" ${vid.smo !== 0 ? 'checked' : ''}> 매끄럽게</label>` : ''}</div></div>`);
+    if (vid.rev) c.push(`<div class="fxi-c sp"><div class="fxi-t"><span class="fxi-n">◀ 거꾸로 재생</span>${del('rev', '바로 재생으로')}</div></div>`); if (c.length) G.push(['속도', '', c]); }
+  const A = pg.vfx || []; if (A.length) G.push(['화면 효과', A.length > 1 ? '위에서부터 차례로 겹칩니다' : '', A.map((o, i) => row(`sc|${pg.id}|${i}`, o, i, A.length, true))]);
+  const P = x ? fxiPieces(x) : []; if (P.length) G.push(['순간 효과', '타임라인 「효과」 줄의 조각', P.map(({ it }) => { const on = tl.selIt === it.id, q = NC.vfx.info(it.vfx) || {}, k = 'it|' + it.id; return `<div class="fxi-c${it.dis ? ' off' : ''}${on ? ' sel' : ''}"><div class="fxi-t">${eye('off|' + k, !it.dis)}<button class="fxi-n" data-fi="pick|${it.id}" title="눌러서 그 자리로">${esc(it.name || q.name || '효과')} <small>${(it.at - x.t0).toFixed(1)}초 · ${Number(it.dur || 1).toFixed(1)}초 동안</small></button>${del('del|' + k)}</div>${rng('세기', 'a|' + k, pct(it), pct(it) + '%', 5, 100, 5)}<div class="fxi-l"><label>시작 <input type="number" step="0.1" min="0" data-fii="at|${it.id}" value="${Math.max(0, it.at - x.t0).toFixed(1)}"> 초</label><label>길이 <input type="number" step="0.1" min="0.1" data-fii="du|${it.id}" value="${Number(it.dur || 1).toFixed(1)}"> 초</label><label class="vd-chk"><input type="checkbox" data-fii="top|${it.id}" ${it.top ? 'checked' : ''}> 자막·로고에도</label></div></div>`; })]);
+  /* 움직임 */
+  { const c = []; const m = el && (el.mv || el.mvX); if (m) { const z = mvZoomOnly(m); c.push(`<div class="fxi-c mv${el.mv ? '' : ' off'}"><div class="fxi-t">${eye('mvoff', !!el.mv)}<span class="fxi-n">${esc(mvName(m))}</span>${el.mv ? '<button class="fxi-b" data-fi="mvgo" title="위치·크기·투명도·기울기를 점마다 고치기">자세히</button>' : ''}${del('mvdel')}</div>${el.mv ? (z ? rng('처음 크기', 'mva', m.a[2], m.a[2] + '%', 50, 250) + rng('끝 크기', 'mvb', m.b[2], m.b[2] + '%', 50, 250) : '') + `<div class="fxi-l"><label>시작 <input type="number" step="0.1" min="0" max="60" data-fii="mvd" value="${Math.max(0, Number(m.d || 0))}"> 초</label><label title="0이면 장면 끝까지">길이 <input type="number" step="0.1" min="0" max="60" data-fii="mvl" value="${Number(m.l || 0)}"> 초</label></div>` : ''}</div>`); }
+    if (pg.vcam && pg.vcam !== 'none') { const a = Math.round(Number(pg.vcamA || 0.08) * 100); c.push(`<div class="fxi-c mv"><div class="fxi-t"><span class="fxi-n">카메라: ${esc((VIDEO.CAMS.find(q => q[0] === pg.vcam) || [0, ''])[1])}</span>${del('camdel')}</div>${rng('세기', 'cam', a, a + '%', 2, 30)}</div>`); }
+    if (c.length) G.push(['장면 움직임', '', c]); }
+  { const c = []; pg.els.forEach(q => { if (q.hidden || q.type === 'video') return; [['anim', '나타나기', VIDEO.ANIMS], ['animOut', '사라지기', VIDEO.OUTS], ['animLoop', '계속', VIDEO.LOOPS]].forEach(([k, t, L]) => { const a = q[k]; if (!a || !a.t || a.t === 'none') return; const n = (L.concat(VIDEO.TEXT_ANIMS || []).find(z => z[0] === a.t) || [0, a.t])[1]; c.push(`<div class="fxi-c mv"><div class="fxi-t"><button class="fxi-n" data-fi="el|${q.id}" title="이 글자·그림을 골라 고치기">${esc(elName(q))} <small>${t}: ${esc(n)}</small></button>${del(`andel|${q.id}|${k}`)}</div></div>`); }); }); if (c.length) G.push(['글자·그림 움직임', '', c]); }
+  /* 색감 */
+  { const f = el && (el.fx && Object.keys(el.fx).length ? el.fx : el.fxX); if (f) { const on = !!(el.fx && Object.keys(el.fx).length); G.push(['색감', '', [`<div class="fxi-c co${on ? '' : ' off'}"><div class="fxi-t">${eye('cooff', on)}<span class="fxi-n">${esc(colName(f))}</span>${del('codel')}</div>${on ? FX_COL.map(([k, n]) => rng(n, 'co|' + k, f[k] == null ? 100 : f[k], (f[k] == null ? 100 : f[k]) + '%', 30, 200)).join('') + (el.type === 'video' ? rng('색온도', 'co|tmp', f.tmp || 0, f.tmp || 0, -100, 100) : '') : ''}</div>`]]); } }
+  /* 넘김 */
+  if (x && list.length > 1) { const c = [], tr = (y, z, t) => { if (!y || !y.xt) return; const v = y.trans, q = doc.pages[y.i]; c.push(`<div class="fxi-c tr"><div class="fxi-t"><span class="fxi-n">${esc((VIDEO.TRANS.find(w => w[0] === v) || [0, v])[1])} <small>${t}</small></span><button class="fxi-b" data-fi="trgo|${y.i}" title="다른 넘김·방향 고르기">바꾸기</button>${del('trdel|' + y.i)}</div>${rng('길이', 'tr|' + y.i, Number(q.vturn || vset().turn), Number(q.vturn || vset().turn) + '초', 0.2, 2, 0.1)}</div>`); }; tr(list[k0 - 1], x, `${k0 ? list[k0 - 1].i + 1 : ''}번 장면에서 들어올 때`); tr(list[k0 + 1] ? x : null, 0, `${list[k0 + 1] ? list[k0 + 1].i + 1 : ''}번 장면으로 나갈 때`); if (c.length) G.push(['넘김', '', c]); }
+  const V = (doc.video || {}).vfx || [], n9 = G.reduce((s, g) => s + g[2].length, 0); if (V.length) G.push(['영상 전체에 걸린 효과', '모든 장면에 나옵니다', V.map((o, i) => row(`all|${i}`, o, i, V.length))]);
+  const S = tlSelScenes().filter(p => p !== pg), own = A.length || P.length || (pg.vcam && pg.vcam !== 'none') || (el && (el.mv || el.mvX || el.fxX || (el.fx && Object.keys(el.fx).length))) || (vid && (vid.spc || vid.rev || Number(vid.speed || 1) !== 1));
+  return `<p class="fxi-sum"><b>${x ? x.i + 1 : cur + 1}번 장면</b>${n9 ? ` — 걸린 것 <b>${n9}개</b>` : ''}</p>${n9 ? '' : '<div class="fxi-no">이 장면에는 아직 효과가 없습니다.<br>왼쪽에서 마음에 드는 효과·속도·색감·넘김을 <b>타임라인의 장면 위로 끌어다 놓으세요.</b> 여러 개를 겹쳐 걸 수 있습니다.</div>'}${G.map(([t, s, c]) => `<div class="fxi-g">${t}${s ? ` <small>${s}</small>` : ''}</div>${c.join('')}`).join('')}
+  <div class="fxi-g">더 넣기 <small>왼쪽에 펼칩니다</small></div><div class="fxi-add">${[['v:fx', '화면 효과'], ['v:speed', '속도·슬로모션'], ['v:color', '색감'], ['v:motion', '움직임'], ['v:trans', '넘김']].map(([k, n]) => `<button class="btn sm" data-fi="go|${k}">＋ ${n}</button>`).join('')}</div>
+  ${own ? `<div class="fxi-add" style="margin-top:10px">${S.length ? `<button class="btn sm" data-fi="cpsel" title="화면 효과·색감·움직임을 같이 고른 장면에">고른 장면 ${S.length}개에도 똑같이</button>` : ''}${list.length > 1 ? '<button class="btn sm" data-fi="cpall" title="화면 효과·색감·움직임을 모든 장면에 (속도·넘김은 그대로)">모든 장면에 똑같이</button>' : ''}<button class="btn sm" data-fi="clr" title="넘김은 그대로 둡니다">이 장면 효과 모두 빼기</button></div>` : ''}`;
+}
+function fxiMount() {
+  const ins = $('#inspector'); if (!ins || newsMode || !(isVideoDoc() || tlOn()) || vBlank() || $('#fxIns')) return; const E = selEls(); if (E.length > 1 || (E.length && E[0] !== fxiEl(page()))) return;
+  const h = document.createElement('h3'), d = document.createElement('div'); h.textContent = '효과'; h.className = 'fxi-h'; d.id = 'fxIns'; const at = [...ins.children].find(n => n.matches('h3, details.mmbox, details.pgvid, h2.phead')); ins.insertBefore(h, at || null); ins.insertBefore(d, at || null); FXI.drag = false; { const h9 = fxiHTML(page()); d.innerHTML = h9; d._h = h9; }; d._pg = page().id;
+  d.addEventListener('click', fxiClick); d.addEventListener('input', fxiInput); d.addEventListener('change', fxiChange); d.addEventListener('keydown', e => e.stopPropagation());
+}
+function fxiFresh() {
+  const d = $('#fxIns'); if (!d || FXI.drag) return; const pg = page(); if (!pg) return; const h = fxiHTML(pg); if (d._h === h && d._pg === pg.id) return; const a = document.activeElement, k = a && d.contains(a) && (a.dataset.fii ? `[data-fii="${a.dataset.fii}"]` : a.dataset.fi ? `[data-fi="${a.dataset.fi}"]` : ''); d.innerHTML = h; d._h = h; d._pg = pg.id; if (k) { const n = d.querySelector(k); if (n) n.focus({ preventScroll: true }); }
+}
+/* 오른쪽을 「효과」 칸으로 (요소를 고른 상태면 장면으로 돌아와서) */
+function fxiTab(force) { if (newsMode) return; if (itabSel || force) itabSel = '효과'; if (sel.length) select([]); else renderInspector(); }
+/* 효과를 놓은 장면으로 가서 오른쪽에 보여 줌. 재생 헤드가 그 장면 밖이면 안으로 */
+function fxiGo(pg, it, T) { const i = doc.pages.indexOf(pg); if (i < 0) return; itabSel = '효과'; if (i !== cur) goto(i); else if (sel.length) select([]); tlSelClear(); if (it) { tl.selIt = it; const f = tlFind(it); if (f) tl.selTr = f.t.id; } else tl.selScene = true; const x = tlScenes().list.find(q => q.pg === pg); if (x) { if (T != null) tlSeek(clamp(T, x.t0, x.t0 + x.dur - 0.04), false); else if (tl.T < x.t0 - 1e-6 || tl.T >= x.t0 + x.dur) tlSeek(tlFrame(x.t0 + x.dur * 0.4), false); } renderInspector(); renderTimeline(); }
+const fxiDone = msg => { commit(); renderTimeline(); fxTop(true); pgmSoon(); if (msg) toastUndo(msg); };
+function fxiClick(e) {
+  const b = e.target.closest('[data-fi]'); if (!b || b.disabled) return; e.stopPropagation(); e.preventDefault(); const s = b.dataset.fi, c = s.indexOf('|'), k = c < 0 ? s : s.slice(0, c), r = c < 0 ? '' : s.slice(c + 1), pg = page(), el = fxiEl(pg), x = tlScenes().list.find(q => q.pg === pg), R = r.split('|');
+  const arr = () => R[0] === 'all' ? doc.video.vfx : pg.vfx, ix = () => Number(R[0] === 'all' ? R[1] : R[2]); if (tl.playing) tlPause();
+  if (k === 'go') { vGo(r); return; }
+  if (k === 'off') { const o = fxRef(r), q = R[0] === 'it' ? 'dis' : 'off'; if (!o) return; if (o[q]) delete o[q]; else o[q] = R[0] === 'it' ? true : 1; fxiDone(); tlDraw().catch(() => {}); return; }
+  if (k === 'del') { fxDel(r); return; }
+  if (k === 'up' || k === 'dn') { const A = arr(), i = ix(), j = i + (k === 'up' ? -1 : 1); if (!A || j < 0 || j >= A.length) return; [A[i], A[j]] = [A[j], A[i]]; fxiDone('효과의 순서를 바꿨습니다'); return; }
+  if (k === 'part') { const i = ix(), o = pg.vfx[i]; if (!x || !o) return; pg.vfx.splice(i, 1); if (!pg.vfx.length) delete pg.vfx; const it = fxPlace(o.vfx, x.t0, x.dur, true); if (o.a != null) it.a = o.a; if (o.off) it.dis = true; fxiDone('타임라인 「효과」 줄의 조각으로 바꿨습니다 — 양 끝을 끌어 필요한 만큼만 걸리게 하세요'); return; }
+  if (k === 'pick') { const f = tlFind(r); if (!f) return; tlSelClear(); tl.selIt = r; tl.selTr = f.t.id; if (x) tlSeek(clamp(tlFrame(f.it.at + Math.min(0.3, f.it.dur / 2)), x.t0, x.t0 + x.dur - 0.04), false); renderTimeline(); return; }
+  if (k === 'sp') { vidSpeed(pg, Number(r)); return; } if (k === 'spdel') { vidSpeed(pg, 1); return; } if (k === 'rev') { vidRev(pg); return; }
+  if (k === 'mvgo') { itabSel = '영상'; renderInspector(); requestAnimationFrame(() => { const m = $('#inspector .mv-box'); if (m) m.scrollIntoView({ block: 'center' }); }); return; }
+  if (k === 'mvoff') { if (el.mv) { el.mvX = el.mv; delete el.mv; } else { el.mv = el.mvX; delete el.mvX; } fxiDone(); return; } if (k === 'mvdel') { delete el.mv; delete el.mvX; fxiDone('움직임을 뺐습니다'); return; }
+  if (k === 'camdel') { delete pg.vcam; delete pg.vcamA; delete pg.vcamP; fxiDone('카메라 움직임을 뺐습니다'); return; }
+  if (k === 'el') { monTab('edit'); select([r]); return; } if (k === 'andel') { const q = pg.els.find(z => z.id === R[0]); if (q) { delete q[R[1]]; fxiDone('움직임을 뺐습니다'); rerender(); } return; }
+  if (k === 'cooff') { if (el.fx && Object.keys(el.fx).length) { el.fxX = el.fx; delete el.fx; } else { el.fx = el.fxX; delete el.fxX; } fxiDone(); rerender(); return; } if (k === 'codel') { delete el.fx; delete el.fxX; fxiDone('색감을 뺐습니다'); rerender(); return; }
+  if (k === 'trgo') { openTransPop(Number(r), b); return; }
+  if (k === 'trdel') { const q = doc.pages[Number(r)]; tlTiming(() => { q.vtrans = 'none'; delete q.vdir; }); fxiDone('넘김을 뺐습니다 — 장면이 바로 바뀝니다'); return; }
+  if (k === 'cpsel' || k === 'cpall') { const P = (k === 'cpsel' ? tlSelScenes() : tlScenes().list.map(q => q.pg)).filter(p => p !== pg); P.forEach(p => { if (pg.vfx) p.vfx = clone(pg.vfx); else delete p.vfx; ['vcam', 'vcamA'].forEach(z => { if (pg[z] != null) p[z] = pg[z]; else delete p[z]; }); delete p.vcamP; const q = fxiEl(p); if (q && el) ['fx', 'fxX', 'mv', 'mvX'].forEach(z => { if (el[z]) { q[z] = clone(el[z]); if (z[0] === 'm') delete q[z].p; } else delete q[z]; }); }); fxiDone(`장면 ${P.length}개에 화면 효과·색감·움직임을 똑같이 걸었습니다 (속도·넘김은 그대로)`); rerender(); return; }
+  if (k === 'clr') { delete pg.vfx; delete pg.vcam; delete pg.vcamA; delete pg.vcamP; if (el) ['fx', 'fxX', 'mv', 'mvX', 'rev'].forEach(z => delete el[z]); if (x) fxiPieces(x).forEach(({ it, t }) => { if (it.at >= x.t0 - 0.02) t.items = t.items.filter(q => q !== it); }); doc.tracks = tracks().filter(t => t.type !== 'vfx' || t.items.length); tl.selIt = null; const v = sceneVid(pg); if (v && (v.spc || Number(v.speed || 1) !== 1)) vidSpeed(pg, 1); fxiDone(`${doc.pages.indexOf(pg) + 1}번 장면의 효과를 모두 뺐습니다 (넘김은 그대로)`); rerender(); }
+}
+function fxiInput(e) {
+  const k = e.target.dataset.fii; if (!k || e.target.type !== 'range') return; e.stopPropagation(); FXI.drag = true; const v = Number(e.target.value), [a, b] = k.split('|'), sm = e.target.parentElement.querySelector('small'), pg = page(), el = fxiEl(pg), lab = t => { if (sm) sm.textContent = t; };
+  if (a === 'a') { const o = fxRef(k.slice(2)); if (o) { o.a = v / 100; fxLive(o); } lab(v + '%'); }
+  else if (a === 'sp' || a === 'splo') lab(spV(v) + '배'); else if (a === 'sphi') lab(v / 10 + '배');
+  else if (a === 'co') { el.fx = Object.assign({}, el.fx, { [b]: v }); lab(v + (b === 'tmp' ? '' : '%')); colLive(el); }
+  else if (a === 'mva' || a === 'mvb') { el.mv[a === 'mva' ? 'a' : 'b'][2] = v; lab(v + '%'); mvLive(el); }
+  else if (a === 'cam') lab(v + '%'); else if (a === 'tr') lab(v + '초');
+}
+function fxiChange(e) {
+  const k = e.target.dataset.fii; if (!k) return; e.stopPropagation(); FXI.drag = false; const v = Number(e.target.value), [a, b] = k.split('|'), pg = page(), el = fxiEl(pg), vid = sceneVid(pg), x = tlScenes().list.find(q => q.pg === pg), num = (lo, hi) => clamp(Number.isFinite(v) ? v : lo, lo, hi);
+  if (a === 'sp') { vidSpeed(pg, spV(v)); return; }
+  if (a === 'splo' || a === 'sphi') { const K = vid.spc.k, lo = Math.min(...K.map(q => q[1])), hi = Math.max(...K.map(q => q[1])), to = a === 'splo' ? Math.min(0.95, spV(v)) : v / 10, f = a === 'splo' ? Math.log(to) / Math.log(lo) : Math.log(to) / Math.log(hi), s0 = vid.smo; vidCurve(pg, () => K.map(([s, q]) => [s, (a === 'splo' ? q < 1 : q > 1) ? Math.exp(Math.log(q) * f) : q]), vid.spc.n, true); if (s0 === 0) vid.smo = 0; commit(); renderAll(); renderTimeline(); pgmSoon(); return; }
+  if (a === 'smo') { if (e.target.checked) delete vid.smo; else vid.smo = 0; fxiDone(); return; }
+  if (a === 'at' || a === 'du' || a === 'top') { const f = tlFind(b); if (!f) return; if (a === 'at') f.it.at = tlFrame(x.t0 + num(0, 3600)); else if (a === 'du') f.it.dur = Math.max(0.1, Math.round(num(0.1, 3600) * 100) / 100); else if (e.target.checked) f.it.top = 1; else delete f.it.top; if (a !== 'top') tlUnlap(f.it); fxiDone(); return; }
+  if (a === 'mvd' || a === 'mvl') { const q = a === 'mvd' ? 'd' : 'l', z = num(0, 60); if (z) el.mv[q] = z; else delete el.mv[q]; delete el.mv.p; fxiDone(); return; }
+  if (a === 'cam') { pg.vcamA = v / 100; fxiDone(); return; }
+  if (a === 'tr') { const q = doc.pages[Number(b)]; tlTiming(() => { q.vturn = v; }); fxiDone(); return; }
+  fxiDone(); if (a === 'co') rerender();
+}
 /* ======================= 슬로모션·속도 (12/10 팀장님 「멋있게 슬로우 걸도록」) =======================
    ① 이 순간을 슬로모션: 재생 헤드의 순간만 느려졌다 돌아옴(스피드 램프) ② 속도 모양(캡컷 '곡선') ③ 다시 보기(파이널컷 '즉시 리플레이') ④ 일정한 속도. 매끄럽게(el.smo) = 사이 그림을 새로 그림(vflow.js) */
 const SP_SET = { v: 0.3, len: 1, fast: 1, zoom: true, mood: true, snd: true }; try { Object.assign(SP_SET, JSON.parse(localStorage.getItem('naracal-slow') || '{}')); } catch (e) {}
@@ -3708,7 +3854,7 @@ const spY = v => 1 - (Math.log(Math.max(0.1, Math.min(6, v))) - Math.log(0.1)) /
 function spPath(k, W, H, p) { let d = ''; const a = k[0][0], b = k[k.length - 1][0]; for (let i = 0; i <= 60; i++) { const s = a + (b - a) * i / 60; d += (i ? 'L' : 'M') + (p + (W - p * 2) * i / 60).toFixed(1) + ' ' + (p + (H - p * 2) * spY(VIDEO.spAt(k, s))).toFixed(1); } return d; }
 /* 장면 x에서 화면 시각 T에 보이는 원본 초 */
 function spHere(x, el, T) { const d0 = el.anim ? Number(el.anim.d || 0) : 0, tin = Number(el.tin || 0), end = spEnd(x.pg, el), q = Math.max(0, Math.min(x.dur, T - x.t0) - d0); return el.rev ? spTo(el, end, -q) : spTo(el, tin, q); }
-function spEnd(pg, el) { const tin = Number(el.tin || 0), tout = Number(el.tout || el.dur || 0), d0 = el.anim ? Number(el.anim.d || 0) : 0; return pg.vdur ? Math.min(tout, spTo(el, tin, Math.max(0.1, Number(pg.vdur) - d0))) : tout; }
+function spEnd(pg, el) { const tin = Number(el.tin || 0), tout = Number(el.tout || el.dur || 0), d0 = el.anim ? Number(el.anim.d || 0) : 0; if (!pg.vdur) return tout; const q = Math.max(0.1, Number(pg.vdur) - d0); return spTo(el, tin, q + 0.6 / Number(vset().fps || 30)) >= tout ? tout : spTo(el, tin, q); }  /* 길이는 칸(프레임)에 맞춰 반올림되므로 반 칸 차이는 끝까지 쓰는 것으로 — 속도를 자꾸 바꿔도 장면이 짧아지지 않게 */
 /* 장면 동영상에 속도 곡선: mk(원본 시작, 원본 끝) → [[원본 초, 빠르기]…] */
 function vidCurve(pg, mk, name, quiet) {
   const el = sceneVid(pg); if (!el) return null; const x0 = tlScenes().list.find(q => q.pg === pg), in0 = x0 ? tlLapSnap(x0.t0, x0.dur) : [], snd = hasSnd(pg), tin0 = Number(el.tin || 0), dd0 = el.anim ? Number(el.anim.d || 0) : 0, src0 = in0.map(({ a }) => x0 && !el.rev ? spTo(el, tin0, Math.max(0, a - x0.t0 - dd0)) : null);
@@ -3745,21 +3891,21 @@ function renderSpeedSide(body) {
   <div class="sp-main"><h4>✨ 이 순간을 슬로모션</h4><p>발차기가 맞는 순간처럼 <b>느리게 보일 자리에 재생 헤드</b>를 놓고 아래 단추를 누르세요. 그 앞뒤는 보통 속도로 이어집니다.</p>
    <div class="sp-l">느리기</div>${seg('v', [[0.5, '0.5배'], [0.3, '0.3배'], [0.2, '0.2배'], [0.1, '0.1배']])}<div class="sp-l">느린 구간</div>${seg('len', [[0, '짧게'], [1, '보통'], [2, '길게']])}<div class="sp-l">앞뒤는</div>${seg('fast', [[1, '보통 속도'], [1.5, '1.5배'], [2.5, '2.5배 휙']])}
    <div class="sp-ck">${[['zoom', '다가가기'], ['mood', '분위기 (둘레 어둡게)'], ['snd', '효과음']].map(([k, n]) => `<label class="vd-chk"><input type="checkbox" data-spc="${k}" ${S[k] ? 'checked' : ''}> ${n}</label>`).join('')}</div>
-   <button class="btn primary sp-go" data-spx="go">✨ 이 순간을 슬로모션으로</button>
+   <button class="btn primary sp-go" data-spx="go" draggable="true" title="누르면 재생 헤드 자리에 · 타임라인으로 끌어다 놓으면 놓은 순간에">✨ 이 순간을 슬로모션으로</button>
    <button class="btn sp-go" data-spx="rep">↺ 방금 장면 느리게 다시 보기</button></div>
-  <h3>속도 모양</h3><div class="sp-grid">${[['none', '일정하게', '', null]].concat(SP_PRE).map(([id, n, t, k]) => `<button data-spp="${id}" title="${esc(t)}" aria-pressed="${k ? !!(el.spc && el.spc.n === n) : !el.spc}"><svg viewBox="0 0 84 44">${`<line x1="4" x2="80" y1="${(4 + 36 * spY(1)).toFixed(1)}" y2="${(4 + 36 * spY(1)).toFixed(1)}" class="z"/>`}${k ? `<path d="${spPath(k, 84, 44, 4)}"/>` : '<path d="M4 25H80"/>'}</svg><b>${n}</b></button>`).join('')}</div>
+  <h3>속도 모양 <small>누르거나 장면으로 끌기</small></h3><div class="sp-grid">${[['none', '일정하게', '', null]].concat(SP_PRE).map(([id, n, t, k]) => `<button data-spp="${id}" draggable="true" title="${esc(t)}" aria-pressed="${k ? !!(el.spc && el.spc.n === n) : !el.spc}"><svg viewBox="0 0 84 44">${`<line x1="4" x2="80" y1="${(4 + 36 * spY(1)).toFixed(1)}" y2="${(4 + 36 * spY(1)).toFixed(1)}" class="z"/>`}${k ? `<path d="${spPath(k, 84, 44, 4)}"/>` : '<path d="M4 25H80"/>'}</svg><b>${n}</b></button>`).join('')}</div>
   ${K ? `<h3>곡선 고치기</h3><svg class="sp-ed" id="spEd" viewBox="0 0 280 120">${[4, 2, 1, 0.5, 0.25].map(v => `<line x1="8" x2="272" y1="${(6 + 108 * spY(v)).toFixed(1)}" y2="${(6 + 108 * spY(v)).toFixed(1)}" class="${v === 1 ? 'o' : 'z'}"/><text x="10" y="${(6 + 108 * spY(v) - 2).toFixed(1)}">${v}배</text>`).join('')}<line id="spHead" y1="4" y2="116" x1="8" x2="8" class="h"/><path id="spLn" d="${spLine(K, a, b)}"/>${K.map(([s, v], i) => `<circle data-spk="${i}" r="6" cx="${(8 + 264 * (s - a) / (b - a)).toFixed(1)}" cy="${(6 + 108 * spY(v)).toFixed(1)}"/>`).join('')}</svg><p class="hint" style="margin:4px 0 8px">점을 위로 끌면 빠르게, 아래로 끌면 느리게. 빈 곳을 두 번 누르면 점이 생기고, 점을 두 번 누르면 없어집니다.</p>` : ''}
-  <h3>일정한 속도</h3><div class="vc-row">${[0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 4].map(v => `<button class="btn sm${!el.spc && sp === v ? ' on' : ''}" data-spv="${v}">${v}배</button>`).join('')}<button class="btn sm${el.rev ? ' on' : ''}" data-spx="rev">◀ 거꾸로</button><button class="btn sm" data-spx="frz">정지 화면</button></div>
-  <label class="vd-chk"><input type="checkbox" data-spx="smo" ${el.smo ? 'checked' : ''} ${el.spc || sp < 1 ? '' : 'disabled'}> <b>매끄럽게</b> — 느린 동안 사이 그림을 새로 그려 뚝뚝 끊기지 않게</label>
+  <h3>일정한 속도</h3><div class="vc-row">${[0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 4].map(v => `<button class="btn sm${!el.spc && sp === v ? ' on' : ''}" data-spv="${v}" draggable="true">${v}배</button>`).join('')}<button class="btn sm${el.rev ? ' on' : ''}" data-spx="rev" draggable="true">◀ 거꾸로</button><button class="btn sm" data-spx="frz">정지 화면</button></div>
+  <label class="vd-chk"><input type="checkbox" data-spx="smo" ${el.smo !== 0 ? 'checked' : ''} ${el.spc || sp < 1 ? '' : 'disabled'}> <b>매끄럽게</b> — 느린 동안 사이 그림을 새로 그려 뚝뚝 끊기지 않게</label>
   <p class="hint">📱 휴대폰 카메라의 <b>슬로모션 모드</b>(초당 120·240장)로 찍은 영상에 걸면 훨씬 더 멋집니다. 속도가 변하는 장면은 소리가 나지 않으니 음악을 깔아 주세요.</p></div>`;
   body.scrollTop = y0; spHeadMark();
   body.onclick = e => {
     const s = e.target.closest('[data-sps]'); if (s) { const [k, v] = s.dataset.sps.split(':'); S[k] = Number(v); try { localStorage.setItem('naracal-slow', JSON.stringify(S)); } catch (er) {} renderSpeedSide(body); return; }
-    const p = e.target.closest('[data-spp]'); if (p) { const id = p.dataset.spp, x1 = spTarget(); if (!x1) return; tlPause(); if (id === 'none') { const e1 = sceneVid(x1.pg); if (e1.spc || Number(e1.speed || 1) !== 1) vidSpeed(x1.pg, 1); } else { const q = SP_PRE.find(z => z[0] === id), R = vidCurve(x1.pg, (A, B) => q[3].map(([u, v]) => [A + (B - A) * u, v]), q[1]); if (R) toastUndo(`${x1.i + 1}번 장면에 「${q[1]}」 속도를 걸었습니다${R.snd ? ' (소리는 꺼집니다)' : ''}`); } spRefresh(true); return; }
+    const p = e.target.closest('[data-spp]'); if (p) { const id = p.dataset.spp, x1 = spTarget(); if (!x1) return; tlPause(); if (id === 'none') { const e1 = sceneVid(x1.pg); if (e1.spc || Number(e1.speed || 1) !== 1) vidSpeed(x1.pg, 1); } else { const q = SP_PRE.find(z => z[0] === id), R = spPut(x1.pg, id); if (R) toastUndo(`${x1.i + 1}번 장면에 「${q[1]}」 속도를 걸었습니다${R.snd ? ' (소리는 꺼집니다)' : ''}`); } spRefresh(true); return; }
     const v = e.target.closest('[data-spv]'); if (v) { const x1 = spTarget(); if (x1) { vidSpeed(x1.pg, Number(v.dataset.spv)); if (Number(v.dataset.spv) < 1) { const e1 = sceneVid(x1.pg); e1.smo = 'flow'; commit(); } spRefresh(true); } return; }
     const q = e.target.closest('button[data-spx]'); if (q) { const k = q.dataset.spx; if (k === 'go') spMoment(); else if (k === 'rep') spReplay(1.5); else if (k === 'rev') { const x1 = spTarget(); if (x1) vidRev(x1.pg); } else if (k === 'frz') tlFreeze(); spRefresh(true); const v0 = $('#vtl'); if (v0 && tl.open) v0.focus({ preventScroll: true }); }
   };
-  body.onchange = e => { const k = e.target.dataset.spc; if (k) { S[k] = e.target.checked; try { localStorage.setItem('naracal-slow', JSON.stringify(S)); } catch (er) {} return; } if (e.target.dataset.spx === 'smo') { const x1 = spTarget(), e1 = x1 && sceneVid(x1.pg); if (!e1) return; if (e.target.checked) e1.smo = 'flow'; else delete e1.smo; commit(); pgmSoon(); } };
+  body.onchange = e => { const k = e.target.dataset.spc; if (k) { S[k] = e.target.checked; try { localStorage.setItem('naracal-slow', JSON.stringify(S)); } catch (er) {} return; } if (e.target.dataset.spx === 'smo') { const x1 = spTarget(), e1 = x1 && sceneVid(x1.pg); if (!e1) return; if (e.target.checked) delete e1.smo; else e1.smo = 0; commit(); pgmSoon(); } };
   body.oninput = null; body.onkeydown = null;
   const ed = body.querySelector('#spEd'); if (ed && K) { let KK = K.map(q => q.slice()); const at = e => { const r = ed.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 280, (e.clientY - r.top) / r.height * 120]; }, vOf = Y => Math.exp(Math.log(6) - clamp((Y - 6) / 108, 0, 1) * (Math.log(6) - Math.log(0.1))), put = () => { const R = vidCurve(x.pg, () => KK, '내 곡선'); if (R) spRefresh(true); };
     ed.onpointerdown = e => { const c = e.target.closest('[data-spk]'); if (!c) return; e.preventDefault(); const i = Number(c.dataset.spk); body._spDrag = true; let mv = false; tlGrab(ev => { mv = true; const [X, Y] = at(ev); let v = vOf(Y); if (Math.abs(Math.log(v)) < 0.08) v = 1; const lo = i ? KK[i - 1][0] + 0.02 : a, hi = i < KK.length - 1 ? KK[i + 1][0] - 0.02 : b; KK[i] = [clamp(a + (b - a) * (X - 8) / 264, Math.min(lo, hi), Math.max(lo, hi)), v]; c.setAttribute('cx', 8 + 264 * (KK[i][0] - a) / (b - a)); c.setAttribute('cy', 6 + 108 * spY(v)); ed.querySelector('#spLn').setAttribute('d', spLine(KK, a, b)); dragTip(ev, v.toFixed(2) + '배'); }, () => { body._spDrag = false; const tp = $('#dragTip'); if (tp) tp.hidden = true; if (mv) put(); }); };
@@ -4047,14 +4193,14 @@ async function phFill(el, m) {
   } catch (e) { toast(e.message, true); return; }
   sel = [el.id]; commit(); renderAll(); renderTimeline(); binList(); toastUndo(kd === 'image' ? '사진 자리를 채웠습니다' : '동영상으로 채웠습니다 — 소리는 꺼 두었습니다 (오른쪽에서 켤 수 있음)');
 }
-const binTypes = e => { const t = e.dataTransfer && e.dataTransfer.types; return !t ? '' : t.includes('text/x-nc-vfx') ? 'vfx' : t.includes('text/x-nc-media') ? 'bin' : t.includes('Files') ? 'file' : ''; };
+const binTypes = e => { const t = e.dataTransfer && e.dataTransfer.types; return !t ? '' : t.includes('text/x-nc-vfx') ? 'vfx' : t.includes('text/x-nc-vadd') ? 'vadd' : t.includes('text/x-nc-media') ? 'bin' : t.includes('Files') ? 'file' : ''; };
 function fileKinds(e) { return [...(e.dataTransfer.items || [])].filter(i => i.kind === 'file').map(i => /^audio/.test(i.type) ? 'music' : /^video/.test(i.type) ? 'video' : 'image'); }
 function dropFiles(e) { const out = [...(e.dataTransfer.items || [])].filter(i => i.kind === 'file').map(i => ({ file: i.getAsFile(), hp: i.getAsFileSystemHandle ? i.getAsFileSystemHandle().catch(() => null) : Promise.resolve(null) })); return Promise.all(out.map(async o => { const h = await o.hp; return { file: o.file, handle: h && h.kind === 'file' && !/^image\//.test(o.file ? o.file.type : '') ? h : null }; })).then(L => L.filter(o => o.file)); }
 const binFdAt = e => e.target.closest('#bin [data-bfd]');
 function binFdMark(f) { $$('#bin .fd-over').forEach(x => { if (x !== f) x.classList.remove('fd-over'); }); if (f) f.classList.add('fd-over'); }
 document.addEventListener('dragover', e => {
   const k = binTypes(e); if (!k || !e.target.closest) return; const v = e.target.closest('#vtl'), b = e.target.closest('#bin');
-  if (k === 'vfx') { fxOver(e, v); return; }
+  if (k === 'vfx') { fxOver(e, v); return; } if (k === 'vadd') { vaOver(e); return; }
   { const f9 = binFdAt(e), ok9 = f9 && (k === 'file' || (binDrag || []).some(id => !id.startsWith('b:'))); binFdMark(ok9 ? f9 : null); if (ok9) { e.preventDefault(); e.dataTransfer.dropEffect = k === 'bin' ? 'move' : 'copy'; b.classList.remove('over'); return; } }
   if (v && tl.open) { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; const kinds = k === 'bin' ? (binDrag || []).map(id => { const m = binGet(id); return m ? binKind(m) : ''; }).filter(Boolean) : fileKinds(e); binDropMark(binTarget(e, kinds)); return; }
   if ($('.tl-dropl')) binDropMark(null);
@@ -4064,7 +4210,7 @@ document.addEventListener('dragover', e => {
 document.addEventListener('dragleave', e => { if (!e.relatedTarget) binDropMark(null); const b = e.target.closest && e.target.closest('#bin'); if (b && !b.contains(e.relatedTarget)) b.classList.remove('over'); }, true);
 document.addEventListener('drop', e => {
   const k = binTypes(e); if (!k || !e.target.closest) return; const v = e.target.closest('#vtl'), b = e.target.closest('#bin'), s = e.target.closest('#scroller'); binDropMark(null); if (b) b.classList.remove('over');
-  if (k === 'vfx') { fxDrop(e, v); return; }
+  if (k === 'vfx') { fxDrop(e, v); return; } if (k === 'vadd') { vaDrop(e); return; }
   binFdMark(null); { const f9 = binFdAt(e); if (f9) { const to = f9.dataset.bfd; e.preventDefault(); e.stopPropagation(); if (k === 'bin') { const L = (e.dataTransfer.getData('text/x-nc-media') || '').split(',').filter(Boolean); binDrag = null; document.body.classList.remove('bin-dragging'); binMove(L, to); } else dropFiles(e).then(fs => binAdd(fs, false, to)); return; } }
   if (k === 'bin') { const ids = (e.dataTransfer.getData('text/x-nc-media') || '').split(',').filter(Boolean); binDrag = null; if (!v && !s) return; e.preventDefault(); e.stopPropagation();
     if (v) { const t = binTarget(e, ids.map(id => { const m = binGet(id); return m ? binKind(m) : ''; }).filter(Boolean)); binFocus = false; if (t && t.cover) { binCover(ids, { T: t.T, ov: t.cover === true ? null : t.cover }); return; } if (t) binPlace(ids, t).then(() => { const v0 = $('#vtl'); if (v0) v0.focus({ preventScroll: true }); }); }
@@ -4257,7 +4403,7 @@ const spTo = (e, a, q) => e.spc && e.spc.k ? VIDEO.spSrc(e.spc.k, a, q) : a + q 
 const spTook = (e, a, b) => e.spc && e.spc.k ? VIDEO.spLen(e.spc.k, a, b) : (b - a) / Math.max(0.1, Number(e.speed || 1));
 function spFix(e) { if (!e.spc) return; const a = Number(e.tin || 0), b = Number(e.tout || e.dur || 0); if (!(e.spc.k && e.spc.k.length > 1) || e.loop) { delete e.spc; return; } if (b - a > 0.02) e.speed = Math.round((b - a) / VIDEO.spLen(e.spc.k, a, b) * 1e6) / 1e6; }
 const spFixAll = () => { if (doc && isVideoDoc()) doc.pages.forEach(p => p.els.forEach(e => { if (e.spc) spFix(e); })); };
-function vidSpeed(pg, v) { const el = sceneVid(pg); if (!el) return; const x0 = tlScenes().list.find(q => q.pg === pg), in0 = x0 ? tlLapSnap(x0.t0, x0.dur) : []; tlTiming(() => { const sp0 = Math.max(0.1, Number(el.speed || 1)), d9 = el.anim ? Number(el.anim.d || 0) : 0, use = Math.min(Number(el.tout || el.dur || 0) - Number(el.tin || 0), pg.vdur ? spTo(el, Number(el.tin || 0), Math.max(0.1, Number(pg.vdur) - d9)) - Number(el.tin || 0) : Infinity); delete el.spc; if (v === 1) { delete el.speed; } else el.speed = v; if (v >= 1) delete el.smo; if (pg.vdur) { pg.vdur = Math.max(0.1, tlFrame(use / v + d9)); el.tout = Math.round((Number(el.tin || 0) + use) * 1000) / 1000; } });  /* 지금 쓰는 구간만 빠르게·느리게 */ { const x1 = x0 && tlScenes().list.find(q => q.pg === pg), f9 = x1 ? x1.dur / Math.max(0.01, x0.dur) : 1; if (x1 && Math.abs(f9 - 1) > 1e-3) in0.forEach(({ it, a, b }) => { it.at = Math.round((x1.t0 + (a - x0.t0) * f9) * 1000) / 1000; const e1 = x1.t0 + x1.dur; if (b <= x0.t0 + x0.dur + 0.05 && it.at + (b - a) > e1) it.dur = Math.max(0.2, Math.round((e1 - it.at) * 100) / 100); }); }  /* 자막·그림도 같은 장면의 같은 순간에 */ commit(); renderAll(); renderTimeline(); toastUndo(`동영상 속도 ${v}배${v !== 1 && !el.mute ? ' — 소리도 같은 빠르기로 (목소리 높이는 그대로)' : ''}`); }
+function vidSpeed(pg, v) { const el = sceneVid(pg); if (!el) return; const x0 = tlScenes().list.find(q => q.pg === pg), in0 = x0 ? tlLapSnap(x0.t0, x0.dur) : []; tlTiming(() => { const sp0 = Math.max(0.1, Number(el.speed || 1)), d9 = el.anim ? Number(el.anim.d || 0) : 0, use = spEnd(pg, el) - Number(el.tin || 0); delete el.spc; if (v === 1) { delete el.speed; } else el.speed = v; if (v >= 1) delete el.smo; if (pg.vdur) { pg.vdur = Math.max(0.1, tlFrame(use / v + d9)); el.tout = Math.round((Number(el.tin || 0) + use) * 1000) / 1000; } });  /* 지금 쓰는 구간만 빠르게·느리게 */ { const x1 = x0 && tlScenes().list.find(q => q.pg === pg), f9 = x1 ? x1.dur / Math.max(0.01, x0.dur) : 1; if (x1 && Math.abs(f9 - 1) > 1e-3) in0.forEach(({ it, a, b }) => { it.at = Math.round((x1.t0 + (a - x0.t0) * f9) * 1000) / 1000; const e1 = x1.t0 + x1.dur; if (b <= x0.t0 + x0.dur + 0.05 && it.at + (b - a) > e1) it.dur = Math.max(0.2, Math.round((e1 - it.at) * 100) / 100); }); }  /* 자막·그림도 같은 장면의 같은 순간에 */ commit(); renderAll(); renderTimeline(); toastUndo(`동영상 속도 ${v}배${v !== 1 && !el.mute ? ' — 소리도 같은 빠르기로 (목소리 높이는 그대로)' : ''}`); }
 /* 거꾸로 재생 (파이널컷 '클립 거꾸로'): 지금 쓰는 구간을 뒤에서부터. 소리는 나지 않음 */
 function vidRev(pg) { const el = sceneVid(pg); if (!el) return; if (el.rev) delete el.rev; else el.rev = true; commit(); renderAll(); renderTimeline(); pgmSoon(); toastUndo(el.rev ? '이 장면을 거꾸로 재생합니다 — 소리는 나지 않습니다' : '바로 재생으로 되돌렸습니다'); }
 function vidMute(pg) { const el = sceneVid(pg); if (!el) return; el.mute = !el.mute || undefined; commit(); renderAll(); renderTimeline(); toast(el.mute ? '동영상 소리를 껐습니다' : '동영상 소리를 켰습니다'); }
@@ -5021,7 +5167,7 @@ function renderTimeline() {
   $('#tlInner').innerHTML = `<div class="tl-ruler" id="tlRuler">${ruler}</div>${upper.map(rowOf).join('')}<div class="tl-track tl-scn">${scenes}</div><div class="tl-track tl-ans">${anims}</div><div class="tl-track tl-aud">${audio}</div>${lower.map(rowOf).join('')}<div class="tl-head" id="tlHead" style="left:${tl.T * px}px"><b class="hh"></b><button class="hcut" id="tlHeadCut" title="여기서 자르기 (Ctrl+B)">✂</button><i></i></div>${freeEnd ? '' : (e9 => `<div class="tl-end" style="left:${e9 * px}px">${total > e9 + 0.3 ? '<span>장면 끝</span>' : ''}</div>`)(list.length ? list[list.length - 1].t0 + list[list.length - 1].dur + list[list.length - 1].turn : total)}${tl.cutFx != null ? `<div class="tl-cutfx" style="left:${tl.cutFx * px}px"><b>✂ 잘렸습니다</b></div>` : ''}${tl.snapT != null ? `<div class="tl-snapl" style="left:${tl.snapT * px}px"></div>` : ''}${tl.range ? `<div class="tl-range" style="left:${tl.range.a * px}px;width:${Math.max(2, (tl.range.b - tl.range.a) * px)}px"><b data-rg="a"></b><b data-rg="b"></b></div>` : ''}`;
   const m = !!(doc.audio && doc.audio.mute), mb = $('#tlHeads [data-mute="audio"]'); if (mb) { mb.innerHTML = tli(m ? 'mute' : 'vol', 13); mb.classList.toggle('on', m); }
   requestAnimationFrame(() => fitBoxes($('#tlInner'), '.tl-th', 44));
-  if (sideTab === 'video' && vTab === 'cap') capRefresh(); if (sideTab === 'video' && vTab === 'fx') fxTop(); if (sideTab === 'video' && vTab === 'speed') spRefresh();
+  if (sideTab === 'video' && vTab === 'cap') capRefresh(); if (sideTab === 'video' && vTab === 'fx') fxTop(); if (sideTab === 'video' && vTab === 'speed') spRefresh(); fxiFresh();
   tlSelMsg(); tl.endT = tlEndT(); pgmGuide(); tlTimeLabel(); tlWave(); tlItemWaves(); if (!tl._noStrip) tlStrips(); filmKick(); monLabel();
 }
 // ---- 음량 선(편집기 표준 '고무줄'): 소리 조각 위 가로선을 위아래로 끌면 음량, 선을 누르면 점이 생겨 그 점부터 따로 조절 ----
@@ -5255,7 +5401,7 @@ function capOpenAt(e, cv) { const r = cv.getBoundingClientRect(); if (!r.width) 
 function tlHidePrev() { const c = $('#vprev'); if (c) c.hidden = true; }
 async function tlPlay() {
   if (sndPrev) { try { sndPrev.stop(); } catch (e) {} sndPrev = null; $$('.snd-play.on').forEach(b => b.classList.remove('on')); }  /* 들어 보기와 겹쳐 두 소리가 나지 않게 */
-  if (tl.playing || tl.starting) return; if (mediaPerm.size) { await permAsk().catch(() => {}); } let V; tl.starting = true; tl.cancelStart = false; edSkHide(); try { if (tl.Vkey !== tlKey()) pgmBusy('결과 화면을 만드는 중…'); V = await tlEnsureV(); } catch (e) { toast('결과 화면을 만들지 못했습니다: ' + e.message, true); return; } finally { tl.starting = false; pgmBusy(''); }  /* 준비 중 두 번 눌러도 한 번만 */
+  if (tl.playing || tl.starting) return; if (mediaPerm.size) { await permAsk().catch(() => {}); } let V; tl.starting = true; tl.cancelStart = false; edSkHide(); try { if (tl.Vkey !== tlKey()) pgmBusy('결과 화면을 만드는 중…'); V = await tlEnsureV(); await VIDEO.warm(V, tl.T >= V.total - 0.05 ? 0 : tl.T).catch(() => {}); } catch (e) { toast('결과 화면을 만들지 못했습니다: ' + e.message, true); return; } finally { tl.starting = false; pgmBusy(''); }  /* 준비 중 두 번 눌러도 한 번만 */
   if (tl.cancelStart) { tl.cancelStart = false; return; }
   if (tl.T >= V.total - 0.05) tl.T = 0;
   tl.playing = true; tl.rate = 1; tl.shuttle = false; tlSkimOff(); if (SM.el && !SM.el.paused) SM.el.pause(); $('#tlPlay').innerHTML = tli('pause', 20); tlMeter(true); pgmState(true);
@@ -5443,7 +5589,7 @@ function tlWire() {
         if (no9) { renderTimeline(); return; }
         if (on9 && moved && Math.abs(ev.clientX - sx) > 12) { if (dup9) { const pgs = doc.pages.filter(p => ids9.has(p.id)); tlPutScenes(pgs.map(pg => ({ pg, its: sceneItems(pg) })), nx9 ? doc.pages.indexOf(nx9) : doc.pages.length); toastUndo(pgs.length > 1 ? `장면 ${pgs.length}개를 복제했습니다` : '장면을 복제했습니다'); } else { const ch = tlMoveScenes(x, ids9); if (!grpS) { tlSelClear(); const i = doc.pages.findIndex(p => p.id === scId); if (i >= 0 && i !== cur) goto(i); tl.selScene = true; } if (ch && tl.grave) toast('` 키: 장면만 옮겼습니다 — 자막·소리는 제자리'); else if (ch && ids9.size > 1) toastUndo(`장면 ${ids9.size}개를 함께 옮겼습니다`); } renderTimeline(); }
         else if (on9) renderTimeline();
-        else { const i = Number(clip.dataset.ci); if (i !== cur) goto(i); else if (sel.length) select([]); tlSelClear(); if (band) tl.selAud.add(scId); else tl.selScene = true; tl.scAnc = scId; if (!e.altKey) tlSeek(clamp(tlFrame(x), list[k0].t0, list[k0].t0 + list[k0].dur - 1 / Number(vset().fps || 30)), false); renderTimeline(); } }; }
+        else { const i = Number(clip.dataset.ci); if (i !== cur) goto(i); else if (sel.length) select([]); tlSelClear(); if (band) tl.selAud.add(scId); else tl.selScene = true; tl.scAnc = scId; if (t.closest('.tl-bd')) fxiTab(true); if (!e.altKey) tlSeek(clamp(tlFrame(x), list[k0].t0, list[k0].t0 + list[k0].dur - 1 / Number(vset().fps || 30)), false); renderTimeline(); } }; }
     else if (box9) ({ move, up, clean: clean9 } = tlBox(e, plus9));  /* 빈 곳에서 끌기 = 선택 사각형 (파이널컷) */
     else if (e.shiftKey) { tlSelClear(); const a0 = tlFrame(tAt(e)); move = ev => tlSetRange(a0, tAt(ev)); up = () => { if (!moved) tlSetRange(null, null); }; }  /* Shift+끌기: 범위 잡기 (I·O와 같음) */
     else { /* 재생 헤드 끌기: 끄는 동안은 왼쪽 화면이 따라오고, 놓으면 오른쪽 결과 화면이 그 자리로 */ const live9 = pgmOn() && !tl.playing; if (live9) { tl.scrub = true; tlSeek(tAt(e)); } else tlSeek(tAt(e)); move = ev => tlSeek(tAt(ev)); up = () => { if (!tl.scrub) return; tl.scrub = false; edSkHide(); renderTimeline(); tlDraw().catch(() => {}); }; }
@@ -5515,7 +5661,7 @@ async function tlPasteAttr() {
   let n = 0; const cp = (o, src, ks) => ks.forEach(k => { if (src[k] != null) o[k] = clone(src[k]); else delete o[k]; });
   if (tlBuf.k === 'it') { const a = tlBuf.list[0]; L.forEach(({ t, it }) => { if (t.type !== a.type) return; if (t.type === 'audio') cp(it, a.it, ['vol', 'fin', 'fout']); else if (t.type === 'caption') cp(it, a.it, NC.vcap.KEYS); else if (t.type === 'vfx') cp(it, a.it, ['a', 'top']); else cp(it, a.it, ['pos', 'scale', 'opacity']); n++; }); if (a.type === 'audio') S.forEach(p => { const e = sceneVid(p); if (e) { e.vol = a.it.vol; n++; } }); }
   else { const full0 = e0 && e0.w * e0.h > doc.w * doc.h * 0.9; S.forEach(p => { if (on.has('trans')) cp(p, pg0, ['vtrans', 'vturn', 'vdir']); if (on.has('vfx')) cp(p, pg0, ['vfx']); const e = sceneVid(p); if (e && e0) { if (on.has('vol')) { e.vol = e0.vol; if (e0.mute) e.mute = true; else delete e.mute; } if (on.has('fx')) cp(e, e0, ['fx']); if (on.has('zoom')) { cp(e, e0, ['zoom', 'vx', 'vy']); if (full0 && e.w * e.h > doc.w * doc.h * 0.3) cp(e, e0, ['x', 'y', 'w', 'h', 'fit']); } if (on.has('mv')) { cp(e, e0, ['mv']); if (e.mv) delete e.mv.p; } } n++; }); if (on.has('vol') && e0) L.forEach(({ t, it }) => { if (t.type === 'audio') { it.vol = e0.vol; n++; } }); }
-  if (!n) { toast('복사한 것과 같은 종류의 클립을 고른 뒤 누르세요', true); return; } if (pg0 && e0 && on.has('speed')) { const v = Number(e0.speed || 1); S.forEach(p => { const e = sceneVid(p); if (e && e0.spc) { const a0 = Number(e0.tin || 0), w0 = Math.max(0.1, Number(e0.tout || e0.dur || 0) - a0); vidCurve(p, (a, b) => e0.spc.k.map(([s, z]) => [a + (s - a0) / w0 * (b - a), z]), e0.spc.n, true); } else if (e && (e.spc || Number(e.speed || 1) !== v)) vidSpeed(p, v); if (e) { if (e0.smo) e.smo = e0.smo; if (e0.rev) e.rev = true; else delete e.rev; } }); }
+  if (!n) { toast('복사한 것과 같은 종류의 클립을 고른 뒤 누르세요', true); return; } if (pg0 && e0 && on.has('speed')) { const v = Number(e0.speed || 1); S.forEach(p => { const e = sceneVid(p); if (e && e0.spc) { const a0 = Number(e0.tin || 0), w0 = Math.max(0.1, Number(e0.tout || e0.dur || 0) - a0); vidCurve(p, (a, b) => e0.spc.k.map(([s, z]) => [a + (s - a0) / w0 * (b - a), z]), e0.spc.n, true); } else if (e && (e.spc || Number(e.speed || 1) !== v)) vidSpeed(p, v); if (e) { if (e0.smo != null) e.smo = e0.smo; else delete e.smo; if (e0.rev) e.rev = true; else delete e.rev; } }); }
   commit(); renderAll(); renderTimeline(); pgmSoon(); toastUndo(`${n}개에 속성을 붙여넣었습니다`);
 }
 /* 동영상을 화면에 놓는 자리: 비율이 비슷하면 그대로, 많이 다르면 화면을 채움 (가로 → 세로 쇼츠: 꽉 채움 / 세로 → 가로: 흐린 배경) */
@@ -7519,7 +7665,8 @@ function buildInspTabs() {
 { let iq = 0; const mo = new MutationObserver(ms => { if (ms.every(m => [...m.addedNodes, ...m.removedNodes].every(n => n.classList && n.classList.contains('itabs')))) return; if (iq) return; iq = 1; queueMicrotask(() => { iq = 0; buildInspTabs(); }); });
   const go = () => { const ins = $('#inspector'); if (ins) mo.observe(ins, { childList: true }); else setTimeout(go, 200); }; go(); }
 let itabLastId = '';
-function renderInspector() {
+function renderInspector() { renderInspector0(); fxiMount(); }
+function renderInspector0() {
   if (newsMode) { renderNewsInspector(); return; }
   const ins = $('#inspector'); const els = selEls(); ins.onclick = null;
   { const one = els.length === 1 ? els[0] : null, id = one ? one.id : ''; if (id !== itabLastId) { itabLastId = id; if (one && one.type === 'text') itabSel = '글자'; } }  /* 12/3 팀장님: 글 상자를 누르면 「글자」 탭으로 바로 */
