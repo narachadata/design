@@ -10,9 +10,15 @@
   NC.importMod = function (A) {
     const esc = A.esc, $ = s => document.querySelector(s), PT2MM = 25.4 / 72, r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
     const ext = f => (String(f.name).match(/\.([a-z0-9]+)$/i) || ['', ''])[1].toLowerCase();
-    const KINDS = { psd: 'psd', psb: 'psd', idml: 'idml', ai: 'pdf', pdf: 'pdf', indd: 'indd', indt: 'indd', qxp: 'qxp', qxd: 'qxp', qxt: 'qxp', eps: 'eps' };
-    const isImportable = f => !!KINDS[ext(f)];
+    /* 12/15 팀장님 「책 공방에선 책과 관련된 파일만 · 이미지(디자인) 공방에선 이미지 관련 파일만」 — 공방마다 받는 파일을 나눔
+       디자인: 포토샵·일러스트·PDF·EPS(안내)·그림 파일  /  책: 인디자인 IDML(긴 글 → 새 책)·INDD·쿽(안내)·워드·글 원고·한글(안내) */
+    const KINDS_D = { psd: 'psd', psb: 'psd', ai: 'pdf', pdf: 'pdf', eps: 'eps', png: 'img', jpg: 'img', jpeg: 'img', webp: 'img', gif: 'img', svg: 'img', bmp: 'img' };
+    const KINDS_B = { idml: 'idml', indd: 'indd', indt: 'indd', qxp: 'qxp', qxd: 'qxp', qxt: 'qxp', docx: 'ms', txt: 'ms', md: 'ms', hwp: 'hwp', hwpx: 'hwp', doc: 'doc' };
+    const KINDS = Object.assign({}, KINDS_D, KINDS_B);
+    const kindsOf = mode => mode === 'book' ? KINDS_B : KINDS_D;
     const isImg = f => /^image\/(png|jpe?g|webp|gif|svg\+xml|bmp)$/i.test(f.type) || /\.(png|jpe?g|webp|gif|svg|bmp)$/i.test(f.name);
+    /* 끌어 놓기로 가져오기 창을 열 파일 (그림 파일은 끌어 놓으면 지금 문서에 넣으므로 디자인에서는 빼고 셈) */
+    const isImportable = (f, mode) => { const k = kindsOf(mode)[ext(f)]; return !!k && k !== 'img'; };
 
     /* ---------- 글꼴 맞추기: 원래 글꼴 이름 → 공방에 있는 글꼴 (없으면 비슷한 계열) ---------- */
     const famList = () => (A.FONTS || []).map(f => f.family);
@@ -238,29 +244,42 @@
     /* =================== 가져오기 창 =================== */
     function guide(k) {
       return { indd: ['인디자인 INDD', '인디자인 원본(.indd)은 형식이 공개되지 않아 직접 열 수 없습니다.', '인디자인에서 <b>파일 → 내보내기 → 형식: InDesign Markup (IDML)</b>로 저장한 .idml 파일을 가져오세요. 사진은 패키지(파일 → 패키지)의 Links 폴더 사진을 함께 고르면 연결됩니다.'],
-        qxp: ['쿽익스프레스 QXP', '쿽익스프레스 원본(.qxp)은 형식이 공개되지 않아 직접 열 수 없습니다.', '쿽에서 <b>파일 → 내보내기 → 레이아웃을 PDF로</b> 저장한 PDF를 가져오면 쪽마다 배경 그림 + 고칠 수 있는 글자로 들어옵니다. (인디자인이 있으면 인디자인으로 열어 IDML로 내보내도 됩니다)'],
-        eps: ['EPS', 'EPS(포스트스크립트)는 브라우저에서 읽을 수 없습니다.', '일러스트레이터에서 열어 <b>PDF 또는 SVG</b>로 저장해 가져오세요 (SVG는 사진·업로드로 넣으면 선명한 벡터 그림).'] }[k];
+        qxp: ['쿽익스프레스 QXP', '쿽익스프레스 원본(.qxp)은 형식이 공개되지 않아 직접 열 수 없습니다.', BKM ? '인디자인이 있으면 인디자인으로 열어 <b>IDML로 내보내기</b> 하거나, 쿽에서 글을 <b>텍스트(.txt)·워드로 내보내</b> 가져오세요. (쪽 모양 그대로가 필요하면 PDF로 저장해 디자인 공방에서 가져오기)' : '쿽에서 <b>파일 → 내보내기 → 레이아웃을 PDF로</b> 저장한 PDF를 가져오면 쪽마다 배경 그림 + 고칠 수 있는 글자로 들어옵니다. (인디자인이 있으면 인디자인으로 열어 IDML로 내보내도 됩니다)'],
+        eps: ['EPS', 'EPS(포스트스크립트)는 브라우저에서 읽을 수 없습니다.', '일러스트레이터에서 열어 <b>PDF 또는 SVG</b>로 저장해 가져오세요 (SVG는 사진·업로드로 넣으면 선명한 벡터 그림).'],
+        hwp: ['한글 HWP', '한글 파일(.hwp·.hwpx)은 브라우저에서 바로 읽을 수 없습니다.', '한글에서 <b>파일 → 다른 이름으로 저장하기 → 파일 형식: Word 문서(.docx)</b>로 저장해 가져오세요. 제목·사진도 함께 들어옵니다.'],
+        doc: ['예전 워드 DOC', '예전 워드 형식(.doc)은 브라우저에서 바로 읽을 수 없습니다.', '워드에서 <b>다른 이름으로 저장 → Word 문서(.docx)</b>로 저장해 가져오세요.'] }[k];
     }
-    function openDialog(preFiles) {
+    let BKM = false;  /* 지금 창이 책 공방용인지 (안내 글이 달라짐) */
+    function openDialog(preFiles, mode) {
+      mode = mode === 'book' ? 'book' : 'design'; BKM = mode === 'book'; const K = kindsOf(mode), other = mode === 'book' ? KINDS_D : KINDS_B;
       let dl = $('#dlgImport'); if (!dl) { dl = document.createElement('dialog'); dl.id = 'dlgImport'; dl.className = 'wide'; document.body.appendChild(dl); }
       const st = { files: preFiles || [], pdfMode: 'edit' };
       const draw = () => {
-        const main = st.files.find(isImportable), k = main ? KINDS[ext(main)] : null, imgs = st.files.filter(f => f !== main && isImg(f)), g = k ? guide(k) : null;
-        dl.innerHTML = `<div class="dhead"><h2>📥 다른 프로그램 파일 가져오기 <small>포토샵 · 인디자인 · 일러스트 · 쿽(PDF) — 공방에서 고칠 수 있게</small></h2><button class="btn sm" data-close>닫기</button></div>
+        BKM = mode === 'book';
+        const main = mode === 'book' ? st.files.find(f => K[ext(f)]) : (st.files.find(f => K[ext(f)] && K[ext(f)] !== 'img') || st.files.find(f => K[ext(f)])), k = main ? K[ext(main)] : null,
+          imgs = mode === 'book' && k === 'idml' ? st.files.filter(f => f !== main && isImg(f)) : [], g = k ? guide(k) : null,
+          wrong = !main && st.files.find(f => other[ext(f)]);  /* 다른 공방 파일을 골랐을 때 */
+        const cards = mode === 'book'
+          ? [['📘', '인디자인 IDML', '이어진 긴 글을 책 원고로 — 판형(쪽 크기)은 그대로, 장·절 제목은 원고 제목으로. 쪽은 책 공방이 저절로 다시 짭니다. (.indd는 인디자인에서 IDML로 내보내기)'], ['📝', '워드 DOCX', '제목 스타일 → 장·절, 굵게·기울임·목록·표·사진까지 원고로 — 일반 책(신국판)으로 표지·속표지·차례·판권과 함께 새 책'], ['📄', '글 원고 TXT · MD', '메모장 글(한글 EUC-KR도)·마크다운 — # 장 제목, ## 절 제목'], ['🇰🇷', '한글 HWP', '한글에서 Word 문서(.docx)로 저장해 가져오세요']]
+          : [['🖼', '포토샵 PSD', '레이어마다 따로 — 움직이기·숨기기·투명도·혼합 모드, 글자 레이어는 고칠 수 있는 글 상자, 레이어 그룹은 묶음'], ['✒️', '일러스트 AI · PDF', '쪽마다 글자를 뺀 배경 그림 + 원래 자리의 고칠 수 있는 글 상자(글꼴·크기·색), 또는 보기 그대로 그림 한 장'], ['🏞', '그림 파일 PNG · JPG · SVG', '그림 크기 그대로의 새 문서로 — 그 위에 글·요소를 얹어 꾸미기 (지금 문서에 넣으려면 「사진·업로드」)']];
+        dl.innerHTML = `<div class="dhead"><h2>${mode === 'book' ? '📥 책 파일 가져오기 <small>인디자인 · 워드 · 글 원고 — 새 책으로</small>' : '📥 다른 프로그램 파일 가져오기 <small>포토샵 · 일러스트 · PDF · 그림 파일 — 공방에서 고칠 수 있게</small>'}</h2><button class="btn sm" data-close>닫기</button></div>
         <div class="dbody imp">
-          <div class="imp-drop" id="impDrop"><b>여기에 파일을 끌어 놓거나</b><button class="btn primary" id="impPick">파일 고르기</button><small>.psd · .idml · .ai · .pdf (인디자인 사진을 연결하려면 Links 폴더 사진도 같이)</small></div>
-          <div class="imp-cards">${[['🖼', '포토샵 PSD', '레이어마다 따로 — 움직이기·숨기기·투명도·혼합 모드, 글자 레이어는 고칠 수 있는 글 상자, 레이어 그룹은 묶음'], ['📘', '인디자인 IDML', '쪽·글 상자(글꼴·크기·색·정렬·행간·단)·도형(색·선·둥근 모서리)·사진 틀·마스터(머리글·쪽 번호). 긴 이어진 글은 책 공방 원고로. (.indd는 IDML로 내보내기)'], ['✒️', '일러스트 AI · PDF', '쪽마다 글자를 뺀 배경 그림 + 원래 자리의 고칠 수 있는 글 상자(글꼴·크기·색). 또는 보기 그대로 그림 한 장. (쿽은 PDF로 내보내기)']].map(([i, t, d]) => `<div class="imp-card"><span>${i}</span><b>${t}</b><small>${d}</small></div>`).join('')}</div>
+          <div class="imp-drop" id="impDrop"><b>여기에 파일을 끌어 놓거나</b><button class="btn primary" id="impPick">파일 고르기</button><small>${mode === 'book' ? '.idml · .docx · .txt · .md (인디자인 사진을 연결하려면 Links 폴더 사진도 같이)' : '.psd · .ai · .pdf · .png · .jpg · .svg'}</small></div>
+          <p class="hint" style="margin:6px 0 0">${mode === 'book' ? '책 공방에서는 <b>책 파일</b>만 가져옵니다. 포토샵·일러스트·PDF·그림 파일은 <b>디자인 공방</b>에서 가져오세요.' : '디자인 공방에서는 <b>그림·디자인 파일</b>만 가져옵니다. 인디자인·워드·글 원고(책)는 <b>책 공방</b>에서 가져오세요.'}</p>
+          ${wrong ? `<div class="imp-warn"><b>${esc(wrong.name)}</b> — ${mode === 'book' ? '그림·디자인 파일이라 <b>디자인 공방</b>에서 가져옵니다' : '책 파일이라 <b>책 공방</b>에서 가져옵니다'}. <button type="button" class="btn sm" id="impOther">${mode === 'book' ? '디자인 공방에서 가져오기' : '책 공방에서 가져오기'}</button></div>` : ''}
+          <div class="imp-cards">${cards.map(([i, t, d]) => `<div class="imp-card"><span>${i}</span><b>${t}</b><small>${d}</small></div>`).join('')}</div>
           ${main ? `<div class="imp-sel"><b>고른 파일:</b> ${esc(main.name)} (${Math.max(1, Math.round(main.size / 1024)).toLocaleString()}KB)${imgs.length ? ` + 사진 ${imgs.length}개` : ''}
             ${g ? `<div class="imp-warn"><b>${g[0]}</b> — ${g[1]}<br>${g[2]}</div>` : ''}
             ${k === 'pdf' ? `<div class="seg" style="max-width:520px;margin-top:8px"><button data-pm="edit" aria-pressed="${st.pdfMode === 'edit'}">글자를 고칠 수 있게 (배경 + 글 상자)</button><button data-pm="image" aria-pressed="${st.pdfMode === 'image'}">보기 그대로 그림 한 장</button></div>` : ''}
-            ${g ? '' : `<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn primary" id="impGo">📥 새 문서로 가져오기</button></div>`}</div>` : ''}
-          <p class="hint">가져오면 <b>새 문서</b>로 열립니다(지금 문서는 그대로 — 저장하지 않았다면 '직전 문서'로 보관). 공방에 없는 글꼴은 비슷한 공방 글꼴로 바꾸고 무엇으로 바꿨는지 알려 드립니다. 파일은 이 PC 브라우저 안에서만 읽고 어디에도 올리지 않습니다.</p>
+            ${g ? '' : `<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn primary" id="impGo">${mode === 'book' ? '📚 새 책으로 가져오기' : '📥 새 문서로 가져오기'}</button></div>`}</div>` : ''}
+          <p class="hint">가져오면 <b>${mode === 'book' ? '새 책' : '새 문서'}</b>로 열립니다(지금 문서는 그대로 — 저장하지 않았다면 '직전 문서'로 보관). 공방에 없는 글꼴은 비슷한 공방 글꼴로 바꾸고 무엇으로 바꿨는지 알려 드립니다. 파일은 이 PC 브라우저 안에서만 읽고 어디에도 올리지 않습니다.</p>
         </div>`;
         dl.querySelector('[data-close]').onclick = () => dl.close();
-        $('#impPick').onclick = () => { const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = '.psd,.psb,.idml,.indd,.ai,.pdf,.qxp,.qxd,.eps,image/*'; i.onchange = () => { st.files = [...i.files]; draw(); }; i.click(); };
+        $('#impPick').onclick = () => { const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = mode === 'book' ? '.idml,.indd,.qxp,.qxd,.docx,.doc,.txt,.md,.hwp,.hwpx,image/*' : '.psd,.psb,.ai,.pdf,.eps,image/*'; i.onchange = () => { st.files = [...i.files]; draw(); }; i.click(); };
+        const ot = $('#impOther'); if (ot) ot.onclick = () => { dl.close(); if (A.goStudioImport) A.goStudioImport(mode === 'book' ? 'design' : 'book', st.files); };
         const dz = $('#impDrop'); dz.ondragover = e => { e.preventDefault(); dz.classList.add('over'); }; dz.ondragleave = () => dz.classList.remove('over'); dz.ondrop = e => { e.preventDefault(); e.stopPropagation(); st.files = [...e.dataTransfer.files]; draw(); };
         dl.querySelectorAll('[data-pm]').forEach(b => b.onclick = () => { st.pdfMode = b.dataset.pm; draw(); });
-        const go = $('#impGo'); if (go) go.onclick = () => run(main, imgs, st.pdfMode, dl);
+        const go = $('#impGo'); if (go) go.onclick = () => mode === 'book' ? runBook(main, imgs, dl) : run(main, imgs, st.pdfMode, dl);
       };
       draw(); if (!dl.open) dl.showModal();
     }
@@ -270,7 +289,7 @@
       try {
         dl.close(); A.setStatus('가져오는 중…');
         const d0 = A.newDoc(['custom', main.name, 210, 297]); d0.pages = []; A.setDoc(d0); /* 그림(asset)이 새 문서에 들어가도록 먼저 바꿈 */
-        const R = k === 'psd' ? await importPSD(main, rep) : k === 'idml' ? await importIDML(main, imgs, rep) : await importPDF(main, pdfMode, rep);
+        const R = k === 'psd' ? await importPSD(main, rep) : k === 'idml' ? await importIDML(main, imgs, rep) : k === 'img' ? await importImg(main, rep) : await importPDF(main, pdfMode, rep);
         const d = A.doc; d.name = R.name; d.w = R.w; d.h = R.h; if (R.px) d.fmt = 'px'; d.bleed = R.px ? 0 : (k === 'idml' ? 3 : 0);
         d.pages = R.pages.map(p => Object.assign(A.newPage(p.bg), { els: p.els, label: p.label || '' }));
         if (R.start) d.book = Object.assign(A.clone(A.BOOK_DEF), { on: false, skip: 0, start: R.start });
@@ -278,6 +297,27 @@
         A.afterNewDoc(); A.setStatus('');
         showReport(rep, k, R);
       } catch (e) { console.error(e); A.setStatus(''); A.restoreDoc(prev); A.toast('가져오지 못했습니다: ' + e.message + ' (보던 문서는 그대로)', true); }
+    }
+    /* 그림 파일 한 장 → 그림 크기(96dpi 화소) 그대로의 새 문서 (12/15) */
+    async function importImg(file, rep) {
+      const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('그림을 읽지 못했습니다')); r.readAsDataURL(file); });
+      const nat = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res([i.naturalWidth || 800, i.naturalHeight || 600]); i.onerror = () => rej(new Error('그림 파일이 아니거나 깨졌습니다')); i.src = url; });
+      const k = Math.min(1, 8000 / Math.max(nat[0], nat[1])), W = r2(nat[0] * k * 25.4 / 96), H = r2(nat[1] * k * 25.4 / 96), name = file.name.replace(/\.[^.]+$/, '');
+      const el = { id: A.uid(), type: 'image', src: A.addAsset(url), x: 0, y: 0, w: W, h: H, rot: 0, fit: 'cover', pos: '50% 50%', flip: false, radius: 0, opacity: 1, name };
+      rep.summary = `그림 ${nat[0]}×${nat[1]}px를 같은 크기의 새 문서로 열었습니다 — 그 위에 글·요소를 얹어 꾸미세요`;
+      return { name, w: W, h: H, px: true, pages: [{ bg: '#ffffff', els: [el], label: '' }] };
+    }
+    /* 책 공방 가져오기 (12/15): 워드·글 원고 → 새 책 · 인디자인 IDML → 이어진 긴 글을 원고로, 판형 그대로 새 책 (디자인 문서는 만들지 않음) */
+    async function runBook(main, imgs, dl) {
+      const k = KINDS_B[ext(main)]; dl.close();
+      if (k === 'ms') { if (A.bookFromFile) await A.bookFromFile(main); return; }
+      const rep = { fonts: new Set(), notes: [], threads: [], summary: '' }, prev = A.doc; let R;
+      try { A.setStatus('인디자인 파일을 읽는 중…'); const d0 = A.newDoc(['custom', main.name, 210, 297]); d0.pages = []; A.setDoc(d0); R = await importIDML(main, imgs, rep); }
+      catch (e) { console.error(e); A.setStatus(''); A.restoreDoc(prev); A.toast('가져오지 못했습니다: ' + e.message + ' (보던 문서는 그대로)', true); return; }
+      A.restoreDoc(prev); A.setStatus('');
+      if (!rep.threads.length) { A.toast('이 IDML에는 책 원고로 옮길 이어진 긴 글이 없습니다 — 전단·포스터 같은 낱장 디자인은 PDF로 저장해 디자인 공방에서 가져오세요', true); return; }
+      if (A.bookFrom) await A.bookFrom({ title: R.name, w: R.w, h: R.h, md: threadsToMd(rep.threads) });
+      const fonts = [...rep.fonts]; if (fonts.length) setTimeout(() => A.toast(`인디자인 글꼴 ${fonts.length}개는 책 공방 글꼴로 바꿨습니다 (${fonts.slice(0, 3).join(', ')}${fonts.length > 3 ? ' …' : ''}) — 「글 모양」에서 바꿀 수 있습니다`), 2600);
     }
     function showReport(rep, k, R) {
       let dl = $('#dlgImpRep'); if (!dl) { dl = document.createElement('dialog'); dl.id = 'dlgImpRep'; document.body.appendChild(dl); }

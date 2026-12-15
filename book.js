@@ -714,15 +714,28 @@
         else if (t === 'STYLE' || t === 'SCRIPT' || t === 'META') return; else { if (c.querySelector && c.querySelector('img') && (t === 'P' || t === 'DIV')) { const x = txt(); if (x) out.push(x); c.querySelectorAll('img').forEach(im => walk({ childNodes: [im] })); return; } walk(c); } });
       walk(doc_.body); return out.join('\n');
     }
+    /* 원고 파일(워드 .docx · 글 .txt/.md) → 원고 글(마크다운). 워드 사진은 지금 책(A.doc.bimgs)에 넣음 */
+    async function readMs(f) {
+      if (/\.docx$/i.test(f.name)) { await A.loadScript('https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js', () => window.mammoth, 'sha384-nFoSjZIoH3CCp8W639jJyQkuPHinJ2NHe7on1xvlUA7SuGfJAfvMldrsoAVm6ECz'); const r = await window.mammoth.convertToHtml({ arrayBuffer: await f.arrayBuffer() }); const bim = A.doc.bimgs || (A.doc.bimgs = {}); let nImg = 0; const md = htmlToMd(r.value, s => { const id = 'p' + A.uid().slice(0, 6); bim[id] = { src: A.addAsset(s), wp: 100 }; nImg++; return id; }); return { md, nImg }; }
+      let t = await f.text(); if (/�/.test(t.slice(0, 2000))) { try { t = new TextDecoder('euc-kr').decode(await f.arrayBuffer()); } catch (e) {} } return { md: t.replace(/\r/g, ''), nImg: 0 }; /* 한글 메모장(EUC-KR) 파일도 */
+    }
     function importFile(done) {
       const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.txt,.md,.docx,text/plain'; inp.onchange = async () => {
         const f = inp.files[0]; if (!f) return;
         try {
-          if (/\.docx$/i.test(f.name)) { await A.loadScript('https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js', () => window.mammoth, 'sha384-nFoSjZIoH3CCp8W639jJyQkuPHinJ2NHe7on1xvlUA7SuGfJAfvMldrsoAVm6ECz'); const r = await window.mammoth.convertToHtml({ arrayBuffer: await f.arrayBuffer() }); const bim = A.doc.bimgs || (A.doc.bimgs = {}); let nImg = 0; done(htmlToMd(r.value, s => { const id = 'p' + A.uid().slice(0, 6); bim[id] = { src: A.addAsset(s), wp: 100 }; nImg++; return id; })); if (nImg) A.toast(`워드 원고의 사진 ${nImg}장도 함께 넣었습니다`); }
-          else { let t = await f.text(); if (/�/.test(t.slice(0, 2000))) { try { t = new TextDecoder('euc-kr').decode(await f.arrayBuffer()); } catch (e) {} } done(t.replace(/\r/g, '')); } /* 한글 메모장(EUC-KR) 파일도 */
+          const r = await readMs(f); done(r.md); if (r.nImg) A.toast(`워드 원고의 사진 ${r.nImg}장도 함께 넣었습니다`);
           A.toast(`「${f.name}」 원고를 불러왔습니다 — 「흘려 넣기」를 누르세요`);
         } catch (e) { A.toast('원고를 불러오지 못했습니다: ' + e.message, true); }
       }; inp.click();
+    }
+    /* 12/15 책 공방 「다른 프로그램 파일 가져오기」: 워드·글 원고 파일 한 개로 새 책 (일반 책 · 신국판 · 표지·속표지·차례·판권까지) */
+    async function newBookFromFile(f) {
+      const title = String(f.name || '').replace(/\.[^.]+$/, '').trim() || '새 책', before = A.doc;
+      await makeBook({ kind: 'general', trim: 'sinkuk', w: 152, h: 225, title, author: '나라차태권도', bind: 'perfect', cover: true, cols: 1, mg: null, font: '', size: 0, lh: 0, md: '# ' + title });
+      if (A.doc === before || !isBook()) return false;  /* 지금 문서 보관을 물었을 때 취소 */
+      try { const r = await readMs(f); A.doc.bstory.md = r.md.trim() ? r.md : '# ' + title; const res = await flow({ quiet: true }); A.renderAll(); A.markDirty();
+        A.toast(`「${f.name}」로 새 책을 만들었습니다 — ${A.doc.pages.length}쪽(본문 ${res ? res.pages.length : 0}쪽)${r.nImg ? ` · 사진 ${r.nImg}장` : ''} · 판형·여백은 「책 정보」에서 바꿀 수 있습니다`); return true;
+      } catch (e) { A.toast('원고를 읽지 못했습니다: ' + e.message + ' — 빈 책은 그대로 두었습니다', true); return false; }
     }
 
     /* ---------- 점검 (인디자인 사전 검사) ---------- */
@@ -1740,6 +1753,6 @@
 [가운데] **오늘도 한 걸음, 내일도 한 걸음.**
 [작은글] 이 책의 예시 글은 「원고 → 원고 편집기」에서 지우고 직접 쓴 원고로 바꾸어 쓰세요.`;
 
-    return { exportEpub, findPanel, linksPanel, pdfBookmarks, pdfMarkTree, isbnCheck, ean13SVG, fillColophon, ebookPack, ebookInfo, ebookChecks, barcodeOnCover, preflight, coverCheck, kinds: () => Object.entries(KINDS).map(([k, v]) => [k, v.name, v.sub, v.trim]), convertDoc, pfBad: () => pfCache ? pfCache.filter(x => x.lv === 'bad').length : null, printMsg, coverOverlay, coverSnapX, interiorN, renderSide, openNewBook, openStory, flow, masterHTML, onFrameDbl, isBook, stale, parse, preflight, htmlToMd, sanitize, makeBook, afterCommit };
+    return { newBookFromFile, exportEpub, findPanel, linksPanel, pdfBookmarks, pdfMarkTree, isbnCheck, ean13SVG, fillColophon, ebookPack, ebookInfo, ebookChecks, barcodeOnCover, preflight, coverCheck, kinds: () => Object.entries(KINDS).map(([k, v]) => [k, v.name, v.sub, v.trim]), convertDoc, pfBad: () => pfCache ? pfCache.filter(x => x.lv === 'bad').length : null, printMsg, coverOverlay, coverSnapX, interiorN, renderSide, openNewBook, openStory, flow, masterHTML, onFrameDbl, isBook, stale, parse, preflight, htmlToMd, sanitize, makeBook, afterCommit };
   };
 })();

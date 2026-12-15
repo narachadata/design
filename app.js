@@ -8360,7 +8360,7 @@ function openDrive(path, view, st9) {
     <div class="ndbody"><nav id="dvNav"></nav><div class="ndmain" id="dvMain"></div></div>`;
     document.body.appendChild(d); d.querySelector('[data-close]').onclick = () => d.close();
     $('#dvStudio').onclick = e => { const b = e.target.closest('[data-studio]'); if (!b) return; drv.studio = b.dataset.studio; drv.path = []; drv.q = ''; if (!['home', 'drive', 'recent', 'local'].includes(drv.view)) drv.view = 'home'; renderDrive(); };
-    $('#dvNew').onclick = () => { d.close(); if (drv.studio === 'video') openVideoGate(); else if (drv.studio === 'book') { if (BK()) BK().openNewBook(); } else openNewDesign(); }; $('#dvImport').onclick = () => { d.close(); openImport(); };
+    $('#dvNew').onclick = () => { d.close(); if (drv.studio === 'video') openVideoGate(); else if (drv.studio === 'book') { if (BK()) BK().openNewBook(); } else openNewDesign(); }; $('#dvImport').onclick = () => { d.close(); openImport(null, drv.studio === 'book' ? 'book' : 'design'); };
     d.addEventListener('click', driveClick); d.addEventListener('contextmenu', driveContext); document.addEventListener('keydown', driveKey);  /* 문서 전체에서 받음 — 메뉴를 닫으면 초점이 창 밖으로 빠져도 F2·Delete가 들음 */ d.addEventListener('cancel', e => { if ($('#dvPop') || (drv.sel && drv.sel.size) || document.querySelector('#dvMain input.dvren')) { e.preventDefault(); } }); d.addEventListener('close', () => { drv.sel = new Set(); $('#dvPop') && $('#dvPop').remove(); $('#dvSelBar') && $('#dvSelBar').remove(); }); d.addEventListener('dragstart', driveDrag); d.addEventListener('dragover', e => { let z = e.target.closest('[data-dropdir],[data-droptrash]'); if (z && z.dataset.dropdir && drv.view === 'drive' && z.dataset.dropdir === JSON.stringify(drv.path)) z = null; if (!z) d.querySelectorAll('.over').forEach(x => x.classList.remove('over')); if (z) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; d.querySelectorAll('.over').forEach(x => { if (x !== z) x.classList.remove('over'); }); z.classList.add('over'); } }); d.addEventListener('dragend', () => { d.classList.remove('dvdragging'); d.querySelectorAll('.over').forEach(x => x.classList.remove('over')); });
     d.addEventListener('dragleave', e => { const t = e.target.closest('[data-dropdir],[data-droptrash]'); if (t && !t.contains(e.relatedTarget)) t.classList.remove('over'); }); d.addEventListener('drop', driveDrop);
   }
@@ -8387,7 +8387,7 @@ async function renderDrive() {
   const VS = drv.studio === 'video', BS = drv.studio === 'book', SD = studioDir(drv.studio), SW = STUDIO_W[drv.studio]; drv.rootAll = false;
   if (drv.view === 'kind' && (SD || drv.kind === 'video' || drv.kind === 'book')) { if (!SD) drv.studio = drv.kind; drv.view = 'drive'; drv.path = []; return renderDrive(); }
   if (drv.view === 'drive') { if (SD && drv.path[0] !== SD) drv.path = [SD]; else if (!SD && (drv.path[0] === VDIR || drv.path[0] === BDIR)) drv.path = []; }
-  { const h2 = $('#dlgDrive h2'); if (h2) h2.textContent = SD ? (drv.view === 'home' ? STUDIO[drv.studio] : '내 ' + SW) : drv.view === 'home' ? '디자인 공방' : '내 드라이브'; const sg = $('#dvStudio'); if (sg) sg.innerHTML = Object.keys(STUDIO).map(k => `<button type="button" data-studio="${k}" aria-pressed="${k === drv.studio}" title="${STUDIO[k]}에서 만든 문서 보기"><svg class="ic" aria-hidden="true"><use href="#i-st-${k}"/></svg><span>${STUDIO[k].split(' ')[0]}</span></button>`).join(''); const nb = $('#dvNew'); if (nb) nb.lastChild.textContent = VS ? '새 영상 만들기' : BS ? '새 책 만들기' : '새 문서 만들기'; const ib = $('#dvImport'); if (ib) { ib.hidden = !!VS; ib.title = BS ? '인디자인 IDML(긴 글은 책 원고로) · 포토샵 PSD · 일러스트 AI · PDF' : '포토샵 PSD · 인디자인 IDML · 일러스트 AI · PDF'; } }  /* 12/15 팀장님 「책 공방에 들어가도 이 버튼이 필요해」 — 영상 공방에서만 숨김 */
+  { const h2 = $('#dlgDrive h2'); if (h2) h2.textContent = SD ? (drv.view === 'home' ? STUDIO[drv.studio] : '내 ' + SW) : drv.view === 'home' ? '디자인 공방' : '내 드라이브'; const sg = $('#dvStudio'); if (sg) sg.innerHTML = Object.keys(STUDIO).map(k => `<button type="button" data-studio="${k}" aria-pressed="${k === drv.studio}" title="${STUDIO[k]}에서 만든 문서 보기"><svg class="ic" aria-hidden="true"><use href="#i-st-${k}"/></svg><span>${STUDIO[k].split(' ')[0]}</span></button>`).join(''); const nb = $('#dvNew'); if (nb) nb.lastChild.textContent = VS ? '새 영상 만들기' : BS ? '새 책 만들기' : '새 문서 만들기'; const ib = $('#dvImport'); if (ib) { ib.hidden = !!VS; ib.title = BS ? '책 파일 — 인디자인 IDML · 워드 DOCX · 글 원고 TXT·MD' : '그림·디자인 파일 — 포토샵 PSD · 일러스트 AI · PDF · PNG·JPG·SVG'; } }  /* 12/15 팀장님 「책 공방에 들어가도 이 버튼이 필요해」 — 영상 공방에서만 숨김 */
   await renderDriveNav(ready);
   const main = $('#dvMain');
   const homeTop = () => { const HK = ['card', 'print', 'sns', 'pres', 'sign', 'cal', 'news', 'doc'].map(k => ND_GROUPS.find(g => g[0] === k)).filter(Boolean);
@@ -8580,7 +8580,7 @@ async function driveBg(op) {
   if (op === 'sort') { drv.sort = drv.sort === 'name' ? 'date' : 'name'; return renderDrive(); }
   if (op === 'all') { drv.sel = new Set(dvCards().map(dvKey)); return dvSelShow(); }
   if (op === 'newdoc') { $('#dlgDrive').close(); return openNewDesign(); }
-  if (op === 'import') { $('#dlgDrive').close(); return openImport(); }
+  if (op === 'import') { $('#dlgDrive').close(); return openImport(null, drv.studio === 'book' ? 'book' : 'design'); }
   if (op === 'mkdir') { const n = await dvAsk('새 폴더', '폴더 이름', '새 폴더'); if (n) { try { await store.makeFolder(drv.path, n); renderDrive(); toast(`「${n}」 폴더를 만들었습니다`); } catch (err) { toast(err.message, true); } } return; }
   if (op === 'empty' && window.confirm('휴지통을 비울까요? 안의 문서와 폴더가 영구히 삭제됩니다.')) { let kept = 0; for (const x of drv.folders.concat(drv.docs)) { if (x._cur) { kept++; continue; } await store.emptyEntry(x.name, x.handle); } toast(kept ? '휴지통을 비웠습니다 — 지금 작업 중인 문서 1개는 남겨 두었습니다' : '휴지통을 비웠습니다'); renderDrive(); }
 }
@@ -8830,7 +8830,7 @@ function openFileMenu() {
   <button data-fm="close"><svg class="ic" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>문서 닫기 (저장하고 홈으로)</button><hr>
   <button data-fm="new"><svg class="ic"><use href="#i-new"/></svg>새 문서…</button>
   <button data-fm="open"><svg class="ic"><use href="#i-folder"/></svg>내 드라이브 (열기)…<kbd>Ctrl+O</kbd></button>
-  <button data-fm="import"><svg class="ic"><use href="#i-upload"/></svg>다른 프로그램 파일 가져오기… (포토샵·인디자인·일러스트·PDF)</button>
+  <button data-fm="import"><svg class="ic"><use href="#i-upload"/></svg>다른 프로그램 파일 가져오기… ${studioNow() === 'book' ? '(인디자인·워드·글 원고 → 새 책)' : '(포토샵·일러스트·PDF·그림)'}</button>
   <button data-fm="prev"><svg class="ic"><use href="#i-open"/></svg>직전 문서 되살리기 (파일로 저장 안 한 문서)</button>
   <button data-fm="down"><svg class="ic"><use href="#i-upload"/></svg>백업 파일로 저장 (.design.json)</button><hr>
   <button data-fm="sync"><svg class="ic"><use href="#i-folder"/></svg>저장 · 동기화 설정…</button>`;
@@ -10314,11 +10314,13 @@ function IMP() { if (IMPm) return IMPm; if (!NC.importMod) return null; IMPm = N
   get doc() { return doc; }, uid, clone, esc, FONTS, TEXT_DEF, BOOK_DEF, newDoc, newPage, addAsset, loadScript, loadPdfJs, setStatus, toast: (m, bad) => toast(m, bad),
   newDocKeep: () => BK_API_KEEP(), setDoc: d => { doc = d; doc.docId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); hist = []; histMeta = []; hptr = -1; cur = 0; sel = []; },
   afterNewDoc() { hist = []; histMeta = []; hptr = -1; { const pn = $('#pname'); if (pn) pn.value = doc.name; } commit(); zoom = 0; renderAll(); updateSaveBadge(); fitCanvas(); goto(0); },
-  bookFrom: o => BK() && BK().makeBook(o),
+  bookFrom: o => BK() && BK().makeBook(o), bookFromFile: f => BK() && BK().newBookFromFile(f), goStudioImport: (m, files) => openImport(files, m),
   restoreDoc(d) { doc = d; cur = 0; sel = []; renderAll(); fitCanvas(); },
 }); return IMPm; }
 async function BK_API_KEEP() { keepCurrentDoc.kept = ''; if (docHas(doc) && !(await keepCurrentDoc())) return false; const k = keepCurrentDoc.kept; await store.disconnect(); return k || ''; }
-function openImport(files) { if (IMP()) IMP().openDialog(files); else toast('가져오기 기능을 불러오지 못했습니다 — 새로 고침(F5)', true); }
+/* 12/15 팀장님 「책 공방에선 책과 관련된 파일만 · 이미지(디자인) 공방에선 이미지 관련 파일만」: mode = 'book' | 'design' (영상 공방은 디자인과 같게) */
+const impMode = () => studioNow() === 'book' ? 'book' : 'design';
+function openImport(files, mode) { if (IMP()) IMP().openDialog(files, mode || impMode()); else toast('가져오기 기능을 불러오지 못했습니다 — 새로 고침(F5)', true); }
 function openBook() {
   let d = $('#dlgBook'); if (!d) { d = document.createElement('dialog'); d.id = 'dlgBook'; d.className = 'wide'; document.body.appendChild(d); }
   const B = book(), n = doc.pages.length, pad = (4 - n % 4) % 4;
@@ -12498,7 +12500,7 @@ function mediaDrop(e) {
   return true;
 }
 $('#scroller').addEventListener('drop', async e => {
-  const kind = dropKind(e); if (!kind) return; if (kind === 'file' && IMP() && [...e.dataTransfer.files].some(f => IMP().isImportable(f))) { e.preventDefault(); openImport([...e.dataTransfer.files]); return; } /* PSD·IDML·AI·PDF를 끌어 놓으면 가져오기 */ if (kind === 'file' && mediaDrop(e)) return; e.preventDefault(); $$('#canvas .el.dropon').forEach(x => x.classList.remove('dropon'));
+  const kind = dropKind(e); if (!kind) return; if (kind === 'file' && IMP() && [...e.dataTransfer.files].some(f => IMP().isImportable(f, impMode()))) { e.preventDefault(); openImport([...e.dataTransfer.files]); return; } /* PSD·IDML·AI·PDF를 끌어 놓으면 가져오기 */ if (kind === 'file' && mediaDrop(e)) return; e.preventDefault(); $$('#canvas .el.dropon').forEach(x => x.classList.remove('dropon'));
   if (kind === 'el') { const tg = dropTarget(e); await insertElem(e.dataTransfer.getData('text/x-nc-el'), toMM(e), { target: tg }); return; } /* 요소 패널에서 끌어다 놓기 → 놓은 자리에 (그림 위에 놓으면 그 그림을 바꿈) */
   const tgt = dropTarget(e), p = toMM(e), pg0 = page(); let refs = [];
   if (kind === 'img') { const v = e.dataTransfer.getData('text/x-nc-img'); const r = v.startsWith('lib|') ? await libInsert(v.slice(4)) : v; if (r) refs = [r]; }
