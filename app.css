@@ -3106,3 +3106,21 @@ body.vdark .studio button:hover{color:#fff;background:rgba(255,255,255,.08);box-
 .eb-plat{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .eb-plat li{border:1px solid var(--line,#e3e6ef);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px}
 .eb-plat li small{color:#555;line-height:1.5}.eb-plat li .btn{align-self:flex-start;margin-top:2px}
+/* 보관함 폴더·목록 보기 (12/15) */
+.bin-bar{display:flex;align-items:center;gap:6px;min-height:30px}.bin-bar .btn .ic{width:15px;height:15px}
+.bin-view{margin-left:auto;display:inline-flex;border:1px solid var(--ui-line2);border-radius:8px;overflow:hidden;flex:none}
+.bin-view button{border:0;background:none;color:var(--ui-muted);padding:5px 8px;cursor:pointer;display:flex}.bin-view button[aria-pressed=true]{background:var(--ui-accent);color:#fff}
+.bin-up{border:1px solid var(--ui-line2);background:none;color:var(--ui-fg);border-radius:8px;padding:5px 9px;font:600 12px/1.2 var(--font-ui);cursor:pointer;white-space:nowrap;flex:none}.bin-up:hover{background:var(--ui-field)}
+.bin-here{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.bin-fds{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px;margin-bottom:8px}.bin-fds.list{grid-template-columns:1fr;gap:2px}
+.bin-fd{display:flex;align-items:center;gap:7px;padding:6px 4px 6px 8px;border:2px solid transparent;border-radius:9px;background:var(--ui-field);cursor:pointer;min-width:0;outline:none}
+.bin-fd:hover,.bin-fd:focus-visible{border-color:var(--ui-line2)}.bin-fd>.ic{width:20px;height:20px;flex:none;color:#e0a63a}
+.bin-fd>span{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}.bin-fd b{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bin-fd small{font-size:11px;color:var(--ui-muted)}
+.bin-fd>.btn{border:0;background:none;padding:2px 5px;min-width:0}
+#bin .fd-over{border-color:var(--ui-accent);background:var(--ui-accent-soft);outline:2px solid var(--ui-accent)}
+body.bin-dragging #bin .bin-fd>*,body.bin-dragging #bin .bin-up>*{pointer-events:none}
+.bin-row.vis .bin-th{width:64px;flex:none;border-radius:5px}.bin-row:not(:hover) .bin-skim{display:none}
+.bin-fdn{display:block;font-size:10.5px;color:var(--ui-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bin-none{text-align:center;padding:18px 6px;line-height:1.7}
+.bin-fds.list .bin-fd{padding:3px 4px 3px 8px;background:none}.bin-fds.list .bin-fd:hover{background:var(--ui-field)}.bin-fds.list .bin-fd>span{flex-direction:row;align-items:baseline;gap:8px}.bin-fds.list .bin-fd small{flex:none}
+.bin-act{padding:6px}.bin-act .btn.sm{padding-left:8px;padding-right:8px}
