@@ -245,12 +245,12 @@ NC.astream = (function () {
   /* HDR(아이폰 돌비비전·HLG, HDR10): 색을 담는 방식이 보통 동영상과 달라 화면·저장에서 뿌옇거나 밝게 보일 수 있음 */
   const hdrOf = entry => { const L = entry.boxes || [], colr = entry.colr || L.find(b => b.type === 'colr'); return !!((colr && [16, 18].includes(colr.transfer_characteristics)) || entry.dvcC || entry.dvvC || L.some(b => b.type === 'dvcC' || b.type === 'dvvC')); };
   async function isHDR(blob) { try { const h = new Uint8Array(await blob.slice(4, 8).arrayBuffer()); if (!/ftyp|moov|mdat|wide|free/.test(String.fromCharCode(...h))) return false; const { f, ready } = await mp4Open(blob), vt = ready.videoTracks && ready.videoTracks[0]; return !!vt && hdrOf(f.getTrackById(vt.id).mdia.minf.stbl.stsd.entries[0]); } catch (e) { return false; } }
-  async function probeVideo(blob) {
+  async function probeVideo(blob, anyColor) {
     if (!window.VideoDecoder) return null;
     const head = new Uint8Array(await blob.slice(0, 12).arrayBuffer()), tp = String.fromCharCode(...head.slice(4, 8)); if (!/ftyp|moov|mdat|wide|free/.test(tp)) return null;
     const { f, ready } = await mp4Open(blob), vt = ready.videoTracks && ready.videoTracks[0]; if (!vt) return null;
     const trak = f.getTrackById(vt.id), entry = trak.mdia.minf.stbl.stsd.entries[0], sh = elstShift(trak, ready); if (sh == null) return null;
-    if (hdrOf(entry)) return null;
+    if (hdrOf(entry) && !anyColor) return null;
     const box = entry.avcC || entry.hvcC || entry.vpcC || entry.av1C; let desc; if (box && !entry.vpcC) { const st = new DataStream(undefined, 0, DataStream.BIG_ENDIAN); box.write(st); desc = new Uint8Array(st.buffer.slice(8, st.position || undefined)); }
     const M = (trak.tkhd && trak.tkhd.matrix) || [65536, 0, 0, 0, 65536], a = M[0], b = M[1]; const rot = a > 0 ? 0 : b > 0 ? 90 : b < 0 ? 270 : 180;
     const S = trak.samples.map(q => ({ o: q.offset, z: q.size, t: q.cts / q.timescale - sh, key: !!q.is_sync })); if (!S.length || !S[0].key) return null;
@@ -280,5 +280,72 @@ NC.astream = (function () {
       return out[0];
     }, pair: () => [out[0] || null, out[1] || null], close: stop };
   }
-  return { probe, isHDR, reader, bufferReader, peaks, OUT, stretch, loudMeter, frames, tick };
+  /* ---------- 훑어보기용: 마우스 둘레의 장면을 미리 풀어 작은 그림으로 기억 (12/15 팀장님 「훑을 때 뚝뚝 끊김」) ----------
+     동영상은 첫 장(키 프레임)부터 차례로만 풀 수 있어서, 움직일 때마다 <video>를 감으면 매번 수십 장을 다시 풀어야 했음.
+     여기서는 키 프레임 묶음(휴대폰은 보통 1초)을 통째로 풀어 두고, 마우스가 그 안에서 움직이는 동안은 기억해 둔 그림을 바로 씀.
+     want(t) 지금 자리 · near(t) 가장 가까운 그림 { bm, t, gap, ok } · busy · close */
+  async function skimmer(blob, onFrame) {
+    const info = await probeVideo(blob, true); if (!info) return null; const { cfg, S, rot } = info;
+    const G = []; S.forEach((q, i) => { if (q.key) { if (G.length) G[G.length - 1].b = i; G.push({ i: G.length, a: i, b: S.length, t0: q.t, f: [], full: false }); } }); const PT = S.map(q => q.t).sort((a, b) => a - b), END = PT[PT.length - 1];
+    G.forEach((g, i) => { g.t1 = i + 1 < G.length ? G[i + 1].t0 : Infinity; g.len = Math.min(END, g.t1) - g.t0; g.long = g.len > 3; g.e = g.b; const N = G[i + 1]; if (N) for (let j = N.a + 1; j < N.b && j < N.a + 9; j++) if (S[j].t < N.t0 - 1e-4) g.e = j + 1; });  /* e: 다음 키 프레임 뒤에 저장됐지만 그보다 앞에 나오는 장(아이폰 HEVC)까지 */
+    const cw = cfg.codedWidth, ch = cfg.codedHeight, k = Math.min(1, 800 / Math.max(cw, ch)), w0 = Math.max(2, Math.round(cw * k)), h0 = Math.max(2, Math.round(ch * k)), W = rot % 180 ? h0 : w0, H = rot % 180 ? w0 : h0, SZ = W * H * 4, MAX = Math.max(40, Math.floor(((navigator.deviceMemory || 8) <= 4 ? 90 : 200) * 1048576 / SZ));
+    const cv = new OffscreenCanvas(W, H), cx = cv.getContext('2d'), STEP = 1 / 32, WIN = 2.5; cx.imageSmoothingQuality = 'medium';
+    let dec = null, err = null, run = false, shut = false, held = null, want = S[0].t, dir = 1, sp = 0, lastAt = 0, n = 0, cur = null, buf = null, bo = 0, outs = 0;
+    const gAt = t => { let a = 0, b = G.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (G[m].t0 <= t + 0.004) a = m; else b = m - 1; } return G[a]; };
+    const inG = (g, t) => { let r = null; for (const q of g.f) { if (q.t <= t + 0.006) r = q; else break; } return r; };
+    const due = t => { let a = 0, b = PT.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (PT[m] <= t + 0.006) a = m; else b = m - 1; } return PT[a]; };  /* 그 시각에 보여야 할 장 */
+    const exact = t => { const g = gAt(t), q = inG(g, t); return q && (g.full || q.t >= due(t) - STEP) ? q : null; };
+    function near(t) {
+      const g = gAt(t), e = exact(t); if (e) return { bm: e.bm, t: e.t, gap: Math.max(0, t - e.t), ok: true }; let r = null, d = 1e9; const tk = q => { const z = Math.abs(q.t - t); if (z < d) { d = z; r = q; } };
+      for (let o = 0; o < G.length; o++) { const A = G[g.i - o], B = o && G[g.i + o]; if (A) A.f.forEach(tk); if (B) B.f.forEach(tk); if (r || o > 400) { const C = G[g.i + o + 1]; if (C && C.f.length) tk(C.f[0]); break; } } return r && { bm: r.bm, t: r.t, gap: d, ok: false };
+    }
+    function put(f) {
+      const t = f.timestamp / 1e6, g = gAt(t); outs++; let p = g.f.length; while (p && g.f[p - 1].t > t + 0.002) p--; const L = g.f[p - 1], R = g.f[p], first = Math.abs(t - g.t0) < 0.02;
+      /* 60장짜리는 하나 걸러, 묶음이 긴 영상(화면 녹화 등)은 마우스 둘레만 촘촘히·나머지는 듬성듬성 */
+      const far = g.long && Math.abs(t - want) > WIN && !first, gap = far ? 0.5 : STEP * 0.8; if (L && t - L.t < gap || R && R.t - t < (far ? gap : 0.004)) { f.close(); return; }
+      if (rot) { cx.setTransform(1, 0, 0, 1, W / 2, H / 2); cx.rotate(rot * Math.PI / 180); cx.drawImage(f, -w0 / 2, -h0 / 2, w0, h0); } else cx.drawImage(f, 0, 0, W, H); f.close(); g.f.splice(p, 0, { t, bm: cv.transferToImageBitmap() }); n++; if (n > MAX) trim(); if (onFrame) onFrame(t);
+    }
+    /* 남길 순서: 지금 묶음 → 가는 쪽 하나·둘 → 지나온 쪽 하나 → … (차례를 정해 두어야 지웠다가 다시 푸는 일이 되풀이되지 않음) */
+    const rank = g => { const d = (g.i - gAt(want).i) * dir; return d >= 0 ? (d < 3 ? d : d * 2 - 1) : -d * 2 + 1; };
+    const need = g => Math.min(g.b - g.a, Math.ceil(g.len / STEP) + 2);
+    function trim() {  /* 나중 차례 묶음부터 비움 */
+      const L = G.filter(g => g.f.length).sort((a, b) => rank(b) - rank(a)); for (const g of L) { if (n <= MAX * 0.85) break; if (g === gAt(want)) { const far = q => { const d = (q.t - want) * dir; return d >= 0 ? d : -d * 2.5; }, D = g.f.slice().sort((a, b) => far(b) - far(a)).slice(0, Math.max(0, Math.ceil(n - MAX * 0.85))); if (D.length) { const X = new Set(D); D.forEach(q => q.bm.close()); n -= D.length; g.f = g.f.filter(q => !X.has(q)); g.full = false; } continue; }  /* 지나온 쪽부터 */ g.f.forEach(q => q.bm.close()); n -= g.f.length; g.f = []; g.full = false; }
+    }
+    function fresh() { held = null; if (dec && dec.state !== 'closed') { dec.reset(); dec.configure(cfg); return; } err = null; const me = dec = new VideoDecoder({ output: f => { if (dec !== me || shut) f.close(); else put(f); }, error: e => { if (dec === me) err = e; } }); dec.configure(cfg); }
+    async function bytes(s, ahead) { if (!buf || s.o < bo || s.o + s.z > bo + buf.length) { bo = s.o; buf = new Uint8Array(await blob.slice(bo, bo + Math.max(s.z, ahead)).arrayBuffer()); } return buf.subarray(s.o - bo, s.o - bo + s.z); }
+    const chunk = async (s, ahead) => new EncodedVideoChunk({ type: s.key ? 'key' : 'delta', timestamp: Math.round(s.t * 1e6), data: await bytes(s, ahead) });
+    /* 묶음 하나 풀기. 푸는 중에 마우스가 다른 묶음으로 가면 그만둠 */
+    /* 같은 자리를 세 번 풀어도 안 나올 때만 그만둠(푸는 사이 마우스가 옮겨 간 것은 세지 않음) */
+    const miss = g => { if (Math.abs(want - g.bw) < 0.02) g.bad++; else { g.bad = 1; g.bw = want; } }, stuck = g => g.err > 2 || (g.bad > 2 && Math.abs(want - g.bw) < 0.02);
+    async function doG(g, main) {
+      cur = g; let i = g.a; if (held && held.g === g && main !== false && S[held.i].t > want - 0.5 && (exact(want) || S[held.i].t <= want + 0.01)) i = held.i;  /* 긴 묶음: 풀던 자리에서 이어서 */
+      else {
+        if (!g.f.length && g.b - g.a > 1) { fresh(); dec.decode(await chunk(S[g.a], 0)); await dec.flush(); if (err) throw err; if (gAt(want) !== g && !exact(want)) return; }  /* 첫 장부터 바로 — 빨리 훑을 때는 이것만으로 따라감 */
+        fresh();
+      }
+      held = null; const last = S[g.e - 1];
+      for (; i < g.e; i++) {
+        if (S[i].t < g.t0 - 1e-4) continue;  /* 앞 묶음 없이는 풀 수 없는 장 */
+        while (dec.decodeQueueSize >= 5) { await tick(); if (err || shut) break; } if (err) throw err; if (shut) return; const w9 = gAt(want); if (w9 !== g && !exact(want) && !(w9.i === g.i + 1 && g.e - i < 8)) return;  /* 그만 */
+        if (g.long && S[i].t > (w9 === g ? Math.max(want, g.t0) : g.t0) + WIN) {  /* 묶음이 길면 마우스 조금 뒤까지만 — 해독기를 그대로 두었다가 이어서 */
+          for (let k = 0; k < 60 && w9 === g && !exact(want) && !err; k++) await new Promise(r => setTimeout(r, 4)); if (err) throw err; held = { g, i }; if (gAt(want) === g && !exact(want)) miss(g); return; }
+        dec.decode(await chunk(S[i], Math.min(4 << 20, Math.max(S[i].z, last.o + last.z - S[i].o))));
+      }
+      await dec.flush(); if (err) throw err; if (!g.long) g.full = true; if (gAt(want) === g && !exact(want)) miss(g);
+    }
+    function next() {
+      const g = gAt(want); if (!exact(want) && !g.full && !stuck(g)) return [g, true]; if (sp > 4) return null;  /* 아주 빨리 지나갈 때는 미리 풀지 않음 */
+      if (held && held.g === g && dir > 0 && S[held.i].t < want + WIN - 0.6 && exact(Math.min(S[held.i].t - 0.3, want + 0.5))) return [g, true];
+      let room = MAX * 0.85; for (const q of [g, G[g.i + dir], G[g.i + 2 * dir], G[g.i - dir]]) {
+        if (!q) continue; room -= q.long ? Math.min(need(q), WIN / STEP) : need(q); if (q !== g && room < 0) break; if (q.full || q.err > 2) continue; if (!q.long) return [q, false];
+        if (q !== g && dir > 0 && q.i === g.i + 1 && q.t0 - want < 1.5 && q.f.length < Math.min(need(q), 20)) return [q, false]; }
+      return null;
+    }
+    async function loop() { if (run || shut) return; run = true; let bad = 0; try { for (let q; !shut && (q = next());) { try { await doG(q[0], q[1]); bad = 0; } catch (e) { if (shut) break; if (++bad > 2) { api.bad = true; break; } q[0].err = (q[0].err || 0) + 1; err = null; try { if (dec && dec.state !== 'closed') dec.close(); } catch (e2) {} dec = null; } } } finally { run = false; cur = null; } }
+    const api = { W, H, bad: false, near, get busy() { return run; }, get n() { return n; }, get outs() { return outs; },
+      want(t) { const now = performance.now(), dt = (now - lastAt) / 1000; if (Math.abs(t - want) > 1e-4) { if (dt < 0.4 && dt > 0) sp = sp * 0.7 + Math.abs(t - want) / Math.max(0.004, dt) * 0.3; else sp = 0; dir = t > want || want - t > 1.5 ? 1 : -1;  /* 멀리 건너뛰어 왔으면 앞으로 간다고 봄 */ lastAt = now; want = t; } else if (dt > 0.15) sp = 0; if (!run) loop(); },
+      close() { shut = true; try { if (dec && dec.state !== 'closed') dec.close(); } catch (e) {} dec = null; G.forEach(g => { g.f.forEach(q => q.bm.close()); g.f = []; }); n = 0; buf = null; } };
+    return api;
+  }
+  return { skimmer, probe, isHDR, reader, bufferReader, peaks, OUT, stretch, loudMeter, frames, tick };
 })();

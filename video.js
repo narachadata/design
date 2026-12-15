@@ -271,6 +271,9 @@ NC.video = (function () {
     const a = grab(v); setFrame(L, st, await st.at(mt)); const b = grab(L.fr); L.fr = null; let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]); return d / (64 * 36 * 3) < 9;
   }
   async function seekVideos(V, T, only) { await Promise.all(activeVideos(V, T).filter(a => !only || only.includes(a.L)).map(({ L, t }) => new Promise((res, rej) => { const v = L.vEl, mt = mediaTime(L, t) + 0.005; if (v.error) { rej(Object.assign(new Error(`동영상 «${(L.video.el && L.video.el.name) || ''}»을 읽다가 멈췄습니다`), { dead: true })); return; } /* 5ms 안쪽: 딱 프레임 경계로 감으면 앞 장이 나와 저장본이 버벅였음(3장에 1장꼴) */ if (Math.abs(v.currentTime - mt) < 0.001 && v.readyState >= 2 && !v.seeking) { res(); return; } const done = () => { v.removeEventListener('seeked', done); clearTimeout(to); res(); }, to = setTimeout(done, 1500); v.addEventListener('seeked', done); v.currentTime = mt; }))); }
+  /* 훑어보기: 지금 시각에 나오는 동영상과 그 원본 시각 · 동영상 자리에 준비해 둔 그림을 넣어 그리기 */
+  const skimAt = (V, T) => activeVideos(V, T).map(({ L, t }) => ({ L, mt: mediaTime(L, t), ref: L.video.el.src, v: L.vEl }));
+  function drawWith(x, V, T, pics) { const keep = pics.map(([L]) => L.fr); pics.forEach(([L, p]) => { L.fr = p; }); try { drawAt(x, V, T); } finally { pics.forEach(([L], i) => { L.fr = keep[i]; }); } }
   // 글자 효과: 글자 층을 한 번만 그려 두고 글자·단어·줄 칸만 잘라 보여 줌
   function drawUnits(x, L, t, A) {
     const d = Number(A.d || 0), sp = Math.max(0.1, Number(A.s || 0.8)), U = L.units, N = U.length; if (!N) { x.drawImage(L.cv, L.ox, L.oy); return; }
@@ -944,5 +947,5 @@ NC.video = (function () {
     let n = 0; list.slice(0, 8).forEach((u, k) => { const an = { t: u.t, d: Math.round(0.18 * k * 100) / 100, s: 0.7 }; u.els.forEach(e => { e.anim = Object.assign({}, an); n++; }); });
     return n;
   }
-  return { envAt, mvAt, mvPts, spAt, spSrc, spLen, note: NOTE, limiter, mixVoices, aacPriming, aacEdit, trans, TRANS_CATS, TRANS_DIRS, TRANS_NOTE, TRANS_MIX, TRANS_MIX2, vkAt, thudTimes, ANIMS, TEXT_ANIMS, OUTS, LOOPS, KBS, CAMS, TRANS, DEF, outSize, build, timing, setFin, finalTotal, trackEnd, drawAt, sceneStarts, at, player, record, encode, canFast, setTimes, voiceX, decode, peaks, hasAnim, moves, autoAnimate, defragMulti, ctx, schedule, scheduleSfx, playVoices, mixVoices, syncVideos, seekVideos, CAP_STYLES, drawCaption };
+  return { envAt, mvAt, mvPts, spAt, spSrc, spLen, note: NOTE, limiter, mixVoices, aacPriming, aacEdit, trans, TRANS_CATS, TRANS_DIRS, TRANS_NOTE, TRANS_MIX, TRANS_MIX2, vkAt, thudTimes, ANIMS, TEXT_ANIMS, OUTS, LOOPS, KBS, CAMS, TRANS, DEF, outSize, build, timing, setFin, finalTotal, trackEnd, drawAt, sceneStarts, at, player, record, encode, canFast, setTimes, voiceX, decode, peaks, hasAnim, moves, autoAnimate, defragMulti, ctx, schedule, scheduleSfx, playVoices, mixVoices, syncVideos, seekVideos, skimAt, drawWith, CAP_STYLES, drawCaption };
 })();
