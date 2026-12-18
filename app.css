@@ -3161,3 +3161,6 @@ body.bin-dragging #bin .bin-fd>*,body.bin-dragging #bin .bin-up>*{pointer-events
 #srcBox[draggable=true]{cursor:grab}#srcBox[draggable=true]:active{cursor:grabbing}
 .pgm-h .pg-tools{display:flex;gap:2px;margin-left:auto;flex:none}.pgm-h>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pgm-h .tb.pg-t{height:24px;min-width:24px;padding:0 4px}
 .pgm-h>b{white-space:nowrap;flex:none}
+/* 12/18 묶음(효과+효과음): 🔗 표시 · 묶인 클립은 위쪽에 노란 띠 */
+.tl-lk{font-style:normal;font-size:9px;margin-right:3px;filter:saturate(1.4)}
+.lk{box-shadow:inset 0 2px 0 #f5c542}

@@ -15,10 +15,14 @@
     ['right', '딩동댕 (정답)', '정답', 1.6], ['wrong', '땡 (틀림)', '정답', 1.0], ['fail', '빰 빰 빠암 (아쉬움)', '정답', 2.0], ['levelup', '레벨 업', '정답', 1.0],
     ['notify', '띠롱 (알림)', '알림', 0.7], ['sparkle', '반짝반짝', '알림', 1.4],
     ['mitt', '빵! (미트 타격)', '태권도', 0.5], ['dobok', '착! (도복 소리)', '태권도', 0.35], ['buk', '둥 (큰 북)', '태권도', 1.6], ['jing', '징—', '태권도', 3.2], ['janggu', '덩 덕 쿵덕 (장구)', '태권도', 1.8],
-    ['cheer', '와아아 (함성)', '축하', 2.6], ['fanfare', '빰빠밤 (팡파르)', '축하', 2.0]
+    ['cheer', '와아아 (함성)', '축하', 2.6], ['fanfare', '빰빠밤 (팡파르)', '축하', 2.0], ['sting', '스윽—쾅! (로고 등장)', '강조', 3.0]
   ].map(([id, name, grp, dur]) => ({ id, name, grp, dur, cat: 'sfx' }));
   const nz = (c, o, t, len, pk, ty, f1, f2, q) => noise(c, o, t, len, pk, ty, f1, f2, q);
   const SYN = {
+    /* 엔딩 로고용: 1초 동안 빛이 모이듯 차오르다(소음+톱니파 상승) 1초에 쾅 + 반짝 종소리 — 로고 등장은 소리 시작 1초 뒤에 맞춤 */
+    sting: c => { const m = master(c, 1), n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = noiseBuf(c, 1); f.type = 'bandpass'; f.Q.value = 1.1; f.frequency.setValueAtTime(260, 0); f.frequency.exponentialRampToValueAtTime(7000, 0.98); g.gain.setValueAtTime(0.0001, 0); g.gain.exponentialRampToValueAtTime(0.7, 0.97); g.gain.linearRampToValueAtTime(0.0001, 1); n.connect(f).connect(g).connect(m); n.start(0); n.stop(1);
+      const o = c.createOscillator(), og = c.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(110, 0); o.frequency.exponentialRampToValueAtTime(880, 0.98); og.gain.setValueAtTime(0.0001, 0); og.gain.exponentialRampToValueAtTime(0.12, 0.95); og.gain.linearRampToValueAtTime(0.0001, 1); o.connect(og).connect(m); o.start(0); o.stop(1);
+      tone(c, m, 110, 1, 0.003, 1.7, 1, 'sine', 28); tone(c, m, 58, 1, 0.003, 1.4, 0.6, 'triangle', 30); nz(c, m, 1, 0.6, 0.9, 'lowpass', 3000, 140, 0.5); [1568, 2093, 2637, 3136].forEach((q, i) => tone(c, m, q, 1.03 + i * 0.06, 0.003, 1.3, 0.1, 'sine')); },
     whip: c => { const m = master(c, 0.9); nz(c, m, 0, 0.32, 1, 'bandpass', 900, 7000, 0.9); nz(c, m, 0.05, 0.2, 0.4, 'highpass', 4000, 9000, 0.6); },
     softwhoosh: (c, d) => { const m = master(c, 0.7), n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = noiseBuf(c, d); f.type = 'bandpass'; f.Q.value = 0.6; f.frequency.setValueAtTime(250, 0); f.frequency.linearRampToValueAtTime(1500, d * 0.5); f.frequency.linearRampToValueAtTime(300, d); g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(0.7, d * 0.45); g.gain.linearRampToValueAtTime(0, d); n.connect(f).connect(g).connect(m); n.start(0); },
     zip: c => { const m = master(c, 0.7); for (let i = 0; i < 26; i++) nz(c, m, i * 0.02, 0.015, 0.35 + i * 0.012, 'bandpass', 1600 + i * 130, 0, 3); },

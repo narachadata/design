@@ -156,6 +156,49 @@ NC.vkit = (function () {
     const foot = k.stack([k.sub(p.b || '나라차 시범단 · 함께한 모든 순간', 4.2, { anim: an('fade', 1.2, 0.6) })], { at: 'top', top: sy + sh + u * 3, bot: k.bot });
     return k.mk([...els, ...head, ...foot], {});
   }, 'dark', 7);
+  /* 12/18 팀장님 「멋진 문구 + 임팩트 있는 로고 애니메이션 + 효과음」 엔딩: snd = 넣을 때 함께 깔리는 효과음 [소리, 초, 음량], hit = 순간 화면 효과 [효과, 초, 길이] (장면 시작 기준) — 같은 순간 여러 효과는 'set:' 추천 묶음 하나로(효과 줄이 늘지 않게) */
+  const scx = (o, ...a) => { sc(...a); Object.assign(SC[SC.length - 1], o); };
+  const hexB = (k, hu, o) => k.im('asset:brand-hex', 299 / 345, hu, Object.assign({ name: '나라차 심볼' }, o));
+  const outAt = (vd, end, s) => ({ t: 'fade', s: s || 0.35, at: Math.max(0, vd - end) });  /* end초에 사라지게 (장면 길이 vd 기준) */
+  scx({ snd: [['sting', 0, 0.95]], hit: [['set:break', 1, 0.8]] }, 'end', 'n-sting', '로고 임팩트 (스윽—쾅!)', '빛이 모여들다 심볼이 쾅 — 번쩍·충격파·효과음까지 (4.5초)', (k, p) => {
+    const { W, H, u, cx, cy } = k, d0 = Math.min(W, H), acc = k.th.acc, R1 = d0 * 0.5, R2 = d0 * 0.2;
+    const bar = (x0, dx) => R(x0, cy - u * 0.3, W * 0.5, u * 0.6, '#ffffff', { radius: u * 0.3, mv: { d: 0, l: 1, e: 0, a: [dx, 0, 100, 0, 0], k: [[0.35, [dx * 0.6, 0, 100, 100, 0]], [0.95, [0, 0, 100, 100, 0]]], b: [0, 0, 40, 0, 0] }, name: '빛줄기' });
+    const els = [C(cx - R1, cy - R1, R1 * 2, hexA(acc, 0.13), { anim: an('zoom', 1, 0.5), animLoop: { t: 'pulse', T: 1.8, a: 0.5 }, name: '빛' }), bar(0, -50), bar(W * 0.5, 50),
+      C(cx - R2, cy - R2, R2 * 2, 'rgba(0,0,0,0)', { stroke: acc, strokeW: u * 0.5, anim: an('fade', 1, 0.05), mv: { d: 1, l: 1.1, a: [0, 0, 60, 100, 0], b: [0, 0, 260, 0, 0] }, name: '충격 고리' })];
+    els.push(...k.stack([hexB(k, k.wide ? 24 : 20, { anim: an('punch', 1, 0.5), animLoop: { t: 'glow', T: 2, a: 0.6 } }), wlogo(k, k.wide ? 8.5 : 9.5, { anim: an('slam', 1.2, 0.4) }), k.ti(p.a || '바른 마음, 강한 몸', 6.5, { anim: an('charup', 1.6, 0.8), glow: true, glowC: acc, glowB: 1.6 }), k.t(p.k || 'NARACHA TAEKWONDO', 3.2, { font: ANT, weight: 400, color: acc, ls: 0.3, anim: an('fade', 2.3, 0.6) })], { gap: 3.4 }));
+    return k.mk(els, { vfx: [{ vfx: 'vig', a: 0.6 }], vcam: 'in', vcamA: 0.03 });
+  }, 'dark', 4.5);
+  scx({ snd: [['zip', 0.2, 0.8], ['impact', 0.25, 0.6], ['zip', 1.5, 0.6]], hit: [['glhit', 0.25, 0.4], ['rgbhit', 0.9, 0.3], ['glhit', 1.5, 0.3]] }, 'end', 'n-glitch', '글리치 로고', '지지직 화면이 깨지며 로고 등장 — TO BE CONTINUED (4초)', (k, p) => {
+    const { W, H, u } = k, cy0 = '#38E1FF', mg = '#FF3EA5', gl = [[0.18, cy0, 0.25], [0.31, mg, 0.3], [0.66, cy0, 0.95], [0.82, mg, 1.5]];
+    const els = gl.map(([y, c, d], i) => R(i % 2 ? W * 0.35 : 0, H * y, W * (i % 2 ? 0.65 : 0.55), u * (i % 2 ? 0.5 : 1.1), hexA(c, 0.55), { anim: an('glitch', d, 0.3), animOut: { t: 'glitch', s: 0.2, at: 4 - d - 0.5 }, name: '지지직 띠' }));
+    els.push(...k.stack([wlogo(k, k.wide ? 14 : 15, { anim: an('glitch', 0.25, 0.5) }), k.t(p.k || 'TO BE CONTINUED', 6, { font: ANT, weight: 400, color: k.th.acc, ls: 0.12, anim: an('glitch', 0.9, 0.4) }), k.ti(p.a || '멈추지 않는 도전, 나라차 시범단', 5, { anim: an('wordslam', 1.5, 0.8) })], { gap: 4 }));
+    return k.mk(els, { vfx: [{ vfx: 'aberr', a: 0.35 }, { vfx: 'vig', a: 0.5 }] });
+  }, 'dark', 4);
+  scx({ snd: [['whip', 0.1, 0.8], ['mitt', 0.55, 1], ['doodung', 0.85, 0.9]], hit: [['lines', 0.1, 0.45], ['set:kick', 0.55, 0.53], ['shake', 1.13, 0.35]] }, 'end', 'n-kick', '발차기 임팩트 엔딩', '라차가 날아 차고 심볼이 꽝! — 끝까지 한 번 더, 태권! (4.5초)', (k, p) => {
+    const txt = [hexB(k, k.wide ? 18 : 15, { anim: an('punch', 0.85, 0.5) }), k.ti(p.a || '끝까지 한 번 더!\n태권!', 9.5, { lh: 1.2, anim: an('wordslam', 1.13, 0.8) }), k.t(p.k || 'NARACHA DEMO TEAM', 3.4, { font: ANT, weight: 400, color: k.th.acc, ls: 0.2, anim: an('fade', 1.9, 0.6) })];
+    return k.mk([...k.deco('bars'), ...k.stack([k.side([k.racha('boy-jumpkick', k.wide ? 46 : 30, { anim: an('swipe', 0.1, 0.45) })], txt, { fr: [1.1, 1], gap: 4, vg: 2.6 })], { gap: 3 })], { vcam: 'in', vcamA: 0.04 });
+  }, 'red', 4.5);
+  scx({ snd: [['rise2', 0, 0.5], ['fanfare', 1, 0.85], ['cheer', 1.2, 0.55]], hit: [['flashc', 0.95, 0.35]] }, 'end', 'n-firework', '축하 폭죽 엔딩', '폭죽이 터지고 로고가 통통 — 올 한 해 정말 멋졌어! (5.5초)', (k, p) => {
+    const acc = k.th.acc;
+    return k.mk([...k.deco('circles'), ...k.stack([k.t(p.k || '2026 SEASON COMPLETE', 4, { font: ANT, weight: 400, color: acc, ls: 0.16, anim: an('swipe', 0.5, 0.5) }), k.ti(p.a || '올 한 해,\n정말 멋졌어!', 11, { lh: 1.2, anim: an('wordpop', 0.95, 0.9), glow: true, glowC: acc, glowB: 1.4 }), wlogo(k, k.wide ? 10 : 11, { anim: an('bounce', 1.8, 0.6), animLoop: { t: 'float', T: 2.4, a: 0.5 } }), k.sub(p.b || '나라차 시범단 모두 수고했어요', 4.4, { anim: an('fade', 2.4, 0.6) })], { gap: 3.6 })], { vfx: [{ vfx: 'firework', a: 0.8 }, { vfx: 'confetti', a: 0.6 }] });
+  }, 'navy', 5.5);
+  scx({ snd: [['softwhoosh', 0.1, 0.6], ['sparkle', 1.1, 0.8]], hit: [] }, 'end', 'n-gold', '빛나는 골드 로고', '금빛이 로고를 훑고 반짝 — 고급스러운 마무리 (5초)', (k, p) => {
+    const { W, H, u, cx, cy, wide } = k, G = '#E9C46A', lw = W * 0.16, lh = H * 1.4;
+    const els = [R(W * 0.2, k.top, W * 0.6, u * 0.25, G, { anim: an('wipe', 0.2, 0.9), name: '금 선' }), R(W * 0.2, k.bot - u * 0.25, W * 0.6, u * 0.25, G, { anim: an('wipe', 0.2, 0.9), name: '금 선' })];
+    els.push(...k.stack([hexB(k, wide ? 26 : 22, { anim: an('zoomout', 0.2, 1.2), animLoop: { t: 'glow', T: 2.4, a: 0.7 } }), wlogo(k, wide ? 8 : 9, { anim: an('fade', 0.9, 0.6) }), k.ti(p.a || '함께여서 빛났던 시간', 7.5, { color: G, glow: true, glowC: G, glowB: 1.6, anim: an('mask', 1.6, 0.6) }), k.t(p.k || 'THANK YOU FOR WATCHING', 3.4, { font: ANT, weight: 400, color: G, ls: 0.3, anim: an('fade', 2.3, 0.6) })], { gap: 3.6, top: k.top + u * 3, bot: k.bot - u * 3 }));
+    els.push(R(cx - lw / 2, cy - lh / 2, lw, lh, 'rgba(255,240,200,.38)', { rot: 18, mv: { d: 1.1, l: 0.8, e: 0, a: [-45, 0, 100, 0, 0], k: [[0.2, [-30, 0, 100, 100, 0]], [0.8, [30, 0, 100, 100, 0]]], b: [45, 0, 100, 0, 0] }, name: '금빛 훑기' }));
+    return k.mk(els, { vfx: [{ vfx: 'glint', a: 0.6 }, { vfx: 'vig', a: 0.6 }], vcam: 'in', vcamA: 0.025 });
+  }, 'dark', 5);
+  scx({ snd: [['impact', 0.2, 0.9], ['impact', 2, 0.9], ['sting', 2.85, 0.95]], hit: [['bflash', 0.2, 0.2], ['bflash', 2, 0.2], ['set:trailer', 3.85, 0.72]] }, 'end', 'n-trailer', '영화 예고편 엔딩', '검은 화면에 문구가 쿵·쿵 — 마지막에 로고와 COMING 2027 (6초)', (k, p) => {
+    const vd = 6, ph = (t, a, b) => k.stack([k.ti(t, 7.5, { lh: 1.3, anim: an('fade', a, 0.5) })], { gap: 0 }).map(e => Object.assign(e, { animOut: outAt(vd, b), name: '예고 문구' }));
+    const logo = k.stack([hexB(k, k.wide ? 20 : 17, { anim: an('punch', 3.85, 0.5) }), wlogo(k, k.wide ? 9 : 10, { anim: an('slam', 4, 0.4) }), k.t(p.k || 'COMING 2027', 4.2, { font: ANT, weight: 400, color: k.th.acc, ls: 0.3, anim: an('fade', 4.6, 0.6) })], { gap: 3.4 });
+    return k.mk([...ph(p.a || '올해의 이야기는\n여기까지', 0.2, 1.8), ...ph(p.b || '하지만 우리의 도전은\n계속된다', 2, 3.6), ...logo], { vfx: [{ vfx: 'lbox', a: 1 }, { vfx: 'grain', a: 0.4 }] });
+  }, 'dark', 6);
+  scx({ snd: [['buzz', 0.3, 0.35], ['zip', 0.9, 0.5], ['sparkle', 1.6, 0.5]], hit: [['flashc', 0.3, 0.25]] }, 'end', 'n-neon', '네온사인 엔딩', '네온 글자가 깜빡이며 켜지는 밤거리 느낌 (5초)', (k, p) => {
+    const { W, H, u } = k, cy0 = '#38E1FF', mg = '#FF3EA5';
+    return k.mk([R(u * 4, u * 4, W - u * 8, H - u * 8, 'rgba(0,0,0,0)', { stroke: cy0, strokeW: u * 0.5, radius: u * 3, anim: an('flash', 0.3, 0.4), name: '네온 테두리' }),
+      ...k.stack([k.ti(p.a || '오늘도 태권!', 13, { color: '#ffffff', glow: true, glowC: mg, glowB: 4, anim: an('flash', 0.3, 0.4), animLoop: { t: 'glow', T: 2.4, a: 0.6 } }), k.t(p.k || 'NARACHA', 7, { font: ANT, weight: 400, color: '#ffffff', ls: 0.2, glow: true, glowC: cy0, glowB: 3, anim: an('flash', 0.9, 0.4) }), wlogo(k, k.wide ? 8 : 9, { anim: an('fade', 1.6, 0.6) })], { gap: 4 })], { vfx: [{ vfx: 'glowfx', a: 0.45 }] });
+  }, 'dark', 5);
   // ---- 끝 ----
   sc('end', 'e-cta', '신청 단추', '지금 신청하세요', (k, p) => k.mk([...k.deco('bars'), ...k.stack([k.logo(k.wide ? 9 : 11, { anim: an('fade', 0, 0.5) }), k.ti(p.a || '지금 무료 체험', 12, { anim: an('stretch', 0.2, 0.6) }), k.pill(p.b || '전화·문자로 신청', 6, { anim: an('pop', 0.7, 0.4), loop: { t: 'pulse', T: 0.9, a: 1.2 } }), k.sub(p.c || '010-0000-0000', 5, { anim: an('fade', 1.1, 0.5) })], { gap: 4.6 })], {}), 'navy', 4);
   sc('end', 'e-contact', '연락처', '로고 + 전화 + 주소', (k, p) => k.mk([...k.deco('circles'), ...k.stack([k.logo(k.wide ? 12 : 13, { anim: an('zoom', 0, 0.6) }), k.gap(1), k.t(p.a || '010-0000-0000', 10, { font: 'GMarketSans', weight: 700, color: k.th.acc, anim: an('mask', 0.5, 0.5) }), k.sub(p.b || '○○시 ○○구 ○○로 00', 4.8, { anim: an('fade', 0.9, 0.5) })], { gap: 4 })], {}), 'navy', 4);
