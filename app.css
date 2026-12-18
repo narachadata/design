@@ -3164,3 +3164,8 @@ body.bin-dragging #bin .bin-fd>*,body.bin-dragging #bin .bin-up>*{pointer-events
 /* 12/18 묶음(효과+효과음): 🔗 표시 · 묶인 클립은 위쪽에 노란 띠 */
 .tl-lk{font-style:normal;font-size:9px;margin-right:3px;filter:saturate(1.4)}
 .lk{box-shadow:inset 0 2px 0 #f5c542}
+/* 12/18 템플릿 미리 보기: 원본 보기 화면의 그림 · 고른 템플릿 카드 */
+.src-box canvas.tpv-cv{max-width:100%;max-height:100%;background:#000;cursor:pointer;display:block}
+.tpv-box{display:flex;align-items:center;justify-content:center;background:#000;min-height:240px}.tpv-box canvas{max-width:100%;max-height:56vh}
+[data-vscn].on,[data-vtpl].on{outline:2px solid var(--acc,#4f8cff);outline-offset:2px}
+.tl-clip.lk{box-shadow:inset 0 3px 0 #f5c542}.tl-clip.lk.sel{box-shadow:0 0 0 1px #ffd34d,inset 0 3px 0 #f5c542}
