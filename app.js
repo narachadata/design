@@ -4450,7 +4450,13 @@ function tlLink(on) { const L = tlSelList(), S = tl.selScene && !vBlank() ? tlSe
 var tlNewL = [];
 function tlRelink(L) { const m = new Map(); L.forEach(it => { if (it && it.lk) { if (!m.has(it.lk)) m.set(it.lk, uid()); it.lk = m.get(it.lk); } }); }
 function tlSelList() { const ids = new Set(tl.selIts); if (tl.selIt) ids.add(tl.selIt); return [...ids].map(tlFind).filter(Boolean); }
-function tlDelSel(quiet) { const L = tlSelList(); if (!L.length) return 0; L.forEach(({ t, it }) => { t.items = t.items.filter(q => q !== it); }); tl.selIt = null; tl.selIts.clear(); commit(); renderTimeline(); if (!quiet) toastUndo(L.length > 1 ? `고른 클립 ${L.length}개를 지웠습니다` : '고른 클립을 지웠습니다'); return L.length; }
+/* 12/18 팀장님 「윗줄 영상도 당기기」: 위 트랙에 얹은 동영상을 지우면 그 길이만큼 뒤쪽(모든 트랙의 클립·마커)을 당김. Shift+Delete·` 키 = 틈 남기기 */
+let tlDelGap = false;
+function tlOvGaps(L) { const R = L.filter(({ t, it }) => t.type === 'overlay' && it.vid && !it.pin).map(({ it }) => [Number(it.at || 0), Number(it.at || 0) + Number(it.dur || 3)]).sort((a, b) => a[0] - b[0]), M = [];
+  R.forEach(([a, b]) => { const l = M[M.length - 1]; if (l && a <= l[1] + 1e-3) l[1] = Math.max(l[1], b); else M.push([a, b]); }); return M; }
+/* 지운 구간 [a,b]: 다른 트랙에 아직 그 구간을 덮는 동영상이 있으면 당기지 않음(겹쳐 쌓은 영상) */
+function tlOvRipple(M) { let n = 0; M.slice().reverse().forEach(([a, b]) => { const busy = tracks().some(t => t.type === 'overlay' && (t.items || []).some(q => q.vid && Number(q.at || 0) < b - 0.05 && Number(q.at || 0) + Number(q.dur || 3) > a + 0.05)); if (busy) return; const d = b - a; if (d < 0.02) return; tlRippleSnap(b - 1e-4)(-d, a); n++; }); return n; }
+function tlDelSel(quiet) { const L = tlSelList(); if (!L.length) return 0; const M = tlDelGap || tl.grave ? [] : tlOvGaps(L); L.forEach(({ t, it }) => { t.items = t.items.filter(q => q !== it); }); const rp = tlOvRipple(M); tl.selIt = null; tl.selIts.clear(); commit(); renderTimeline(); if (!quiet) toastUndo((L.length > 1 ? `고른 클립 ${L.length}개를 지웠습니다` : '고른 클립을 지웠습니다') + (rp ? ' — 뒤쪽 클립을 그만큼 당겼습니다 (틈을 남기려면 Shift+Delete)' : '')); return L.length; }
 function sceneItems(pg) { const { list } = tlScenes(), k = list.findIndex(q => q.pg === pg), x = list[k]; if (!x) return []; const out = []; tracks().forEach(t => (t.items || []).forEach(it => { const p = Number(it.at || 0) + cpOf(it); if (p >= x.t0 - 1e-6 && (p < x.t0 + x.dur + x.turn - 1e-6 || k === list.length - 1)) out.push({ type: t.type, tid: t.id, it: clone(it), d: Number(it.at || 0) - x.t0 }); })); return out; }
 /* 고른 장면들과 함께 고른 다른 클립들 (그 장면에 붙어 저절로 따라오는 것은 빼고) */
 function tlPack(S, L, cut) { const all = cut && S.length >= doc.pages.length, on = new Set(L.map(x => x.it.id)), pgs = S.map(pg => ({ pg: clone(pg), its: all ? sceneItems(pg).filter(q => on.has(q.it.id)) : sceneItems(pg) })), got = new Set(); pgs.forEach(q => q.its.forEach(z => got.add(z.it.id))); const x0 = (tlScenes().list.find(q => q.pg === S[0]) || { t0: 0 }).t0; return { pgs, ext: L.filter(x => !got.has(x.it.id)).map(({ t, it }) => ({ type: t.type, tid: t.id, it: clone(it), d: Number(it.at || 0) - x0 })) }; }
@@ -4751,6 +4757,7 @@ document.addEventListener('keydown', e => {
   if (k === '?' || (e.shiftKey && c === 'Slash')) { stop(); tlKeysHelp(); return; }
   if (e.shiftKey && c === 'KeyZ') { stop(); tl.fit = true; renderTimeline(); return; }
   if ((k === 'Delete' || k === 'Backspace') && e.shiftKey && tl.selScene && noSel) { stop(); tlDeleteScene(true); return; }  /* Shift+Delete = 빈 틈으로 */
+  if ((k === 'Delete' || k === 'Backspace') && e.shiftKey && tl.selIt && noSel) { stop(); tlDelGap = true; try { $('#tlDel').click(); } finally { tlDelGap = false; } return; }  /* 클립 Shift+Delete = 틈 남기고 지우기 (윗줄 영상도 당기지 않음) */
   if (c === 'KeyS' && e.shiftKey) { stop(); tlToggleSkimSnd(); return; }  /* 파이널컷 ⇧S: 훑을 때 소리 */
   if (c === 'KeyN' && e.shiftKey) { stop(); tlSpeedNormal(); return; }  /* Shift+N : 보통 속도 (파이널컷) */
   if (c === 'KeyX' && e.shiftKey) { stop(); tlExtendEdit(); return; }
@@ -4763,7 +4770,7 @@ document.addEventListener('keydown', e => {
   if (k === 'Home') { stop(); tlPause(); tlSeek(0); return; }
   if (k === 'End') { stop(); tlPause(); tlSeek(tlScenes().total); return; }
   if ((k === 'Delete' || k === 'Backspace') && tl.range && !tl.selIt && !tl.selAu && !tl.selAud.size && !tl.selScs.size && !tl.selScene && noSel) { stop(); tlDeleteRange(); return; }  /* 범위가 있으면 범위 지우기 */
-  if ((k === 'Delete' || k === 'Backspace') && (tl.selIt || tl.selAu || tl.selAud.size || tl.selScs.size) && noSel) { stop(); $('#tlDel').click(); return; }
+  if ((k === 'Delete' || k === 'Backspace') && (tl.selIt || tl.selAu || tl.selAud.size || tl.selScs.size) && noSel) { stop(); tlDelGap = e.shiftKey; try { $('#tlDel').click(); } finally { tlDelGap = false; } return; }
   if ((k === 'Delete' || k === 'Backspace') && tl.selScene && noSel) { stop(); tlDelAny(); return; }  /* 파이널컷: Delete = 리플 삭제, Shift+Delete = 빈 틈으로 */
   if (c === 'KeyK') { stop(); if (!e.repeat) tlPause(); tl.kHeld = true; return; }
   if (c === 'KeyL' || c === 'KeyJ') { stop(); if (tl.kHeld) { tlPause(); tlSeek(tl.T + (c === 'KeyL' ? 1 : -1) / fps); return; }  /* 파이널컷: K를 누른 채 J·L = 한 프레임 뒤로·앞으로 */ if (!e.repeat) tlShuttle(c === 'KeyL' ? 1 : -1); return; }
