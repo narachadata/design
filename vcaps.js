@@ -136,8 +136,106 @@ NC.vcap = (function () {
   add('info', 'quote', '따옴표 말', '꾸준함이 실력이 됩니다\n— 홍길동 관장', { dur: 4, pos: 'middle' }, (x, c, u, d, W, H, sz) => { const T = linesOf(c), who = T.length > 1 ? plain(T[T.length - 1]) : '', body = (who ? T.slice(0, -1) : T).join('\n'), acc = c.acc || RED, fam = c.font || PRE; x.font = fnt(800, sz, fam); x.textAlign = 'left'; x.textBaseline = 'middle'; const L = layout(x, body, W * 0.7), lh = sz * 1.4, w = Math.max(L.w, sz * 7) + sz * 2, h = lh * L.length + sz * (who ? 3.1 : 2), cy = py(c, W, H, { top: 0.22, tall: 0.62, bot: 0.74 }), X = W / 2 - w / 2, Y = cy - h / 2, e = eo(u / 0.4); hit(c, W, H, X, Y, w, h); x.globalAlpha *= aIn(c, u, d, 0.2, 0.25); x.translate(0, (1 - e) * sz); x.fillStyle = 'rgba(255,255,255,.96)'; rr(x, X, Y, w, h, sz * 0.4); x.fill(); x.fillStyle = acc; x.font = fnt(400, sz * 2.4, 'Anton'); x.textBaseline = 'alphabetic'; x.fillText('“', X + sz * 0.5, Y + sz * 1.7); x.textBaseline = 'middle'; x.font = fnt(800, sz, fam); L.forEach((l, i) => l.t.forEach(t => { const q = c01((u - 0.2 - t.i * 0.08) / 0.2); x.save(); x.globalAlpha *= q; x.fillStyle = t.em ? acc : c.color || INK; x.fillText(t.s, W / 2 - l.w / 2 + t.x, Y + sz * 1.6 + i * lh); x.restore(); })); if (who) { x.globalAlpha *= c01((u - 0.8) / 0.3); x.font = fnt(600, sz * 0.66, PRE); x.textAlign = 'right'; x.fillStyle = '#5B6478'; x.fillText(who, X + w - sz * 0.9, Y + h - sz * 0.95); } });
   add('info', 'credit', '올라가는 자막', '연출: 홍길동\n출연: 나라차 시범단\n도움: 학부모님\n고맙습니다', { dur: 8, pos: 'middle' }, (x, c, u, d, W, H, sz) => { const T = linesOf(c).map(plain), S = sz * 0.85, lh = S * 1.9, h = lh * T.length, y0 = H + lh - (H + h + lh) * c01(u / d); hit(c, W, H, W * 0.2, Math.max(0, y0 - lh), W * 0.6, Math.min(H, h)); x.fillStyle = `rgba(0,0,0,${0.6 * Math.min(1, u / 0.5, (d - u) / 0.5)})`; x.fillRect(0, 0, W, H); x.textBaseline = 'middle'; T.forEach((t, i) => { const y = y0 + i * lh; if (y < -lh || y > H + lh) return; const m = /^(.+?)\s*[:：]\s*(.+)$/.exec(t); if (m) { x.textAlign = 'right'; x.font = fnt(600, S * 0.8, PRE); x.fillStyle = c.acc || YEL; x.fillText(m[1], W / 2 - S * 0.6, y); x.textAlign = 'left'; x.font = fnt(800, S, c.font || PRE); x.fillStyle = c.color || '#fff'; x.fillText(m[2], W / 2 + S * 0.2, y); } else { x.textAlign = 'center'; x.font = fnt(800, S, c.font || PRE); x.fillStyle = c.color || '#fff'; x.fillText(t, W / 2, y); } }); });
 
+  /* ================= 12/18 팀장님 「자막도 다양한 템플릿 — 고정된 형식 + 움직이는 자막, 전문 이펙트 프로그램·사이트 벤치마킹」 =================
+     고정 글자: 파이널컷 「타이틀」·포토샵 글자 효과(외곽선 두 겹·3D 돌출·긴 그림자·네온·금속·반사·형광펜·상자)
+     움직이는 글자: 애프터이펙트 글자 애니메이터(글자마다 차례로 위치·크기·돌기·흐림·투명) · 모션 그래픽 템플릿(가려졌다 드러나기·밑줄·빛 지나가기·글리치·글자 섞임) · 캡컷 글자 애니(톡톡·물결·흔들·두근) */
+  const OFF = {}; const offC = (k, W, H) => { let c = OFF[k]; if (!c) c = OFF[k] = document.createElement('canvas'); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const q = c.getContext('2d'); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, W, H); q.globalAlpha = 1; q.filter = 'none'; return c; };
+  /* 글자 하나하나의 자리 (줄 나눔·*강조* 그대로) */
+  function glyphs(x, c, sz, fam, wt, maxW) { x.font = fnt(wt, sz, fam); const L = layout(x, c.text, maxW), rows = []; let n = 0;
+    L.forEach(l => { const g = []; l.t.forEach(t => { let X = t.x; for (const ch of t.s) { const w = x.measureText(ch).width; g.push({ ch, x: X, w, em: t.em, i: n++, wi: t.i }); X += w; } }); rows.push({ g, w: l.w }); }); rows.n = n; rows.nw = L.n; rows.w = L.w; return rows; }
+  /* 글자 칠하기: o = { fill, grad:[위,아래], st:[굵기,색], st2:[굵기,색](바깥), d3:[겹수,색,x,y](돌출), hard:[색,x,y](딱딱한 그림자), soft:[색,흐림,x,y], glow:색, hollow } (굵기·거리는 글자 크기 배수) */
+  function ink(x, s, X, Y, o, sz, col, gTop) {
+    if (o.soft) { x.save(); x.shadowColor = o.soft[0]; x.shadowBlur = sz * o.soft[1]; x.shadowOffsetX = sz * o.soft[2]; x.shadowOffsetY = sz * o.soft[3]; x.fillStyle = o.soft[0]; if (o.st2 || o.st) { x.lineWidth = sz * (o.st2 || o.st)[0]; x.strokeStyle = o.soft[0]; x.strokeText(s, X, Y); } x.fillText(s, X, Y); x.restore(); }
+    if (o.hard) { x.fillStyle = o.hard[0]; if (o.st) { x.lineWidth = sz * o.st[0]; x.strokeStyle = o.hard[0]; x.strokeText(s, X + sz * o.hard[1], Y + sz * o.hard[2]); } x.fillText(s, X + sz * o.hard[1], Y + sz * o.hard[2]); }
+    if (o.d3) { const [n, cc, ax, ay] = o.d3; x.fillStyle = cc; x.strokeStyle = cc; x.lineWidth = o.st ? sz * o.st[0] : 0; for (let k = n; k >= 1; k--) { const dx = ax * sz * 0.025 * k, dy = ay * sz * 0.025 * k; if (o.st) x.strokeText(s, X + dx, Y + dy); x.fillText(s, X + dx, Y + dy); } }
+    if (o.st2) { x.lineWidth = sz * o.st2[0]; x.strokeStyle = o.st2[1]; x.strokeText(s, X, Y); }
+    if (o.st) { x.lineWidth = sz * o.st[0]; x.strokeStyle = o.st[1]; x.strokeText(s, X, Y); }
+    let f = col; if (o.grad && !(col && col !== (o.fill || '#fff'))) { const g = x.createLinearGradient(0, Y - sz * 0.5, 0, Y + sz * 0.5); o.grad.forEach((q, k) => g.addColorStop(k / (o.grad.length - 1), q)); f = g; }
+    if (o.glow) { x.save(); x.shadowColor = o.glow; x.fillStyle = f; x.shadowBlur = sz * 0.9; x.fillText(s, X, Y); x.shadowBlur = sz * 0.35; x.fillText(s, X, Y); x.restore(); }
+    if (o.hollow) return; x.fillStyle = f; x.fillText(s, X, Y);
+  }
+  const FST = { fam: BLK, wt: 400 };
+  /* 고정 글자: 움직임 없이 그 자리에 (자막 길이 동안 그대로) */
+  function fixedText(x, c, u, d, W, H, sz, o) {
+    const fam = c.font || o.font || BLK, wt = o.wt || 400, acc = c.acc || o.acc || YEL, col = c.color || o.fill || '#fff'; x.textBaseline = 'middle'; x.textAlign = 'left'; x.lineJoin = 'round'; x.miterLimit = 2;
+    x.font = fnt(wt, sz, fam); const L = layout(x, c.text, W * (H > W * 1.3 ? 0.8 : 0.84)), lh = sz * (o.lh || 1.3), cy = py(c, W, H, o), y0 = cy - lh * (L.length - 1) / 2, pad = sz * 0.34;
+    hit(c, W, H, W / 2 - L.w / 2 - pad, cy - lh * L.length / 2, L.w + pad * 2, lh * L.length);
+    if (c.fi !== 0 && o.fade) x.globalAlpha *= aIn(c, u, d, o.fade, o.fade);
+    L.forEach((l, i) => { const X0 = W / 2 - l.w / 2, Y = y0 + i * lh;
+      if (o.box) { x.fillStyle = c.bgc || o.box; rr(x, X0 - pad, Y - sz * 0.66, l.w + pad * 2, sz * 1.32, sz * (o.r == null ? 0.18 : o.r)); x.fill(); }
+      if (o.hl) { x.fillStyle = c.bgc || o.hl; rr(x, X0 - sz * 0.12, Y - sz * 0.2, l.w + sz * 0.24, sz * 0.62, sz * 0.08); x.fill(); }
+      l.t.forEach(t => ink(x, t.s, X0 + t.x, Y, o, sz, t.em ? acc : col));
+      if (o.refl) { x.save(); x.beginPath(); x.rect(0, Y + sz * 0.52, W, sz * 0.75); x.clip(); x.translate(0, 2 * (Y + sz * 0.52)); x.scale(1, -1); x.globalAlpha *= 0.28; l.t.forEach(t => ink(x, t.s, X0 + t.x, Y, { fill: o.fill }, sz, t.em ? acc : col)); x.restore(); }
+    });
+  }
+  const fx = (id, name, text, o) => add('fixed', id, name, text, Object.assign({ dur: 3, size: 0.072 }, o), (x, c, u, d, W, H, sz) => fixedText(x, c, u, d, W, H, sz, o));
+  fx('f-plain', '기본 (그림자)', '오늘도 *즐겁게* 수련!', { soft: ['rgba(0,0,0,.65)', 0.25, 0, 0.06] });
+  fx('f-outline', '외곽선', '오늘도 *즐겁게* 수련!', { st: [0.2, NAVY] });
+  fx('f-double', '이중 윤곽', '나라차 *태권도*', { fill: YEL, acc: '#fff', st: [0.2, NAVY], st2: [0.38, '#fff'] });
+  fx('f-hollow', '속 빈 글자', '나라차 태권도', { st: [0.07, '#fff'], hollow: true, soft: ['rgba(0,0,0,.35)', 0.2, 0, 0], size: 0.09 });
+  fx('f-sticker', '스티커', '오늘의 *미션!*', { font: JAL, wt: 800, fill: NAVY, acc: RED, st2: [0.42, '#fff'], soft: ['rgba(0,0,0,.35)', 0.2, 0.03, 0.06] });
+  fx('f-long', '긴 그림자', '파이팅!', { fill: '#fff', acc: YEL, d3: [14, 'rgba(20,24,33,.55)', 1, 1], size: 0.09 });
+  fx('f-block', '3D 블록', '승급 *축하*', { fill: YEL, acc: '#fff', st: [0.12, NAVY], d3: [7, NAVY, 0, 1], size: 0.09 });
+  fx('f-neon', '네온 (파랑)', '나라차 태권도', { font: GM, wt: 700, fill: '#fff', glow: '#3d7bff', acc: '#bfe0ff' });
+  fx('f-neonp', '네온 (분홍)', '함께해요', { font: GM, wt: 700, fill: '#fff', glow: '#ff4fa3', acc: '#ffd1e8' });
+  fx('f-grad', '그라데이션', '꿈을 향해 *한 걸음*', { grad: ['#7fb2ff', '#2f5bea', '#e0564b'], st: [0.1, '#fff'], soft: ['rgba(0,0,0,.4)', 0.2, 0, 0.04], acc: YEL });
+  fx('f-gold', '골드', '최우수 *수련생*', { grad: ['#FFF3B0', '#F2CB4D', '#B8860B', '#F6E27A'], acc: '#fff', st: [0.08, '#6B4A00'], soft: ['rgba(0,0,0,.5)', 0.25, 0.02, 0.06] });
+  fx('f-chrome', '은빛 금속', 'CHAMPION', { grad: ['#ffffff', '#c9d1db', '#6b7685', '#e9eef4'], st: [0.08, '#2a3240'], soft: ['rgba(0,0,0,.5)', 0.25, 0.02, 0.06], font: 'Anton', wt: 400, size: 0.1 });
+  fx('f-retro', '레트로', '그 시절 우리', { font: JAL, wt: 800, fill: '#F4D35E', acc: '#fff', hard: [RED, 0.07, 0.07], st: [0.1, NAVY] });
+  fx('f-box', '박스 강조', '오늘의 *품새*', { font: PRE, wt: 800, fill: '#fff', acc: YEL, box: 'rgba(30,43,90,.94)', size: 0.06 });
+  fx('f-hl', '형광펜', '여기가 *중요해요*', { font: PRE, wt: 800, fill: INK, acc: RED, hl: '#FFE36B', box: 'rgba(255,255,255,.92)', r: 0.12, size: 0.058 });
+  fx('f-refl', '반사', '나라차 태권도', { fill: '#fff', soft: ['rgba(0,0,0,.4)', 0.2, 0, 0.04], refl: true, pos: 'middle' });
+  fx('f-brush', '붓글씨', '정신일도 하사불성', { font: BRU, wt: 400, fill: '#fff', soft: ['rgba(0,0,0,.7)', 0.3, 0, 0.05], size: 0.1 });
+  fx('f-pen', '손글씨', '오늘도 수고했어요 :)', { font: PEN, wt: 400, fill: '#fff', acc: YEL, soft: ['rgba(0,0,0,.7)', 0.3, 0, 0.05], size: 0.1 });
+
+  /* 움직이는 글자: 글자(또는 낱말)마다 차례로 — fn(글자, 진행 p 0→1, 지금 u) → { dx, dy, s, sx, sy, rot, al, blur, ch, col } */
+  const bnc = p => { p = c01(p); const n = 7.5625, k = 2.75; if (p < 1 / k) return n * p * p; if (p < 2 / k) return n * (p -= 1.5 / k) * p + 0.75; if (p < 2.5 / k) return n * (p -= 2.25 / k) * p + 0.9375; return n * (p -= 2.625 / k) * p + 0.984375; };
+  function letters(x, c, u, d, W, H, sz, o, fn) {
+    const fam = c.font || o.font || BLK, wt = o.wt || 400, acc = c.acc || o.acc || YEL, col = c.color || o.fill || '#fff'; x.textBaseline = 'middle'; x.textAlign = 'center'; x.lineJoin = 'round'; x.miterLimit = 2;
+    const R = glyphs(x, c, sz, fam, wt, W * (H > W * 1.3 ? 0.8 : 0.84)), lh = sz * (o.lh || 1.3), cy = py(c, W, H, o), y0 = cy - lh * (R.length - 1) / 2, n = o.word ? R.nw : R.n;
+    hit(c, W, H, W / 2 - R.w / 2 - sz * 0.3, cy - lh * R.length / 2, R.w + sz * 0.6, lh * R.length);
+    const st = o.st0 != null ? o.st0 : Math.min(o.gap || 0.05, (o.span || 0.7) / Math.max(1, n)), dd = o.dd || 0.45;
+    x.globalAlpha *= c.fo === 0 ? 1 : c01((d - u) / 0.22);
+    const K = sz / 60, sty = o.ink || { st: [0.2, INK], soft: ['rgba(0,0,0,.45)', 0.22, 0, 0.05] };
+    R.forEach((r, li) => { const X0 = W / 2 - r.w / 2, Y = y0 + li * lh;
+      if (o.mask) { x.save(); x.beginPath(); x.rect(0, Y - lh * 0.62, W, lh * 1.24); x.clip(); }
+      r.g.forEach(g => { if (g.ch === ' ') return; const k = o.word ? g.wi : o.rev ? n - 1 - g.i : g.i, p = c01((u - (o.at0 || 0) - k * st) / dd), q = fn(g, p, u, li, n, k) || {}; if (q.al === 0) return;
+        x.save(); x.translate(X0 + g.x + g.w / 2 + (q.dx || 0) * K, Y + (q.dy || 0) * K); if (q.rot) x.rotate(q.rot); const s = q.s == null ? 1 : q.s; if (s !== 1 || q.sx || q.sy) x.scale(s * (q.sx || 1), s * (q.sy || 1)); if (q.al != null) x.globalAlpha *= c01(q.al); if (q.blur > 0.3) x.filter = `blur(${q.blur.toFixed(1)}px)`;
+        ink(x, q.ch || g.ch, 0, 0, sty, sz, q.col || (g.em ? acc : col)); x.restore(); });
+      if (o.mask) x.restore(); });
+  }
+  const mo = (id, name, text, o, fn) => add('motion', id, name, text, Object.assign({ dur: 3, size: 0.072 }, o), (x, c, u, d, W, H, sz) => letters(x, c, u, d, W, H, sz, o, fn));
+  mo('m-drop', '글자씩 떨어지기', '오늘도 *즐겁게* 수련!', {}, (g, p, u, li, n, k) => ({ dy: -(1 - bnc(p)) * 1.6 * 60, al: c01(p * 4) }));
+  mo('m-pop', '톡톡 튀어나오기', '오늘의 *미션!*', { font: JAL, wt: 800, dd: 0.35 }, (g, p) => ({ s: back(p), al: c01(p * 5) }));
+  mo('m-wave', '물결 출렁출렁', '다 함께 *신나게*', { font: JUA, wt: 400 }, (g, p, u) => ({ dy: Math.sin(u * 6 - g.i * 0.55) * 9, al: c01(p * 3) }));
+  mo('m-slide', '옆에서 밀려오기', '지금부터 *시작!*', { gap: 0.03, dd: 0.5 }, (g, p) => ({ dx: (1 - eo(p)) * 260, al: eo(p), sx: 1 + (1 - eo(p)) * 0.6 }));
+  mo('m-blur', '흐림에서 또렷하게', '그날의 함성을 기억합니다', { font: MYJ, wt: 700, gap: 0.06, dd: 0.7, ink: { soft: ['rgba(0,0,0,.6)', 0.3, 0, 0.04] } }, (g, p) => ({ blur: (1 - eo(p)) * 18, s: 1.25 - 0.25 * eo(p), al: eo(p) }));
+  mo('m-zoom', '쾅! 줌 펀치', '태권도 *최고!*', { st0: 0, dd: 0.35, font: BLK, size: 0.09 }, (g, p, u) => { const sh = u < 0.5 ? (rnd(Math.floor(u * 30), g.i) - 0.5) * 16 * (1 - u / 0.5) : 0; return { s: 1 + 2.2 * (1 - eo(p)), al: c01(p * 3), dx: sh, dy: sh * 0.6 }; });
+  mo('m-rise', '아래에서 드러나기', '새로운 도전이\n*시작됩니다*', { mask: true, gap: 0.035, dd: 0.55, font: GM, wt: 700 }, (g, p) => ({ dy: (1 - eo(p)) * 90 }));
+  mo('m-spin', '빙글 돌며 등장', '빙글빙글 *돌려차기*', { font: JAL, wt: 800, dd: 0.55 }, (g, p) => ({ rot: (1 - eo(p)) * -Math.PI * 1.2, s: eo(p), al: c01(p * 3) }));
+  mo('m-cross', '엇갈려 들어오기', '왼쪽에서 오고\n*오른쪽에서* 와요', { st0: 0.012, dd: 0.6, font: GM, wt: 700 }, (g, p, u, li) => ({ dx: (li % 2 ? 1 : -1) * (1 - eo(p)) * 900, al: c01(p * 2) }));
+  mo('m-pulse', '두근두근 강조', '*두근두근* 승급 심사', { font: JAL, wt: 800, st0: 0, dd: 0.3 }, (g, p, u) => ({ s: (0.6 + 0.4 * back(p)) * (g.em ? 1 + 0.12 * Math.abs(Math.sin(u * Math.PI * 1.6)) : 1), al: c01(p * 3) }));
+  mo('m-wiggle', '흔들흔들', '흔들흔들 *춤춰요*', { font: JUA, wt: 400 }, (g, p, u) => ({ rot: Math.sin(u * 9 + g.i * 1.3) * 0.16, dy: Math.sin(u * 7 + g.i) * 4, al: c01(p * 3) }));
+  mo('m-track', '글자 사이 벌어지기', 'NARACHA TAEKWONDO', { font: 'Anton', wt: 400, st0: 0, dd: 1, ink: { soft: ['rgba(0,0,0,.55)', 0.3, 0, 0.04] } }, (g, p, u, li, n) => ({ dx: (g.i - (n - 1) / 2) * 3.2 * u, al: eo(p) }));
+  mo('m-fadeup', '낱말씩 스르르', '천천히 한 낱말씩 *떠올라요*', { word: true, gap: 0.16, dd: 0.6, font: PRE, wt: 800 }, (g, p) => ({ dy: (1 - eo(p)) * 36, al: eo(p) }));
+  mo('m-rainbow', '무지개 색 흐르기', '신나는 *방학 특강*', { font: JAL, wt: 800, ink: { st: [0.2, '#fff'], soft: ['rgba(0,0,0,.35)', 0.22, 0, 0.05] } }, (g, p, u) => ({ col: `hsl(${(g.i * 28 + u * 140) % 360},85%,52%)`, s: 0.7 + 0.3 * back(p), al: c01(p * 4) }));
+  mo('m-flip', '카드 뒤집기', '오늘의 *주인공*', { font: BLK, dd: 0.5, gap: 0.06 }, (g, p) => ({ sy: Math.max(0.02, Math.abs(Math.cos((1 - eo(p)) * Math.PI / 2))), al: c01(p * 4) }));
+  mo('m-elastic', '쭈욱 늘었다 탁', '쭈~욱 *스트레칭*', { font: JAL, wt: 800, dd: 0.8 }, (g, p) => ({ sx: 0.4 + 0.6 * ela(p), sy: 1.6 - 0.6 * ela(p), al: c01(p * 5) }));
+  mo('m-decode', '글자 섞였다 맞춰지기', '비밀 *작전* 개시', { font: GM, wt: 700, gap: 0.07, dd: 0.55, fill: '#c8ffd9', acc: '#7dff9b', ink: { glow: 'rgba(60,255,140,.55)', st: [0.12, '#06210f'] } }, (g, p, u) => p >= 1 ? {} : { ch: '가나다라마바사아자차카타파하#@$%0123456789'[Math.floor(rnd(Math.floor(u * 18), g.i) * 28)], al: c01(p * 6), col: '#7dff9b' });
+  mo('m-type', '타닥타닥 글자 찍기', '한 글자씩 또박또박 써져요', { font: PRE, wt: 800, gap: 0.075, span: 1.6, dd: 0.01 }, (g, p) => ({ al: p > 0 ? 1 : 0 }));
+  mo('m-swing', '매달려 흔들리기', '매달려서 *흔들*', { font: JUA, wt: 400, dd: 1.1 }, (g, p) => ({ rot: Math.sin(p * Math.PI * 3) * (1 - p) * 0.9, dy: -(1 - eo(Math.min(1, p * 3))) * 40, al: c01(p * 5) }));
+  mo('m-stomp', '쿵쿵 내려찍기', '쿵! 쿵! *기합!*', { font: BLK, word: true, gap: 0.3, dd: 0.25, size: 0.085 }, (g, p, u, li, n, k) => ({ s: 1 + 1.6 * (1 - eo(p)), al: c01(p * 4), dy: p < 1 ? 0 : 0 }));
+  /* 특별한 그림: 밑줄 긋기 · 빛 지나가기 · 글리치 */
+  add('motion', 'm-under', '밑줄 긋고 등장', '오늘의 *핵심 포인트*', { dur: 3, size: 0.068 }, (x, c, u, d, W, H, sz) => { const fam = c.font || GM, acc = c.acc || YEL; x.font = fnt(700, sz, fam); const L = layout(x, c.text, W * 0.84), lh = sz * 1.5, cy = py(c, W, H), y0 = cy - lh * (L.length - 1) / 2, q = eo(u / 0.5);
+    x.globalAlpha *= c.fo === 0 ? 1 : c01((d - u) / 0.22); L.forEach((l, i) => { const Y = y0 + i * lh, X0 = W / 2 - l.w / 2; x.fillStyle = c.acc || YEL; x.fillRect(X0 - sz * 0.15, Y + sz * 0.55, (l.w + sz * 0.3) * q, sz * 0.12); }); letters(x, c, u, d, W, H, sz, { font: fam, wt: 700, lh: 1.5, mask: true, at0: 0.3, gap: 0.03, dd: 0.45, ink: { soft: ['rgba(0,0,0,.55)', 0.25, 0, 0.04] } }, (g, p) => ({ dy: (1 - eo(p)) * 66 })); });
+  add('motion', 'm-shine', '반짝 빛 지나가기', '최우수 *수련생*', { dur: 3, size: 0.085 }, (x, c, u, d, W, H, sz) => { const C = offC('shine', W, H), q = C.getContext('2d'); q.globalAlpha = c.fo === 0 ? 1 : c01((d - u) / 0.22) * c01(u / 0.2);
+    fixedText(q, c, u, d, W, H, sz, { grad: ['#FFF3B0', '#F2CB4D', '#B8860B', '#F6E27A'], acc: '#fff', st: [0.08, '#6B4A00'], soft: ['rgba(0,0,0,.5)', 0.25, 0.02, 0.06] }); const p = ((u - 0.3) % 1.6) / 0.9; if (p > 0 && p < 1) { q.globalCompositeOperation = 'source-atop'; const X = -W * 0.2 + W * 1.4 * p, g = q.createLinearGradient(X - sz * 1.2, 0, X + sz * 1.2, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = g; q.fillRect(0, 0, W, H); q.globalCompositeOperation = 'source-over'; }
+    x.drawImage(C, 0, 0); });
+  add('motion', 'm-glitch', '지지직 글리치', 'SYSTEM *ERROR*', { dur: 3, size: 0.09, font: 'Anton' }, (x, c, u, d, W, H, sz) => { const k = Math.floor(u * 24), on = u < 0.55 || rnd(k, 7) > 0.9 || (d - u) < 0.35, j = on ? (rnd(k, 1) - 0.5) * sz * 0.35 : 0, o = { font: c.font || 'Anton', wt: 400, ink: {} };
+    x.globalAlpha *= c01(u / 0.08); if (on) { x.save(); x.globalCompositeOperation = 'lighter'; x.globalAlpha *= 0.8; [['#ff2a55', -1], ['#22e6ff', 1]].forEach(([cl, s]) => { x.save(); x.translate(s * sz * 0.08 + j, (rnd(k, s + 3) - 0.5) * sz * 0.12); letters(x, Object.assign({}, c, { color: cl, acc: cl, fo: 0 }), u, d, W, H, sz, Object.assign({}, o, { st0: 0, dd: 0.01 }), () => ({})); x.restore(); }); x.restore(); }
+    x.save(); if (on) { const y = H * rnd(k, 9), h = sz * 0.3; x.beginPath(); x.rect(0, 0, W, y); x.rect(0, y + h, W, H); x.clip(); } letters(x, c, u, d, W, H, sz, Object.assign({}, o, { st0: 0, dd: 0.01, ink: { soft: ['rgba(0,0,0,.6)', 0.2, 0, 0.04] } }), () => ({ dx: j * 24 / sz })); x.restore(); });
   const OLD = [['basic', 'outline', '흰 글자 외곽선', '오늘도 즐겁게 수련!'], ['basic', 'box', '검은 상자', '오늘도 즐겁게 수련!'], ['basic', 'plain', '그림자만', '오늘도 즐겁게 수련!'], ['shorts', 'pop', '노란 강조', '오늘도 즐겁게 수련!'], ['shorts', 'karaoke', '단어씩 강조', '한 단어씩 강조하는 자막'], ['title', 'title', '큰 제목', '큰 제목을 넣어요'], ['info', 'lower', '하단 이름표', '홍길동\n나라차태권도 사범']];
-  const GROUPS = [['basic', '기본'], ['shorts', '쇼츠'], ['fun', '예능'], ['title', '제목'], ['info', '이름표·정보']];
+  const GROUPS = [['basic', '기본'], ['fixed', '고정 글자'], ['motion', '움직이는 글자'], ['shorts', '쇼츠'], ['fun', '예능'], ['title', '제목'], ['info', '이름표·정보']];
   /* 고르는 순서: 묶음마다 예전 것 먼저 */
   const ALL = GROUPS.flatMap(([g]) => OLD.filter(o => o[0] === g).map(o => ({ grp: g, id: o[1], name: o[2], text: o[3], old: true, size: 0.065, pos: o[1] === 'title' ? 'middle' : 'bottom', dur: o[1] === 'title' ? 3 : o[1] === 'lower' ? 4 : 2.5 })).concat(ST.filter(s => s.grp === g)));
   const get = id => ALL.find(s => s.id === id) || null, isNew = id => { const s = get(id); return !!(s && s.draw); };

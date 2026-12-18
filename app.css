@@ -3191,3 +3191,10 @@ details.vt-help .hint{margin:4px 0 0}
 .snd-ins .snd-kind{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:8px}
 .snd-ins .snd-kind .btn.on{background:var(--acc,#4f8cff);color:#fff;border-color:transparent}
 .snd-ins .snd-f input[type=range]{width:100%}
+
+/* 12/18 자막 템플릿 미리 보기 표시 · 영상에서 텍스트 「스타일로 추가」 작게 */
+.cap-prev-tag{position:absolute;left:10px;top:10px;z-index:5;background:rgba(17,24,39,.82);color:#fff;font-size:12px;font-weight:600;padding:4px 9px;border-radius:999px;pointer-events:none}
+.seg.tx-to{margin:0 0 4px}.tx-to-h{margin:0 0 8px}
+body.vrail .tstyles{grid-template-columns:repeat(3,1fr);gap:4px}
+body.vrail .tstyles .tsb{min-height:0;height:34px;padding:2px 4px}
+body.vrail .tstyles .tsb span{font-size:12.5px!important;line-height:1.1}

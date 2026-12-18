@@ -400,7 +400,8 @@ NC.video = (function () {
   const hitAt = (c, W, H, X, Y, w, h) => { if (c.id && NC.vcap) NC.vcap.HIT.set(c.id, [X / W, Y / H, w / W, h / H]); };
   /* 결과 화면에서 끌어 옮긴 만큼(dx·dy, 화면 비율) 옮겨 그림 */
   function drawCaption(x, c, T, W, H) {
-    const u = T - c.at, d = Number(c.dur || 2.5); if (u < 0 || u > d) return; const dx = Number(c.dx || 0), dy = Number(c.dy || 0);
+    let u = T - c.at, d = Number(c.dur || 2.5); if (u < 0 || u > d) return;
+    if (c.fit && NC.vcap) { const s0 = NC.vcap.get(c.style), r = s0 && Number(s0.dur) > 0 ? Number(s0.dur) : 0; if (r && Math.abs(r - d) > 0.01) { const k = r / d; c = Object.assign({}, c, { at: 0, dur: r }); T = u * k; u = T; d = r; } } const dx = Number(c.dx || 0), dy = Number(c.dy || 0);
     if (!dx && !dy) { drawCap0(x, c, T, W, H); return; }
     x.save(); x.translate(dx * W, dy * H); drawCap0(x, c, T, W, H); x.restore(); const b = c.id && NC.vcap && NC.vcap.HIT.get(c.id); if (b) NC.vcap.HIT.set(c.id, [b[0] + dx, b[1] + dy, b[2], b[3]]);
   }
