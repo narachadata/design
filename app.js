@@ -2993,12 +2993,12 @@ async function videoVoices(ps, total, D) {
   const TRs = D ? D.tracks || [] : tracks();  /* D = 템플릿 미리 보기·다른 비율 같은 임시 문서 */
   const out = [], miss = [];
   const add = async (ref, o, label) => { if (NC.media.isLocal(ref) && mediaMissing.has(ref.slice(2))) { miss.push(label); return; } try { out.push(Object.assign(await voiceSrc(ref), o)); } catch (e) { miss.push(label + (e.code === 'perm' ? ' (허락 필요)' : '')); if (e.code === 'perm') mediaPerm.add(String(ref).slice(2)); } };
-  const A = (D || doc).audio; if (A && A.src && !A.mute) await add(A.src, { at: Number(A.start || 0), off: Number(A.from || 0), ...(Number(A.len) > 0 ? { len: Number(A.len) } : {}), vol: A.vol == null ? 0.8 : A.vol, vk: A.vk, fin: Number(A.fin || 0), fout: A.fout != null ? Number(A.fout) : (A.fade === false ? 0 : 2.5), loop: String(A.src).startsWith('b:'), _bg: true }, '배경 음악');  /* 반복은 프로그램 기본 소리(b:)만 — 가져온 음악은 끝나면 끝 */
-  for (const t of TRs) { if (t.type !== 'audio' || t.mute) continue; for (const it of t.items || []) if (!it.dis) await add(it.ref, { at: Number(it.at || 0), off: Number(it.off || 0), len: it.dur ? Number(it.dur) : null, sp: Number(it.sp || 1), vol: it.vol == null ? 1 : it.vol, vk: it.vk, fin: Math.max(0.01, Number(it.fin || 0)), fout: Math.max(0.01, Number(it.fout || 0)), _ref: it.ref, _sfx: !duckTrack(t) || !duckItem(it) || itemDur(it) < 1 }, it.name || '소리'); }
+  const A = (D || doc).audio; if (A && A.src && !A.mute) await add(A.src, { at: Number(A.start || 0), off: Number(A.from || 0), ...(Number(A.len) > 0 ? { len: Number(A.len) } : {}), vol: A.vol == null ? 0.8 : A.vol, vk: A.vk, fin: Number(A.fin || 0), fout: A.fout != null ? Number(A.fout) : (A.fade === false ? 0 : 2.5), loop: String(A.src).startsWith('b:'), _bg: true, fx: A.afx }, '배경 음악');  /* 반복은 프로그램 기본 소리(b:)만 — 가져온 음악은 끝나면 끝 */
+  for (const t of TRs) { if (t.type !== 'audio' || t.mute) continue; for (const it of t.items || []) if (!it.dis) await add(it.ref, { at: Number(it.at || 0), off: Number(it.off || 0), len: it.dur ? Number(it.dur) : null, sp: Number(it.sp || 1), vol: it.vol == null ? 1 : it.vol, vk: it.vk, fin: Math.max(0.01, Number(it.fin || 0)), fout: Math.max(0.01, Number(it.fout || 0)), _ref: it.ref, fx: it.afx, _sfx: !duckTrack(t) || !duckItem(it) || itemDur(it) < 1 }, it.name || '소리'); }
   /* 덮는 영상의 소리 (기본은 꺼 둠) */
-  for (const t of TRs) { if (t.type !== 'overlay' || t.mute) continue; for (const it of t.items || []) if (it.vid && !it.dis && !it.mute) { let no = false; try { const b9 = await NC.media.blobOf(it.ref, true), i9 = await NC.astream.probe(b9); no = !!i9.noAudio; } catch (e) {} if (!no) await add(it.ref, { at: Number(it.at || 0), off: Number(it.off || 0), len: Number(it.dur || 3), vol: it.vol == null ? 1 : it.vol, fin: 0.02, fout: 0.02, _ref: it.ref, _sfx: hasVoice() }, it.name || '덮는 영상'); } }
+  for (const t of TRs) { if (t.type !== 'overlay' || t.mute) continue; for (const it of t.items || []) if (it.vid && !it.dis && !it.mute) { let no = false; try { const b9 = await NC.media.blobOf(it.ref, true), i9 = await NC.astream.probe(b9); no = !!i9.noAudio; } catch (e) {} if (!no) await add(it.ref, { at: Number(it.at || 0), off: Number(it.off || 0), len: Number(it.dur || 3), vol: it.vol == null ? 1 : it.vol, fin: 0.02, fout: 0.02, _ref: it.ref, fx: it.afx, _sfx: hasVoice() }, it.name || '덮는 영상'); } }
   const { list } = VIDEO.timing(D || doc, ps);
-  for (const x of list) for (const el of x.pg.els) { if (x.pg.vdis || el.type !== 'video' || el.hidden || el.mute || el.rev || el.spc) continue; if (NC.media.isLocal(el.src) && mediaMissing.has(el.src.slice(2))) continue; const d0 = el.anim ? Number(el.anim.d || 0) : 0, tin = Number(el.tin || 0), tout = Number(el.tout || el.dur || 0); try { const xd = VIDEO.voiceX(list, x, el), v = await voiceSrc(el.src); const info = v.blob ? await NC.astream.probe(v.blob).catch(() => null) : null; if (info && info.noAudio) continue; const sp = Math.max(0.1, Number(el.speed || 1)); out.push(Object.assign(v, { at: x.t0 + d0 - xd.head, off: Math.max(0, tin - xd.head * sp), len: Math.max(0.05, Math.min((tout - tin) / sp, x.dur - d0)) + xd.head + xd.tail, sp, vol: el.vol == null ? 1 : el.vol, vk: el.vk && el.vk.length ? el.vk.map(k => [(k[0] - tin) / sp + xd.head, k[1]]) : undefined, fin: xd.fin, fout: xd.fout, _sfx: hasVoice(), _ref: el.src })); } catch (e) {} }
+  for (const x of list) for (const el of x.pg.els) { if (x.pg.vdis || el.type !== 'video' || el.hidden || el.mute || el.rev || el.spc) continue; if (NC.media.isLocal(el.src) && mediaMissing.has(el.src.slice(2))) continue; const d0 = el.anim ? Number(el.anim.d || 0) : 0, tin = Number(el.tin || 0), tout = Number(el.tout || el.dur || 0); try { const xd = VIDEO.voiceX(list, x, el), v = await voiceSrc(el.src); const info = v.blob ? await NC.astream.probe(v.blob).catch(() => null) : null; if (info && info.noAudio) continue; const sp = Math.max(0.1, Number(el.speed || 1)); out.push(Object.assign(v, { at: x.t0 + d0 - xd.head, off: Math.max(0, tin - xd.head * sp), len: Math.max(0.05, Math.min((tout - tin) / sp, x.dur - d0)) + xd.head + xd.tail, sp, vol: el.vol == null ? 1 : el.vol, vk: el.vk && el.vk.length ? el.vk.map(k => [(k[0] - tin) / sp + xd.head, k[1]]) : undefined, fin: xd.fin, fout: xd.fout, _sfx: hasVoice(), _ref: el.src, fx: el.afx })); } catch (e) {} }
   if (A && A.duck && out.length && out[0]._bg) for (const v of out.slice(1)) if (!v._sfx && v._ref && !tlPk.get(v._ref)) await peakOf(v._ref).catch(() => {});
   if (A && A.duck && out.length && out[0]._bg) out[0].duck = { iv: duckSpans(out.slice(1), total), k: A.duckK == null ? 0.3 : Number(A.duckK), r: 0.35 };  /* 말소리 나올 때 음악 줄이기 */
   if (miss.length && mediaPerm.size) permBar(); else if (miss.length && !mediaMissing.size) toast(`소리를 읽지 못한 것: ${miss.join(', ')} — 원본이 이 PC에 있는지 확인하세요`, true);
@@ -3888,6 +3888,81 @@ function fxiMount() {
   const h = document.createElement('h3'), d = document.createElement('div'); h.textContent = '효과'; h.className = 'fxi-h'; d.id = 'fxIns'; const at = [...ins.children].find(n => n.matches('h3, details.mmbox, details.pgvid, h2.phead')); ins.insertBefore(h, at || null); ins.insertBefore(d, at || null); FXI.drag = false; { const h9 = fxiHTML(page()); d.innerHTML = h9; d._h = h9; }; d._pg = page().id;
   d.addEventListener('click', fxiClick); d.addEventListener('input', fxiInput); d.addEventListener('change', fxiChange); d.addEventListener('keydown', e => e.stopPropagation());
 }
+/* ---------- 오른쪽 「소리」 칸 (12/18 팀장님 「여러 클립을 골라 한꺼번에 소리를 줄이거나 높이고, 전문 영상 프로그램처럼 소리 설정을」)
+   파이널컷 오디오 속성(음량 dB · 이퀄라이저 · 크기 고르게 · 잡음·웅 소리 없애기 · 좌우)과 프리미어 「기본 사운드」(말소리·음악·효과음·분위기)를 본뜸.
+   대상: 타임라인에서 고른 효과음·음악·목소리(it) · 덮는 영상(ov) · 장면 속 동영상 소리(sc) · 배경 음악(bg). 여러 개면 같은 만큼 함께 바뀜. 다듬기 값은 afx (video.js afxChain·afxRun) */
+const AFX_EQ = [['flat', '그대로', {}], ['voice', '말소리 또렷하게', { hp: 90, lo: -2, pres: 4, hi: 1 }], ['music', '음악 풍성하게', { lo: 3, hi: 2 }], ['bassup', '저음 강조 (묵직하게)', { lo: 6 }], ['bassdown', '저음 줄이기 (웅웅·바람 소리)', { hp: 140, lo: -4 }], ['trebup', '고음 또렷하게', { hi: 5 }], ['trebdown', '고음 부드럽게 (쉬·치 소리)', { hi: -6, lp: 9000 }], ['phone', '전화기·무전기 소리', { hp: 400, lp: 3200, mid: 6 }], ['far', '멀리서 들리게', { lp: 2500, hi: -6, lo: -4 }]];
+const AFX_KIND = [['talk', '🗣 말소리', { eq: 'voice', comp: 0.5, nr: 0.3 }, '목소리를 또렷하게 · 크기 고르게 · 잡음 조금 줄이기'], ['music', '🎵 음악', { eq: 'music', comp: 0.15 }, '음악을 풍성하게'], ['sfx', '💥 효과음', { eq: 'flat' }, '효과음은 그대로'], ['amb', '🌧 분위기', { eq: 'far' }, '배경 소리(바람·웅성)를 뒤로 물러나게']];
+const AFX_EQK = ['lo', 'mid', 'hi', 'pres', 'hp', 'lp'], SND = { drag: false, last: 0 };
+function sndTargets() {
+  if (!isVideoDoc()) return [];
+  const out = [], seen = new Set(), push = (k, o, nm) => { if (o && !seen.has(o)) { seen.add(o); out.push({ k, o, nm }); } }, L = tlSelList();
+  L.forEach(({ t, it }) => { if (t.type === 'audio') push('it', it, it.name || '소리'); else if (t.type === 'overlay' && it.vid) push('ov', it, it.name || '덮는 영상'); });
+  if (tl.selScs.size || tl.selAud.size || !(L.length || tl.selAu)) [...(tl.selScs.size || !tl.selAud.size ? tlSelScenes() : []), ...tlSelAuds()].forEach(p => { const e = sceneVid(p); if (e) push('sc', e, '장면 소리'); });
+  if (tl.selAu && doc.audio && doc.audio.src) push('bg', doc.audio, '배경 음악');
+  return out;
+}
+const sndV0 = x => x.k === 'bg' ? 0.8 : 1, sndVol = x => { const o = x.o; return o.vk && o.vk.length ? Math.max(...o.vk.map(k => k[1])) : o.vol == null ? sndV0(x) : Number(o.vol); };
+const sndDb = x => { const v = sndVol(x); return v > 0.0001 ? Math.max(-40, Math.round(20 * Math.log10(v) * 10) / 10) : -40; }, sndOff = x => x.k === 'it' ? !!x.o.dis : !!x.o.mute;
+const dbTxt = d => d <= -40 ? '꺼짐(-∞)' : (d > 0 ? '+' : '') + d.toFixed(1) + ' dB';
+function sndAddDb(T, d) { const f = Math.pow(10, d / 20), cl = v => Math.max(0, Math.min(2, Math.round(v * 1000) / 1000)); T.forEach(x => { const o = x.o; if (o.vk && o.vk.length) o.vk = o.vk.map(k => [k[0], cl(k[1] * f)]); else { const v0 = o.vol == null ? sndV0(x) : Number(o.vol); o.vol = cl(v0 > 0.0001 ? v0 * f : (d > 0 ? 0.01 * f : 0)); } }); }
+function sndSetDb(T, d) { const v = d <= -40 ? 0 : Math.min(2, Math.pow(10, d / 20)); T.forEach(x => { const o = x.o; if (o.vk && o.vk.length) { const m = Math.max(0.001, ...o.vk.map(k => k[1])); o.vk = o.vk.map(k => [k[0], Math.min(2, Math.round(k[1] * v / m * 1000) / 1000)]); } else o.vol = Math.round(v * 1000) / 1000; }); }
+function sndFx(T, f) { T.forEach(x => { const a = Object.assign({}, x.o.afx || {}); f(a); Object.keys(a).forEach(k => { if (a[k] === 0 || a[k] === '' || a[k] == null || (k === 'eq' && a[k] === 'flat')) delete a[k]; }); if (Object.keys(a).filter(k => k !== 'kind').length) x.o.afx = a; else delete x.o.afx; }); }
+function sndHTML() {
+  const T = sndTargets(); if (!T.length) return `<p class="hint" style="margin-top:0">타임라인에서 <b>소리가 있는 클립</b>(효과음·음악·목소리·장면·덮는 영상·배경 음악)을 누르세요. <b>⌘·Shift</b>를 누른 채 누르거나 빈 곳에서 끌어 <b>여러 개를 고르면 한꺼번에</b> 바뀝니다.</p>`;
+  const f = T[0].o.afx || {}, db = T.map(sndDb), d0 = db[0], mixed = db.some(v => Math.abs(v - d0) > 0.05), cnt = {}, KN = { it: '소리', ov: '덮는 영상', sc: '장면 소리', bg: '배경 음악' }; T.forEach(x => { cnt[x.k] = (cnt[x.k] || 0) + 1; });
+  const fad = T.filter(x => x.k === 'it' || x.k === 'bg'), off = T.every(sndOff), fv = (o, k) => o.k === 'bg' && k === 'fout' ? (o.o.fout != null ? Number(o.o.fout) : (o.o.fade === false ? 0 : 2.5)) : Number(o.o[k] || 0);
+  const rg = (k, n, min, max, st, v, txt, tip) => `<label class="f snd-f"${tip ? ` title="${tip}"` : ''}><span>${n} <small data-sv="${k}">${txt}</small></span><input type="range" data-sf="${k}" min="${min}" max="${max}" step="${st}" value="${v}"></label>`;
+  const eqT = v => (v > 0 ? '+' : '') + Number(v || 0) + ' dB', pc = v => Math.round(Number(v || 0) * 100) + '%', panT = v => { v = Math.round(Number(v || 0) * 100); return v === 0 ? '가운데' : v < 0 ? `왼쪽 ${-v}` : `오른쪽 ${v}`; };
+  const eqSel = f.eq || (AFX_EQK.some(k => f[k]) ? 'custom' : 'flat');
+  return `<p class="snd-sum">고른 소리 <b>${T.length}개</b> <small>${Object.entries(cnt).map(([k, n]) => KN[k] + ' ' + n).join(' · ')}</small></p>
+  ${rg('db', '음량', -40, 6, 0.5, d0, (mixed ? '여러 값 · ' : '') + dbTxt(d0), '0 dB = 원래 크기. 여러 개를 고르면 서로의 차이는 그대로 두고 같은 만큼 함께 바뀝니다')}
+  <div class="snd-step">${[-6, -3, 3, 6].map(d => `<button class="btn sm" data-sa="d|${d}" title="고른 소리 모두 ${d > 0 ? '+' : ''}${d} dB">${d > 0 ? '+' : ''}${d}</button>`).join('')}<button class="btn sm${off ? ' on' : ''}" data-sa="mute">${off ? '🔇 소리 켜기' : '🔈 소리 끄기'}</button></div>
+  ${mixed ? `<p class="hint snd-h">크기가 서로 달라 <b>같은 만큼 함께</b> 바뀝니다. <button class="btn sm" data-sa="same">모두 ${esc(dbTxt(d0))}로 맞추기</button></p>` : ''}
+  ${fad.length ? `<div class="grid2"><label class="f"><span>서서히 커짐 (초)</span><input type="number" data-sf="fin" min="0" max="10" step="0.1" value="${fv(fad[0], 'fin')}"></label><label class="f"><span>서서히 작아짐 (초)</span><input type="number" data-sf="fout" min="0" max="10" step="0.1" value="${fv(fad[0], 'fout')}"></label></div>` : ''}
+  <div class="snd-lb">소리 종류 <small>누르면 어울리는 설정이 한 번에</small></div>
+  <div class="snd-kind">${AFX_KIND.map(([k, n, , tip]) => `<button class="btn sm${f.kind === k ? ' on' : ''}" data-sa="kind|${k}" title="${tip}">${n}</button>`).join('')}</div>
+  <details class="fx" open><summary>이퀄라이저 <small>소리 색깔</small></summary>
+    <label class="f"><span>미리 맞춘 소리</span><select data-sf="eq">${AFX_EQ.map(([k, n]) => `<option value="${k}"${eqSel === k ? ' selected' : ''}>${n}</option>`).join('')}${eqSel === 'custom' ? '<option value="custom" selected>직접 맞춤</option>' : ''}</select></label>
+    ${rg('lo', '저음', -12, 12, 1, f.lo || 0, eqT(f.lo), '120Hz 아래 — 북·베이스·웅웅 소리')}${rg('mid', '중음', -12, 12, 1, f.mid || 0, eqT(f.mid), '1kHz 둘레 — 목소리·악기의 몸통')}${rg('hi', '고음', -12, 12, 1, f.hi || 0, eqT(f.hi), '6kHz 위 — 또렷함·반짝임·쉬 소리')}
+  </details>
+  <details class="fx"${f.comp || f.nr || f.hum ? ' open' : ''}><summary>소리 고치기 <small>크기 고르게 · 잡음</small></summary>
+    ${rg('comp', '크기 고르게', 0, 1, 0.05, f.comp || 0, pc(f.comp), '작은 소리는 키우고 큰 소리는 눌러 고르게 (파이널컷 「음량」·프리미어 「다이내믹」)')}
+    ${rg('nr', '잡음 줄이기', 0, 1, 0.05, f.nr || 0, pc(f.nr), '낮은 웅웅 소리와 높은 쉬 소리를 깎아 줍니다')}
+    <label class="f"><span>웅— 소리 없애기 <small>전기 잡음</small></span><select data-sf="hum"><option value="0"${!f.hum ? ' selected' : ''}>끔</option><option value="60"${f.hum == 60 ? ' selected' : ''}>60Hz (한국 전기)</option><option value="50"${f.hum == 50 ? ' selected' : ''}>50Hz</option></select></label>
+  </details>
+  <details class="fx"${f.pan ? ' open' : ''}><summary>좌우 위치 <small>${panT(f.pan)}</small></summary>
+    ${rg('pan', '왼쪽 ↔ 오른쪽', -1, 1, 0.05, f.pan || 0, panT(f.pan), '소리가 들리는 방향')}<button class="btn sm" data-sa="center">가운데로</button>
+  </details>
+  <div class="snd-step"><button class="btn sm" data-sa="reset" title="이퀄라이저·크기 고르게·잡음·좌우를 처음대로 (음량은 그대로)">다듬기 처음대로</button></div>`;
+}
+function sndMount() {
+  const ins = $('#inspector'); if (!ins || newsMode || !isVideoDoc() || vBlank() || $('#sndIns')) return;
+  const h = document.createElement('h3'), d = document.createElement('div'); h.textContent = '소리'; h.className = 'fxi-h'; d.id = 'sndIns'; d.className = 'snd-ins';
+  const fx = $('#fxIns'); if (fx) { fx.after(h); h.after(d); } else { const at = [...ins.children].find(n => n.matches('h3, details.mmbox, details.pgvid, h2.phead:not(:first-child)')); ins.insertBefore(h, at || null); ins.insertBefore(d, at || null); }
+  { const h9 = sndHTML(); d.innerHTML = h9; d._h = h9; }
+  const T = () => sndTargets(), done = (msg) => { commit(); renderTimeline(); tlLive(); if (msg) toastUndo(msg); };
+  d.addEventListener('pointerdown', e => { const r = e.target.closest('[data-sf="db"]'); if (r) { SND.drag = true; SND.last = Number(r.value); } });
+  d.addEventListener('input', e => { const r = e.target.closest('[data-sf]'); if (!r || r.tagName === 'SELECT' || r.type === 'number') return; const k = r.dataset.sf, v = Number(r.value), L = T(), lab = d.querySelector(`[data-sv="${k}"]`); SND.drag = true;
+    if (k === 'db') { sndAddDb(L, v - SND.last); SND.last = v; if (lab) lab.textContent = dbTxt(v); tlPeek(); return; }
+    sndFx(L, a => { a[k] = v; if (['lo', 'mid', 'hi'].includes(k)) a.eq = 'custom'; delete a.kind; });
+    if (lab) lab.textContent = k === 'pan' ? (v === 0 ? '가운데' : v < 0 ? `왼쪽 ${Math.round(-v * 100)}` : `오른쪽 ${Math.round(v * 100)}`) : ['comp', 'nr'].includes(k) ? Math.round(v * 100) + '%' : (v > 0 ? '+' : '') + v + ' dB'; });
+  d.addEventListener('change', e => { const r = e.target.closest('[data-sf]'); if (!r) return; const k = r.dataset.sf, L = T(); SND.drag = false;
+    if (k === 'eq') { const P = AFX_EQ.find(q => q[0] === r.value); sndFx(L, a => { AFX_EQK.forEach(q => delete a[q]); if (P) Object.assign(a, P[2]); a.eq = r.value; delete a.kind; }); return done(`이퀄라이저: ${P ? P[1] : ''} — 고른 소리 ${L.length}개`); }
+    if (k === 'hum') { sndFx(L, a => { a.hum = Number(r.value); }); return done(); }
+    if (k === 'fin' || k === 'fout') { const v = Math.max(0, Math.min(10, Number(r.value) || 0)); L.forEach(x => { if (x.k === 'it' || x.k === 'bg') { x.o[k] = v; if (x.k === 'bg' && k === 'fout') delete x.o.fade; } }); return done(); }
+    done(); });
+  d.addEventListener('click', e => { const b = e.target.closest('[data-sa]'); if (!b) return; const [a, v] = b.dataset.sa.split('|'), L = T(); if (!L.length) return;
+    if (a === 'd') { sndAddDb(L, Number(v)); return done(`고른 소리 ${L.length}개를 ${Number(v) > 0 ? '+' : ''}${v} dB ${Number(v) > 0 ? '키웠습니다' : '줄였습니다'}`); }
+    if (a === 'same') { sndSetDb(L, sndDb(L[0])); return done(`고른 소리 ${L.length}개를 같은 크기로 맞췄습니다`); }
+    if (a === 'mute') { const on = L.every(sndOff); L.forEach(x => { const p = x.k === 'it' ? 'dis' : 'mute'; if (on) delete x.o[p]; else x.o[p] = true; }); return done(on ? `소리 ${L.length}개를 켰습니다` : `소리 ${L.length}개를 껐습니다`); }
+    if (a === 'kind') { const K = AFX_KIND.find(q => q[0] === v), P = AFX_EQ.find(q => q[0] === K[2].eq); sndFx(L, x => { AFX_EQK.concat(['comp', 'nr', 'eq']).forEach(q => delete x[q]); if (P) Object.assign(x, P[2]); Object.assign(x, K[2]); x.kind = v; }); return done(`소리 종류: ${K[1].replace(/^\S+\s/, '')} — ${K[3]}`); }
+    if (a === 'center') { sndFx(L, x => { delete x.pan; }); return done(); }
+    if (a === 'reset') { L.forEach(x => delete x.o.afx); return done(`소리 다듬기를 처음대로 했습니다 (${L.length}개)`); } });
+  d.addEventListener('keydown', e => e.stopPropagation());
+  d.addEventListener('pointerup', () => { if (SND.drag) setTimeout(() => { SND.drag = false; }, 0); });
+}
+function sndFresh() { const d = $('#sndIns'); if (!d || SND.drag) return; const h = sndHTML(); if (d._h === h) return; const op = [...d.querySelectorAll('details')].map(x => x.open); d.innerHTML = h; d._h = h; d.querySelectorAll('details').forEach((x, i) => { if (op[i] != null) x.open = op[i] || x.open; }); }
 function fxiFresh() {
   const d = $('#fxIns'); if (!d || FXI.drag) return; const pg = page(); if (!pg) return; const h = fxiHTML(pg); if (d._h === h && d._pg === pg.id) return; const a = document.activeElement, k = a && d.contains(a) && (a.dataset.fii ? `[data-fii="${a.dataset.fii}"]` : a.dataset.fi ? `[data-fi="${a.dataset.fi}"]` : ''); d.innerHTML = h; d._h = h; d._pg = pg.id; if (k) { const n = d.querySelector(k); if (n) n.focus({ preventScroll: true }); }
 }
@@ -5324,7 +5399,7 @@ function renderTimeline() {
   $('#tlInner').innerHTML = `<div class="tl-ruler" id="tlRuler">${ruler}</div>${upper.map(rowOf).join('')}<div class="tl-track tl-scn">${scenes}</div><div class="tl-track tl-ans">${anims}</div><div class="tl-track tl-aud">${audio}</div>${lower.map(rowOf).join('')}<div class="tl-head" id="tlHead" style="left:${tl.T * px}px"><b class="hh"></b><button class="hcut" id="tlHeadCut" title="여기서 자르기 (Ctrl+B)">✂</button><i></i></div>${freeEnd ? '' : (e9 => `<div class="tl-end" style="left:${e9 * px}px">${total > e9 + 0.3 ? '<span>장면 끝</span>' : ''}</div>`)(list.length ? list[list.length - 1].t0 + list[list.length - 1].dur + list[list.length - 1].turn : total)}${tl.cutFx != null ? `<div class="tl-cutfx" style="left:${tl.cutFx * px}px"><b>✂ 잘렸습니다</b></div>` : ''}${tl.snapT != null ? `<div class="tl-snapl" style="left:${tl.snapT * px}px"></div>` : ''}${tl.range ? `<div class="tl-range" style="left:${tl.range.a * px}px;width:${Math.max(2, (tl.range.b - tl.range.a) * px)}px"><b data-rg="a"></b><b data-rg="b"></b></div>` : ''}`;
   const m = !!(doc.audio && doc.audio.mute), mb = $('#tlHeads [data-mute="audio"]'); if (mb) { mb.innerHTML = tli(m ? 'mute' : 'vol', 13); mb.classList.toggle('on', m); }
   requestAnimationFrame(() => fitBoxes($('#tlInner'), '.tl-th', 44));
-  if (sideTab === 'video' && vTab === 'cap') capRefresh(); if (sideTab === 'video' && vTab === 'fx') fxTop(); if (sideTab === 'video' && vTab === 'speed') spRefresh(); fxiFresh();
+  if (sideTab === 'video' && vTab === 'cap') capRefresh(); if (sideTab === 'video' && vTab === 'fx') fxTop(); if (sideTab === 'video' && vTab === 'speed') spRefresh(); fxiFresh(); sndFresh();
   tlSelMsg(); tl.endT = tlEndT(); pgmGuide(); tlTimeLabel(); tlWave(); tlItemWaves(); if (!tl._noStrip) tlStrips(); filmKick(); monLabel();
 }
 // ---- 음량 선(편집기 표준 '고무줄'): 소리 조각 위 가로선을 위아래로 끌면 음량, 선을 누르면 점이 생겨 그 점부터 따로 조절 ----
@@ -7865,7 +7940,7 @@ function buildInspTabs() {
 { let iq = 0; const mo = new MutationObserver(ms => { if (ms.every(m => [...m.addedNodes, ...m.removedNodes].every(n => n.classList && n.classList.contains('itabs')))) return; if (iq) return; iq = 1; queueMicrotask(() => { iq = 0; buildInspTabs(); }); });
   const go = () => { const ins = $('#inspector'); if (ins) mo.observe(ins, { childList: true }); else setTimeout(go, 200); }; go(); }
 let itabLastId = '';
-function renderInspector() { renderInspector0(); fxiMount(); }
+function renderInspector() { renderInspector0(); fxiMount(); sndMount(); }
 function renderInspector0() {
   if (newsMode) { renderNewsInspector(); return; }
   const ins = $('#inspector'); const els = selEls(); ins.onclick = null;
