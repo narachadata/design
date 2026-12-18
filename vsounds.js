@@ -15,13 +15,33 @@
     ['right', '딩동댕 (정답)', '정답', 1.6], ['wrong', '땡 (틀림)', '정답', 1.0], ['fail', '빰 빰 빠암 (아쉬움)', '정답', 2.0], ['levelup', '레벨 업', '정답', 1.0],
     ['notify', '띠롱 (알림)', '알림', 0.7], ['sparkle', '반짝반짝', '알림', 1.4],
     ['mitt', '빵! (미트 타격)', '태권도', 0.5], ['dobok', '착! (도복 소리)', '태권도', 0.35], ['buk', '둥 (큰 북)', '태권도', 1.6], ['jing', '징—', '태권도', 3.2], ['janggu', '덩 덕 쿵덕 (장구)', '태권도', 1.8],
-    ['cheer', '와아아 (함성)', '축하', 2.6], ['fanfare', '빰빠밤 (팡파르)', '축하', 2.0], ['sting', '스윽—쾅! (로고 등장)', '강조', 3.0], ['deephit', '쿵 (묵직한 북)', '강조', 1.4]
+    ['cheer', '와아아 (함성)', '축하', 2.6], ['fanfare', '빰빠밤 (팡파르)', '축하', 2.0], ['sting', '스윽—쾅! (로고 등장)', '강조', 3.0], ['deephit', '쿵 (묵직한 북)', '강조', 1.4],
+    /* 12/18 팀장님 「다양한 효과음을 정리해서 — 고급스럽고 귀에 거슬리지 않게」 */
+    ['airwhoosh', '바람처럼 스윽', '', 1.0], ['swish2', '휙 (짧고 깔끔)', '', 0.45], ['slidein', '스르륵 (미끄러지듯)', '', 0.7], ['revswell', '빨려 드는 소리', '', 1.6],
+    ['cinehit', '시네마 쾅 (금속 울림)', '', 2.6], ['bigdrum', '큰 북 둥·둥', '', 1.8], ['subdrop', '저음 툭 (부드럽게)', '', 1.6],
+    ['openup', '스르륵 열리며 화음', '', 3.0], ['shimmer', '은은한 반짝임', '', 2.2], ['twinkle', '반짝 (한 번)', '', 1.0], ['chimeup', '차임이 올라감', '', 1.8],
+    ['kickwhoosh', '발차기 바람 (휙)', '', 0.4], ['breakboard', '송판 격파 (쩍)', '', 0.9], ['stomp', '발 구름 (마루 쿵)', '', 0.8],
+    ['suspense', '긴장감 (낮게 차오름)', '', 4.0],
+    ['woodtap', '톡 (나무)', '', 0.3], ['marimba2', '띵 (마림바)', '', 1.0], ['chime2', '맑은 알림 (두 음)', '', 1.6],
+    ['softyes', '딩동 (부드러운 정답)', '', 1.6], ['oops', '아쉬움 (부드럽게)', '', 1.3], ['victory', '승리 (밝은 화음)', '', 2.4],
+    ['bubblepop', '뽁 (물방울)', '', 0.3],
+    ['applause', '박수 갈채', '', 3.5], ['popper', '폭죽 팡 + 반짝', '', 1.8], ['harpgl', '하프 촤르르', '', 2.0],
+    ['wind', '잔잔한 바람', '', 5], ['rain', '빗소리', '', 5], ['murmur', '체육관 웅성웅성', '', 5], ['musicbox', '오르골 가락', '', 3.0], ['pianonote', '피아노 화음 (감성)', '', 2.6]
   ].map(([id, name, grp, dur]) => ({ id, name, grp, dur, cat: 'sfx' }));
   const nz = (c, o, t, len, pk, ty, f1, f2, q) => noise(c, o, t, len, pk, ty, f1, f2, q);
   /* 12/18 팀장님 「묵직하고 고급스러운 음색 — 지금은 기계음 같아」
      북·가죽 타격: 처음에 높게 '탁' 하고 곧바로 낮게 떨어져 울림(사인 한 줄로 쭉 미끄러지는 기계음 대신) + 가죽 울림 잡음 + 낮은 우르릉 */
   const memb = (c, o, t, f0, f1, f2, len, pk, type) => { const s = c.createOscillator(), g = c.createGain(); s.type = type || 'sine'; s.frequency.setValueAtTime(f0, t); s.frequency.exponentialRampToValueAtTime(f1, t + 0.05); s.frequency.exponentialRampToValueAtTime(f2, t + len); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(pk, t + 0.003); g.gain.exponentialRampToValueAtTime(pk * 0.4, t + 0.14); g.gain.exponentialRampToValueAtTime(0.0001, t + len); s.connect(g).connect(o); s.start(t); s.stop(t + len + 0.03); };
   const drum = (c, o, t, v, low, len) => { memb(c, o, t, low * 2.6, low, low * 0.72, len, v); memb(c, o, t, low * 1.6, low * 0.5, low * 0.4, len * 0.9, 0.5 * v, 'triangle'); nz(c, o, t, 0.025, 0.4 * v, 'highpass', 2600, 0, 0.7); nz(c, o, t, 0.3, 0.55 * v, 'bandpass', 520, 170, 0.8); nz(c, o, t + 0.01, len, 0.3 * v, 'lowpass', 240, 45, 0.7); };
+  /* 12/18 팀장님 「고급스럽고 귀에 거슬리지 않는 소리」 부품: 알갱이마다 다른 잡음 · 바람처럼 부풀었다 잦아듦 · 종·마림바·현(배음을 겹치고 살짝 어긋나게 → 기계음 대신 악기 소리) */
+  const rbuf = (c, len) => { const b = c.createBuffer(1, Math.max(1, Math.ceil(len * SR)), SR), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; };
+  const rn = (c, o, t, len, pk, ty, f1, f2, q, atk) => { const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = rbuf(c, len); f.type = ty || 'bandpass'; f.frequency.setValueAtTime(f1, t); if (f2) f.frequency.exponentialRampToValueAtTime(f2, t + len); f.Q.value = q || 1; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(pk, t + (atk || 0.002)); g.gain.exponentialRampToValueAtTime(0.0001, t + len); n.connect(f).connect(g).connect(o); n.start(t); n.stop(t + len + 0.01); };
+  const air = (c, o, t, d, pk, fa, fb, fc, q, pa) => { const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), p = t + d * (pa || 0.45); n.buffer = rbuf(c, d); f.type = 'bandpass'; f.Q.value = q || 0.7; f.frequency.setValueAtTime(fa, t); f.frequency.exponentialRampToValueAtTime(fb, p); f.frequency.exponentialRampToValueAtTime(fc, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(pk, p); g.gain.exponentialRampToValueAtTime(0.0001, t + d); n.connect(f).connect(g).connect(o); n.start(t); n.stop(t + d + 0.01); };
+  const partials = (c, o, t, f, v, d, P, atk) => P.forEach(([k, a, dk]) => [0, 1].forEach(j => { const s = c.createOscillator(), g = c.createGain(); s.frequency.value = f * k * (j ? 1.0025 : 1); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v * a * (j ? 0.5 : 1), t + (atk || 0.003)); g.gain.exponentialRampToValueAtTime(0.0001, t + d * dk); s.connect(g).connect(o); s.start(t); s.stop(t + d * dk + 0.02); }));
+  const chime = (c, o, t, f, v, d) => partials(c, o, t, f, v, d, [[1, 1, 1], [2, 0.3, 0.6], [3.01, 0.14, 0.4], [4.17, 0.06, 0.25], [5.43, 0.03, 0.15]], 0.004);
+  const mallet = (c, o, t, f, v, d) => partials(c, o, t, f, v, d, [[1, 1, 1], [3.98, 0.16, 0.3], [9.9, 0.03, 0.1]], 0.002);
+  const pluk = (c, o, t, f, v, d) => partials(c, o, t, f, v, d, [[1, 1, 1], [2, 0.4, 0.5], [3, 0.15, 0.3], [4, 0.06, 0.2]], 0.002);
+  const fbus = (c, m, d, a, b) => { const g = c.createGain(); g.gain.setValueAtTime(0.0001, 0); g.gain.exponentialRampToValueAtTime(1, a); g.gain.setValueAtTime(1, Math.max(a, d - b)); g.gain.exponentialRampToValueAtTime(0.0001, d); g.connect(m); return g; };
   const SYN = {
     /* 엔딩 로고용: 1초 동안 낮게 차오르다(어두운 바람 + 낮은 톱니파 + 깊은 울림) 1초에 묵직하게 쾅 — 아주 낮은 둥 + 가슴 치는 펀치 + 길게 깔리는 우르릉 + 작은 반짝임
        12/18 팀장님 「조금 더 묵직하게」: 높은 소리를 줄이고 낮은 소리를 키움. 로고 등장은 소리 시작 1초 뒤에 맞춤 */
@@ -40,8 +60,8 @@
     softwhoosh: (c, d) => { const m = master(c, 0.7), n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = noiseBuf(c, d); f.type = 'bandpass'; f.Q.value = 0.6; f.frequency.setValueAtTime(250, 0); f.frequency.linearRampToValueAtTime(1500, d * 0.5); f.frequency.linearRampToValueAtTime(300, d); g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(0.7, d * 0.45); g.gain.linearRampToValueAtTime(0, d); n.connect(f).connect(g).connect(m); n.start(0); },
     zip: c => { const m = master(c, 0.7); for (let i = 0; i < 26; i++) nz(c, m, i * 0.02, 0.015, 0.35 + i * 0.012, 'bandpass', 1600 + i * 130, 0, 3); },
     page: c => { const m = master(c, 0.8); nz(c, m, 0, 0.3, 0.45, 'bandpass', 1800, 5200, 0.7); nz(c, m, 0.22, 0.28, 0.5, 'bandpass', 4200, 900, 0.7); },
-    rise2: (c, d) => { const m = master(c, 0.7); nz(c, m, 0, d, 0.5, 'bandpass', 300, 6500, 1.6); tone(c, m, 220, 0, d * 0.9, 0.1, 0.14, 'sawtooth', 1320); },
-    rewind: (c, d) => { const m = master(c, 0.6); for (let i = 0; i < 14; i++) tone(c, m, 500 + i * 90, i * 0.06, 0.005, 0.05, 0.22, 'sawtooth', 900 + i * 120); nz(c, m, 0, d, 0.25, 'bandpass', 1200, 4200, 1.2); },
+    rise2: (c, d) => { const m = master(c, 0.7); nz(c, m, 0, d, 0.5, 'bandpass', 300, 6500, 1.6); tone(c, m, 220, 0, d * 0.9, 0.1, 0.1, 'triangle', 1320); },
+    rewind: (c, d) => { const m = master(c, 0.6); for (let i = 0; i < 14; i++) tone(c, m, 500 + i * 90, i * 0.06, 0.005, 0.05, 0.16, 'triangle', 900 + i * 120); nz(c, m, 0, d, 0.25, 'bandpass', 1200, 4200, 1.2); },
     /* 12/18 팀장님 「쿠웅·두둥도 묵직하게」: 더 낮은 둥 + 가슴 치는 펀치 + 길게 깔리는 우르릉, 높은 소리는 줄임 */
     impact: c => { const m = master(c, 1); drum(c, m, 0, 1, 50, 2.2); memb(c, m, 0, 70, 34, 26, 2.1, 0.5); nz(c, m, 0.03, 2.2, 0.34, 'lowpass', 300, 40, 0.7); },
     doodung: c => { const m = master(c, 1); drum(c, m, 0, 0.7, 64, 0.45); drum(c, m, 0.28, 1, 52, 1.3); },
@@ -163,8 +183,62 @@
   /* 크기 맞추기: rms(데시벨)로 맞추되 가장 큰 곳이 top을 넘지 않게. rms가 없으면 top에만 맞춤 */
   function level(b, rms, top) { let pk = 0, sq = 0, n = 0; for (let k = 0; k < b.numberOfChannels; k++) { const d = b.getChannelData(k); for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > pk) pk = v; sq += v * v; } n += d.length; } if (!pk) return b; const g = Math.min(rms == null ? 6 : Math.pow(10, rms / 20) / Math.sqrt(sq / n), top / pk); for (let k = 0; k < b.numberOfChannels; k++) { const d = b.getChannelData(k); for (let i = 0; i < d.length; i++) d[i] *= g; } return b; }
   MUS.forEach(m => { m.make = makeSong; });
+  Object.assign(SYN, {
+    airwhoosh: (c, d) => { const m = master(c, 0.8); air(c, m, 0, d, 0.8, 260, 1700, 380, 0.6); air(c, m, 0.03, d * 0.9, 0.35, 140, 600, 160, 0.5); },
+    swish2: c => { const m = master(c, 0.8); air(c, m, 0, 0.4, 0.9, 500, 3200, 1100, 0.8, 0.4); },
+    slidein: c => { const m = master(c, 0.7); air(c, m, 0, 0.7, 0.7, 900, 4200, 1800, 1.8, 0.6); },
+    revswell: (c, d) => { const m = master(c, 0.8), n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), e = d - 0.12; n.buffer = rbuf(c, d); f.type = 'lowpass'; f.frequency.setValueAtTime(700, 0); f.frequency.exponentialRampToValueAtTime(9000, e); g.gain.setValueAtTime(0.0001, 0); g.gain.exponentialRampToValueAtTime(0.7, e); g.gain.exponentialRampToValueAtTime(0.0001, d); n.connect(f).connect(g).connect(m); n.start(0); n.stop(d); },
+    cinehit: c => { const m = master(c, 1); drum(c, m, 0, 1, 48, 2.3); partials(c, m, 0.005, 98, 0.16, 2.2, [[1, 1, 1], [2.32, 0.7, 0.8], [3.7, 0.45, 0.6], [5.1, 0.3, 0.45], [6.8, 0.18, 0.3]], 0.002); rn(c, m, 0.02, 2.4, 0.3, 'lowpass', 260, 40, 0.7, 0.01); },
+    bigdrum: c => { const m = master(c, 1); drum(c, m, 0, 0.75, 64, 0.7); drum(c, m, 0.42, 1, 56, 1.3); },
+    subdrop: c => { const m = master(c, 1), s = c.createOscillator(), g = c.createGain(); s.frequency.setValueAtTime(150, 0); s.frequency.exponentialRampToValueAtTime(34, 1.4); g.gain.setValueAtTime(0.0001, 0); g.gain.exponentialRampToValueAtTime(0.9, 0.015); g.gain.exponentialRampToValueAtTime(0.0001, 1.5); s.connect(g).connect(m); s.start(0); s.stop(1.55); rn(c, m, 0, 0.08, 0.3, 'lowpass', 1200, 300, 0.7); },
+    openup: c => { const m = master(c, 0.8); air(c, m, 0, 1.3, 0.5, 300, 3000, 2000, 0.6, 0.9);[48, 60, 67, 72, 76].forEach((n, i) => chime(c, m, 1.1 + i * 0.03, NOTE(n), i ? 0.18 : 0.3, 1.9)); drum(c, m, 1.1, 0.45, 60, 1.4); },
+    shimmer: c => { const m = master(c, 0.8);[84, 88, 91, 96, 100].forEach((n, i) => chime(c, m, i * 0.07, NOTE(n), 0.22, 1.8 - i * 0.15)); air(c, m, 0, 1.6, 0.12, 5000, 9000, 6000, 0.6, 0.3); },
+    twinkle: c => { const m = master(c, 0.8); chime(c, m, 0, NOTE(96), 0.35, 1); chime(c, m, 0.06, NOTE(103), 0.15, 0.7); },
+    chimeup: c => { const m = master(c, 0.8);[72, 76, 79, 84, 88].forEach((n, i) => chime(c, m, i * 0.09, NOTE(n), 0.25, 1.3)); },
+    kickwhoosh: c => { const m = master(c, 0.9); air(c, m, 0, 0.32, 1, 380, 2600, 800, 0.9, 0.35); rn(c, m, 0.1, 0.12, 0.25, 'lowpass', 500, 200, 0.7, 0.02); },
+    breakboard: c => { const m = master(c, 1); rn(c, m, 0, 0.05, 1, 'bandpass', 1500, 900, 1.2, 0.001); rn(c, m, 0, 0.18, 0.5, 'bandpass', 650, 300, 0.9); memb(c, m, 0, 200, 110, 90, 0.22, 0.6);[0.03, 0.06, 0.1, 0.14].forEach((t, i) => rn(c, m, t, 0.03, 0.3 - i * 0.05, 'bandpass', 2200 + i * 300, 0, 2, 0.001)); },
+    stomp: c => { const m = master(c, 1); memb(c, m, 0, 150, 80, 62, 0.4, 1); rn(c, m, 0, 0.12, 0.45, 'lowpass', 800, 200, 0.7); rn(c, m, 0.005, 0.25, 0.25, 'bandpass', 320, 200, 0.8); },
+    suspense: (c, d) => { const m = master(c, 0.8), f = c.createBiquadFilter(), g = c.createGain(); f.type = 'lowpass'; f.frequency.setValueAtTime(180, 0); f.frequency.exponentialRampToValueAtTime(1100, d * 0.92); g.gain.setValueAtTime(0.0001, 0); g.gain.exponentialRampToValueAtTime(0.5, d * 0.9); g.gain.exponentialRampToValueAtTime(0.0001, d);[55, 55.4, 82.4, 110.3].forEach(fq => { const s = c.createOscillator(); s.type = 'sawtooth'; s.frequency.value = fq; s.connect(f); s.start(0); s.stop(d); }); f.connect(g).connect(m); air(c, m, 0, d, 0.25, 200, 2500, 2500, 0.5, 0.95); },
+    woodtap: c => { const m = master(c, 0.9); memb(c, m, 0, 1050, 850, 820, 0.09, 0.8); rn(c, m, 0, 0.05, 0.3, 'bandpass', 1600, 0, 3); },
+    marimba2: c => { const m = master(c, 0.9); mallet(c, m, 0, NOTE(76), 0.6, 0.8); mallet(c, m, 0.12, NOTE(83), 0.5, 0.75); },
+    chime2: c => { const m = master(c, 0.8); chime(c, m, 0, NOTE(84), 0.4, 1.2); chime(c, m, 0.16, NOTE(91), 0.35, 1.4); },
+    softyes: c => { const m = master(c, 0.8); mallet(c, m, 0, NOTE(79), 0.5, 0.6); chime(c, m, 0.14, NOTE(84), 0.4, 1.4); chime(c, m, 0.14, NOTE(91), 0.12, 1.2); },
+    oops: c => { const m = master(c, 0.8); mallet(c, m, 0, NOTE(67), 0.55, 0.6); mallet(c, m, 0.22, NOTE(62), 0.55, 0.95); },
+    victory: c => { const m = master(c, 0.8);[72, 76, 79].forEach(n => chime(c, m, 0, NOTE(n), 0.25, 1.6));[84, 88].forEach((n, i) => chime(c, m, 0.25 + i * 0.12, NOTE(n), 0.25, 1.9)); drum(c, m, 0, 0.4, 70, 0.8); air(c, m, 0.2, 2, 0.1, 5000, 9000, 6000, 0.6, 0.2); },
+    bubblepop: c => { const m = master(c, 0.9); tone(c, m, 320, 0, 0.002, 0.09, 0.7, 'sine', 1150); rn(c, m, 0, 0.02, 0.15, 'bandpass', 2000, 0, 2); },
+    applause: (c, d) => { const m = master(c, 0.8); for (let i = 0; i < 220; i++) { const t = Math.random() * (d - 0.3), x = t / d, e = Math.min(1, x * 5) * (x > 0.7 ? (1 - x) / 0.3 : 1); rn(c, m, t, 0.02 + Math.random() * 0.03, (0.15 + Math.random() * 0.25) * (0.2 + 0.8 * e), 'bandpass', 900 + Math.random() * 1500, 0, 1.1, 0.001); } air(c, m, 0, d, 0.12, 600, 1200, 800, 0.5, 0.25); },
+    popper: c => { const m = master(c, 0.9); rn(c, m, 0, 0.09, 1, 'bandpass', 1800, 700, 0.8, 0.001); memb(c, m, 0, 220, 110, 90, 0.2, 0.6); for (let i = 0; i < 9; i++) chime(c, m, 0.12 + Math.random() * 0.8, NOTE(96 + Math.floor(Math.random() * 12)), 0.08, 0.6); },
+    harpgl: c => { const m = master(c, 0.8);[60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84, 86, 88, 91].forEach((n, i) => pluk(c, m, i * 0.045, NOTE(n), 0.16, 1.3)); },
+    wind: (c, d) => { const m = master(c, 0.7), b = fbus(c, m, d, 1.2, 1.5), n = c.createBufferSource(), f = c.createBiquadFilter(), l = c.createOscillator(), lg = c.createGain(); n.buffer = rbuf(c, d); f.type = 'bandpass'; f.Q.value = 0.8; f.frequency.value = 600; l.frequency.value = 0.35; lg.gain.value = 350; l.connect(lg).connect(f.frequency); const g = c.createGain(); g.gain.value = 0.6; n.connect(f).connect(g).connect(b); n.start(0); l.start(0); n.stop(d); l.stop(d); },
+    rain: (c, d) => { const m = master(c, 0.6), b = fbus(c, m, d, 0.6, 0.8), n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = rbuf(c, d); f.type = 'bandpass'; f.frequency.value = 2500; f.Q.value = 0.4; g.gain.value = 0.35; n.connect(f).connect(g).connect(b); n.start(0); n.stop(d); for (let i = 0; i < 90; i++) tone(c, b, 1800 + Math.random() * 2500, 0.3 + Math.random() * (d - 1), 0.001, 0.02, 0.05 + Math.random() * 0.06, 'sine', 900); },
+    murmur: (c, d) => { const m = master(c, 0.7), b = fbus(c, m, d, 0.8, 1); for (let k = 0; k < 6; k++) { const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain(); n.buffer = rbuf(c, d); f.type = 'bandpass'; f.frequency.value = 350 + k * 120; f.Q.value = 3; l.frequency.value = 2 + k * 0.7; lg.gain.value = 0.12; g.gain.value = 0.15; l.connect(lg).connect(g.gain); n.connect(f).connect(g).connect(b); n.start(0); l.start(0); n.stop(d); l.stop(d); } },
+    musicbox: c => { const m = master(c, 0.8);[[84, 0], [88, 0.25], [91, 0.5], [96, 0.75], [93, 1.0], [91, 1.25], [88, 1.5], [91, 1.75]].forEach(([n, t]) => partials(c, m, t, NOTE(n), 0.22, 1.1, [[1, 1, 1], [3, 0.12, 0.3], [5.4, 0.05, 0.15]], 0.002)); },
+    pianonote: c => { const m = master(c, 0.8);[60, 64, 67, 71].forEach((n, i) => { partials(c, m, i * 0.06, NOTE(n), 0.22, 2.3, [[1, 1, 1], [2, 0.45, 0.6], [3, 0.2, 0.4], [4, 0.1, 0.25], [5, 0.05, 0.15]], 0.004); rn(c, m, i * 0.06, 0.03, 0.04, 'bandpass', 2500, 0, 1); }); },
+    /* 기계음 같던 것 → 종·마림바·나무 소리로 (아이디·뜻은 그대로) */
+    count4: c => { const m = master(c, 0.8);[0, 1, 2].forEach(t => mallet(c, m, t, NOTE(81), 0.55, 0.5)); chime(c, m, 3, NOTE(88), 0.5, 0.9); },
+    tick: c => { const m = master(c, 0.8); for (let i = 0; i < 6; i++) { const t = i * 0.5, hi = i % 2 === 0; memb(c, m, t, hi ? 1500 : 1150, hi ? 1250 : 950, hi ? 1200 : 920, 0.07, 0.5); rn(c, m, t, 0.03, 0.25, 'bandpass', hi ? 2400 : 1800, 0, 3); } },
+    wrong: c => { const m = master(c, 0.8); mallet(c, m, 0, NOTE(50), 0.6, 0.9); mallet(c, m, 0, NOTE(51), 0.35, 0.8); drum(c, m, 0, 0.3, 90, 0.3); },
+    levelup: c => { const m = master(c, 0.8);[72, 76, 79, 84, 88, 91, 96].forEach((n, i) => chime(c, m, i * 0.075, NOTE(n), 0.2, i === 6 ? 1.0 : 0.45)); },
+    notify: c => { const m = master(c, 0.8); chime(c, m, 0, NOTE(86), 0.35, 0.5); chime(c, m, 0.12, NOTE(93), 0.35, 0.6); },
+    sparkle: c => { const m = master(c, 0.7);[0, 0.09, 0.15, 0.26, 0.31, 0.45, 0.52, 0.66, 0.8].forEach((t, i) => chime(c, m, t, NOTE([96, 103, 100, 108, 98, 105, 110, 101, 107][i] - 5), 0.12, 0.6)); air(c, m, 0, 1.3, 0.1, 5000, 9000, 6000, 0.6, 0.3); },
+    ddiring: c => { const m = master(c, 0.7);[84, 88, 91, 96, 100, 103].forEach((n, i) => chime(c, m, i * 0.07, NOTE(n - 5), 0.2, 0.7)); },
+    ppyong: c => { const m = master(c, 0.8); tone(c, m, 380, 0, 0.004, 0.14, 0.6, 'sine', 1400); },
+    slip: c => { const m = master(c, 0.7); tone(c, m, 1100, 0, 0.02, 0.7, 0.45, 'sine', 200); },
+    coin: c => { const m = master(c, 0.8); chime(c, m, 0, NOTE(83), 0.35, 0.3); chime(c, m, 0.08, NOTE(88), 0.35, 1); },
+    tada: c => { const m = master(c, 0.8);[60, 64, 67, 72].forEach((n, i) => chime(c, m, i * 0.06, NOTE(n + 12), 0.22, 1.5)); drum(c, m, 0, 0.35, 70, 0.6); },
+    buzz: c => { const m = master(c, 0.9); mallet(c, m, 0, NOTE(55), 0.6, 0.35); mallet(c, m, 0.25, NOTE(55), 0.6, 0.35); },
+    success: c => { const m = master(c, 0.8);[72, 76, 79, 84].forEach((n, i) => chime(c, m, i * 0.11, NOTE(n), 0.25, 1)); },
+    click: c => { const m = master(c, 0.9); memb(c, m, 0, 1300, 1050, 1000, 0.06, 0.6); rn(c, m, 0, 0.03, 0.25, 'bandpass', 2400, 0, 3); },
+    bell: c => { const m = master(c, 0.8); chime(c, m, 0, NOTE(72), 0.5, 2.1); },
+    whoosh: (c, d) => { const m = master(c, 0.8); air(c, m, 0, d, 0.85, 350, 2400, 600, 0.7); },
+    swoosh: (c, d) => { const m = master(c, 0.8); air(c, m, 0, d, 0.8, 300, 3500, 900, 0.9, 0.6); },
+    riser: (c, d) => { const m = master(c, 0.8); air(c, m, 0, d, 0.6, 200, 5500, 5500, 1, 0.97); tone(c, m, 110, 0, d * 0.95, 0.05, 0.08, 'triangle', 880); },
+    heart: c => { const m = master(c, 1);[[0, 1], [0.27, 0.7]].forEach(([t, v]) => { memb(c, m, t, 110, 55, 44, 0.35, v); rn(c, m, t, 0.1, 0.3 * v, 'lowpass', 400, 120, 0.7, 0.004); }); },
+    drumroll: (c, d) => { const m = master(c, 0.9); for (let t = 0; t < d - 0.4; t += 0.045) rn(c, m, t + Math.random() * 0.01, 0.06, 0.12 + t / d * 0.4, 'bandpass', 700 + Math.random() * 400, 0, 0.9); drum(c, m, d - 0.4, 0.9, 60, 0.4); rn(c, m, d - 0.4, 0.4, 0.4, 'highpass', 5000, 0, 0.7); },
+    clap: (c, d) => { const m = master(c, 0.8); for (let i = 0; i < 26; i++) { const t = i * 0.08 + Math.random() * 0.05; rn(c, m, t, 0.06, 0.35 + Math.random() * 0.3, 'bandpass', 1100 + Math.random() * 700, 0, 1.2, 0.001); } void d; }
+  });
   /* 모든 효과음 마무리(12/18 「고급스러운 음색」): 낮은 소리 살짝 키우고 날카로운 높은 소리 깎기 → 진공관처럼 부드럽게 눌러 배음 더하기 → 어두운 홀 울림(좌우로 퍼짐) */
-  const WET = { typing: 0.05, tick: 0.05, count4: 0.07, click: 0.04, shutter: 0.05, page: 0.07, zip: 0.09, whip: 0.1, impact: 0.3, sting: 0.28, deephit: 0.26, doodung: 0.26, boom: 0.26, buk: 0.24, jing: 0.2, fanfare: 0.2, cheer: 0.12 };
+  const WET = { typing: 0.05, tick: 0.05, count4: 0.07, click: 0.04, shutter: 0.05, page: 0.07, zip: 0.09, whip: 0.1, impact: 0.3, sting: 0.28, deephit: 0.26, doodung: 0.26, boom: 0.26, buk: 0.24, jing: 0.2, fanfare: 0.2, cheer: 0.12, cinehit: 0.3, bigdrum: 0.26, openup: 0.26, shimmer: 0.24, twinkle: 0.24, chimeup: 0.22, victory: 0.22, harpgl: 0.22, musicbox: 0.2, pianonote: 0.22, wind: 0.06, rain: 0.04, murmur: 0.08, applause: 0.1, woodtap: 0.08, breakboard: 0.12, stomp: 0.14 };
   let IR = null;
   const irOf = c => { if (!IR) { const n = Math.ceil(2.4 * SR), pre = Math.ceil(0.014 * SR); let s = 12345; IR = [0, 1].map(() => { const d = new Float32Array(n); let lp = 0; for (let i = pre; i < n; i++) { s = (s * 16807) % 2147483647; const r = s / 1073741823.5 - 1, x = (i - pre) / (n - pre); lp += (0.3 + 0.6 * (1 - x)) * (r - lp); d[i] = lp * Math.pow(1 - x, 3.2); } return d; }); } const b = c.createBuffer(2, IR[0].length, SR); IR.forEach((d, k) => b.copyToChannel(d, k)); return b; };
   const SAT = (() => { const n = 2048, cv = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; cv[i] = Math.tanh(1.8 * x) / Math.tanh(1.8); } return cv; })();
@@ -178,11 +252,28 @@
     const cp = c.createDynamicsCompressor(); cp.threshold.value = -16; cp.ratio.value = 3; cp.attack.value = 0.012; cp.release.value = 0.25;
     src.connect(ls).connect(hs).connect(lp).connect(ws); ws.connect(cp); ws.connect(rev).connect(wet).connect(cp); cp.connect(c.destination); src.start(0);
     const b = await c.startRendering(), f = Math.min(b.length, Math.ceil(0.08 * SR)); for (let k = 0; k < b.numberOfChannels; k++) { const d = b.getChannelData(k); for (let i = 0; i < f; i++) d[d.length - 1 - i] *= i / f; }
-    return level(b, null, 0.8);
+    return level(b, null, TOP[id] || 0.8);
   }
+  const TOP = { wind: 0.4, rain: 0.3, murmur: 0.4, applause: 0.65, suspense: 0.7 };  /* 계속 깔리는 소리는 작게 */
   const RAW = Object.assign({}, SYN); SFX.forEach(s => { s.make = async q => { const c = new OfflineAudioContext(2, Math.ceil(q.dur * SR), SR); RAW[q.id](c, q.dur); return polish(await c.startRendering(), q.id); }; });
   const dr = NC.media.SOUNDS.find(s => s.id === 'm-drum'); if (dr) dr.grp = '힘참';
   NC.media.addSounds(SFX.concat(MUS), SYN);
+  /* 12/18 팀장님 「카테고리화도 신경써서」: 효과음 종류(이 순서로 보임) — 종류 안에서도 쓰임새 순서 */
+  const CATS = [
+    ['넘김·움직임', 'whoosh swoosh whip softwhoosh airwhoosh swish2 slidein revswell zip page rewind rise2'],
+    ['타격·임팩트', 'deephit impact cinehit doodung boom hit bigdrum subdrop dropbass'],
+    ['로고·등장', 'sting openup shimmer twinkle chimeup sparkle'],
+    ['태권도', 'mitt kickwhoosh dobok breakboard stomp buk jing janggu whistle'],
+    ['긴장·차오름', 'riser suspense drumroll heart tick count4'],
+    ['알림·버튼', 'woodtap click pop notify chime2 marimba2 ding bell shutter'],
+    ['정답·결과', 'right softyes success levelup coin victory wrong buzz oops fail'],
+    ['예능·재미', 'boing ppyong bubblepop ddiring slip bubbles scratch typing'],
+    ['축하·박수', 'applause clap cheer fanfare tada popper harpgl'],
+    ['분위기·감성', 'wind rain murmur musicbox pianonote']
+  ], REN = { count4: '똑 똑 똑 띵— (3초 세기)', tick: '째깍째깍 (3초)', buzz: '뚜둑 (아니에요)', heart: '두근두근 (심장)', coin: '띠링 (동전)', click: '딸깍 (나무)', pop: '톡', bell: '종소리', success: '성공 (차임)', tada: '짜잔', whoosh: '휘익', swoosh: '쉬익 (넓게)', riser: '긴장감 상승', drumroll: '두구두구', clap: '박수 (몇 명)' };
+  NC.media.SFX_CATS = CATS.map(c => c[0]); NC.media.SFX_ORDER = {};
+  { let i = 0; CATS.forEach(([g, ids]) => ids.split(' ').forEach(id => { NC.media.SFX_ORDER[id] = i++; const s = NC.media.SOUNDS.find(q => q.id === id); if (s) s.grp = g; })); }
+  NC.media.SOUNDS.forEach(s => { if (REN[s.id]) s.name = REN[s.id]; });
   { const KS = NC.media.kit.SYN || {}; NC.media.SOUNDS.forEach(s => { if (s.make || s.cat !== 'sfx' || !KS[s.id]) return; s.make = async q => { const c = new OfflineAudioContext(2, Math.ceil(q.dur * SR), SR); KS[q.id](c, q.dur); return polish(await c.startRendering(), q.id); }; }); }  /* 예전 효과음(삐빅·두근 등)도 같은 마무리 */
 
   /* ---------- 소리 묶음: 배경 음악 + 장면이 바뀔 때 나는 효과음 ---------- */

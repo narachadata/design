@@ -3067,7 +3067,7 @@ function renderVideoSide(body) {
     <details class="fx" ${railV ? 'open' : ''}><summary>배경 음악 <small>${mus.length}곡 · 프로그램이 만든 소리</small></summary>
     ${sndChips('sndg', sndG, mus)}<div class="snd-list">${mus.filter(m => sndG === 'all' || m.grp === sndG).map(m => `<div class="snd-it"><button class="btn icon sm snd-play" data-snd="b:${m.id}" title="들어 보기"><svg class="ic"><use href="#i-play"/></svg></button><span>${esc(m.name)}</span><button class="btn sm" data-setmusic="b:${m.id}" data-name="${esc(m.name)}">${A && A.src === 'b:' + m.id ? '사용 중' : '쓰기'}</button></div>`).join('')}</div></details>
     <details class="fx" ${railV ? 'open' : ''}><summary>효과음 <small>${sfx.length}개 · ＋ 누르면 재생 위치에</small></summary>
-    ${sndChips('sfxg', sfxG, sfx)}<div class="sfx-grid">${sfx.filter(m => sfxG === 'all' || m.grp === sfxG).map(x => `<div class="sfx-it"><button class="snd-play" data-snd="b:${x.id}" title="들어 보기"><svg class="ic"><use href="#i-play"/></svg></button><span>${esc(x.name)}</span><button class="sfx-add" data-addsfx="b:${x.id}" data-name="${esc(x.name)}" title="타임라인 재생 위치에 넣기">＋</button></div>`).join('')}</div></details>
+    ${sfxPanel(sfx)}</details>
     <p class="hint">보관함의 원본은 <b>이 PC에만</b> 있고 문서에는 이름만 저장됩니다(드라이브에 올라가지 않음). 기본 음악·효과음은 프로그램이 직접 만든 소리라 저작권 걱정이 없습니다.</p>`;
   } else if (vTab === 'text') {
     const presets = [['thud', '꽝! 구름', '쿵 떨어지며 구름이 피어오름'], ['wordthud', '단어씩 꽝! 구름', '낱말마다 쿵쿵'], ['type', '타자기', '한 글자씩 쳐지듯'], ['char', '한 글자씩', '톡톡 떠오르기'], ['word', '단어씩', '말하듯 끊어서'], ['line', '한 줄씩', '줄마다 떠오르기'], ['pop', '톡 튀어나오기', '제목 강조'], ['blur', '흐릿하게', '부드럽게 또렷'], ['spin', '돌며 나타나기', '경쾌하게'], ['bounce', '통통 튀며', '아이들 느낌']];
@@ -3316,11 +3316,11 @@ function vtAllHTML() {
   const S = NC.vtpl.SIZES, VK = NC.vkit, vd0 = isVideoDoc(), all = NC.vtpl.LIST.filter(t => NC.vtpl.fits(t, vtSize)), list = all.filter(t => vtGrp === 'all' || t.grp === vtGrp).sort((p, q) => (q.kit ? 1 : 0) - (p.kit ? 1 : 0));
   const resp = (NC.tpl.list || []).filter(t => t.responsive), here = vBlank() && Math.abs(doc.w - S[vtSize].w) < 0.5 && Math.abs(doc.h - S[vtSize].h) < 0.5;
   return `<div class="seg vt-size">${['169', '916', '45', '11'].map(k => `<button data-vts="${k}" aria-pressed="${vtSize === k}">${S[k].name}</button>`).join('')}</div>
-  ${VK ? `<div class="chips-row">${[['all', `모두 ${all.length}`], ...VK.TGROUPS.filter(g => all.some(t => t.grp === g[0]))].map(([k, n]) => `<button data-vtg="${k}" aria-pressed="${vtGrp === k}">${n}</button>`).join('')}${vd0 ? `<button data-vtm="scene" data-vsgo="end" title="영상 끝에 붙이는 엔딩 장면 — 장면 칸의 「엔딩·끝」">엔딩 장면 ${VK.SC.filter(s => s.grp === 'end').length} ▸</button>` : ''}</div>` : ''}
-  <p class="hint">${here ? TPL_HINT : (isVideoDoc() ? TPL_HINT : '누르면 새 영상으로 열립니다. 지금 영상은 그대로 남습니다.')} 마우스를 올리면 장면이 차례로 넘어갑니다. 글·사진은 모두 바꿔 쓰세요.</p>
+  ${VK ? `<div class="chips-row">${[['all', `모두 ${all.length}`, `이 크기에 맞는 템플릿 ${all.length}개 (전체 ${NC.vtpl.LIST.length}개)`], ...VK.TGROUPS.filter(g => all.some(t => t.grp === g[0]))].map(([k, n, ti]) => `<button data-vtg="${k}" aria-pressed="${vtGrp === k}"${ti ? ` title="${ti}"` : ''}>${n}</button>`).join('')}${vd0 ? `<button data-vtm="scene" data-vsgo="end" title="영상 끝에 붙이는 엔딩 장면 — 장면 칸의 「엔딩·끝」">엔딩 장면 ${VK.SC.filter(s => s.grp === 'end').length} ▸</button>` : ''}</div>` : ''}
+  <details class="vt-help"><summary>사용법 · 개수</summary><p class="hint">${here ? TPL_HINT : (isVideoDoc() ? TPL_HINT : '누르면 새 영상으로 열립니다. 지금 영상은 그대로 남습니다.')} 마우스를 올리면 장면이 차례로 넘어갑니다. 글·사진은 모두 바꿔 쓰세요. 숫자는 <b>지금 고른 크기에 맞는 템플릿</b> 수입니다(전체 ${NC.vtpl.LIST.length}개 — 세로 쇼츠 전용처럼 크기가 안 맞는 것은 빠짐). 장면 하나씩 끼워 넣는 템플릿은 <b>장면</b> 칸에 있습니다.</p></details>
   <div class="vt-grid">${list.map(t => `<button class="vt-card" data-vtpl="${t.id}"${isVideoDoc() ? ' draggable="true"' : ''} title="${esc(t.desc)}"><div class="tbox vt-th" data-w="${S[vtSize].w}" data-h="${S[vtSize].h}">${vtThumb(t.id)}</div><b>${esc(t.name)}</b><small>${esc(t.desc)} · ${Math.round(NC.vtpl.total(t.id, vtSize))}초</small></button>`).join('')}</div>
   <h3>디자인 템플릿으로 영상 만들기 <small class="vd-sm">${resp.length}개</small></h3>
-  <p class="hint">크기에 맞춰 바뀌는 디자인 템플릿(명절 휴관 카드·SNS 등)을 이 크기로 만들고, 글자·사진이 차례로 나타나는 움직임과 음악을 넣어 영상으로 엽니다.</p>
+  <details class="vt-help"><summary>설명</summary><p class="hint">크기에 맞춰 바뀌는 디자인 템플릿(명절 휴관 카드·SNS 등)을 이 크기로 만들고, 글자·사진이 차례로 나타나는 움직임과 음악을 넣어 영상으로 엽니다.</p></details>
   <div class="vt-rlist">${resp.slice(0, 80).map(t => `<button data-vresp="${t.id}">${esc(t.name)}</button>`).join('')}</div>`;
 }
 /* 장면 하나씩 끼워 넣기 */
@@ -3329,7 +3329,7 @@ function vtSceneHTML() {
   const VK = NC.vkit, rk = s => VS_NEW.test(s.id) ? -2 : s.grp === 'end' && (s.snd || []).length ? -1 : 0, list = VK.SC.filter(s => vsGrp === 'all' || s.grp === vsGrp).map((s, i) => [s, i]).sort((p, q) => (vsGrp !== 'all' ? rk(p[0]) - rk(q[0]) : 0) || p[1] - q[1]).map(p => p[0]);  /* 12/18 팀장님 「엔딩이 들어간 게 맞나?」: 묶음마다 개수, 엔딩은 새것·효과음 있는 것 먼저 */
   return `<div class="chips-row">${[['all', `모두 ${VK.SC.length}`], ...VK.GROUPS.map(([k, n]) => [k, `${n} ${VK.SC.filter(s => s.grp === k).length}`])].map(([k, n]) => `<button data-vsg="${k}" aria-pressed="${vsGrp === k}">${n}</button>`).join('')}</div>
   <div class="vs-th" role="group" aria-label="장면 색"><button data-vst="" aria-pressed="${!vsTheme}" title="장면마다 어울리는 색">추천</button>${Object.entries(VK.TH).map(([k, v]) => `<button data-vst="${k}" aria-pressed="${vsTheme === k}" title="${esc(v.name)}"><i style="background:${v.bg};border-color:${v.acc}"></i></button>`).join('')}</div>
-  <p class="hint">${TPL_HINT} 🔊 표시는 효과음·화면 효과도 함께 들어갑니다. 빈 사진 자리에는 보관함의 동영상·사진을 끌어 넣으면 됩니다.</p>
+  <details class="vt-help"><summary>사용법</summary><p class="hint">${TPL_HINT} 🔊 표시는 효과음·화면 효과도 함께 들어갑니다. 빈 사진 자리에는 보관함의 동영상·사진을 끌어 넣으면 됩니다.</p></details>
   <div class="vt-grid">${list.map(s => { const th = vsTheme || s.th; return `<button class="vt-card" draggable="true" data-vscn="${s.id}" title="${esc(s.desc)}"><div class="tbox vt-th" data-w="${doc.w}" data-h="${doc.h}">${vtSheet(['S', s.id, doc.w, doc.h, th].join('|'), doc.w, doc.h, VK.sceneOf(s.id, doc.w, doc.h, th)[0])}</div><b>${VS_NEW.test(s.id) ? '<span class="vt-new">새</span>' : ''}${esc(s.name)}${(s.snd || []).length ? ' <span title="효과음·화면 효과가 함께 들어갑니다">🔊</span>' : ''}</b><small>${esc(s.desc)}</small></button>`; }).join('')}</div>`;
 }
 /* 분위기: 만든 영상에 자막 모양·넘김·색감·소리를 한 번에 */
@@ -3471,6 +3471,17 @@ async function applyRespToVideo(id) {
 }
 /* ---- 소리 묶음: 배경 음악 + 장면 바뀔 때 효과음. 다시 고르면 전에 묶음으로 넣은 소리만 바꿔 줌(직접 넣은 소리는 그대로) ---- */
 let sndG = 'all', sfxG = 'all';
+/* 효과음: 종류별(개수) · 「템플릿에 쓰인 소리」 · 모두 = 종류마다 제목 (12/18 팀장님 「정리해서 · 카테고리화도 신경써서」) */
+const sfxIt = x => `<div class="sfx-it"><button class="snd-play" data-snd="b:${x.id}" title="들어 보기"><svg class="ic"><use href="#i-play"/></svg></button><span title="${esc(x.name)}">${esc(x.name)}</span><button class="sfx-add" data-addsfx="b:${x.id}" data-name="${esc(x.name)}" title="타임라인 재생 위치에 넣기">＋</button></div>`;
+function sfxPanel(sfx) {
+  const CATS = NC.media.SFX_CATS || [], O = NC.media.SFX_ORDER || {}, so = L => L.slice().sort((p, q) => (O[p.id] == null ? 999 : O[p.id]) - (O[q.id] == null ? 999 : O[q.id]));
+  const used = new Set(); ((NC.vkit && NC.vkit.SC) || []).forEach(s => (s.snd || []).forEach(z => used.add(z[0]))); (NC.media.PACKS || []).forEach(p => [p.first, p.last, ...(p.cut || [])].forEach(id => id && used.add(id)));
+  const tpl = so(sfx.filter(x => used.has(x.id))), rest = sfx.filter(x => !CATS.includes(x.grp));
+  if (sfxG !== 'all' && sfxG !== 'tpl' && !CATS.includes(sfxG)) sfxG = 'all';
+  const grid = L => `<div class="sfx-grid">${so(L).map(sfxIt).join('')}</div>`, chips = [['all', `모두 ${sfx.length}`], ['tpl', `🎬 템플릿에 쓰인 ${tpl.length}`], ...CATS.map(g => [g, `${g} ${sfx.filter(x => x.grp === g).length}`])];
+  const body = sfxG === 'tpl' ? grid(tpl) : sfxG !== 'all' ? grid(sfx.filter(x => x.grp === sfxG)) : CATS.concat(rest.length ? ['기타'] : []).map(g => { const L = g === '기타' ? rest : sfx.filter(x => x.grp === g); return L.length ? `<h4 class="sfx-h">${esc(g)} <small>${L.length}</small></h4>${grid(L)}` : ''; }).join('');
+  return `<div class="chips-row">${chips.map(([k, n]) => `<button data-sfxg="${k}" aria-pressed="${sfxG === k}">${esc(n)}</button>`).join('')}</div>${body}`;
+}
 const sndChips = (k, v, L) => `<div class="chips-row">${['all', ...new Set(L.map(x => x.grp).filter(Boolean))].map(g => `<button data-${k}="${g}" aria-pressed="${g === v}">${g === 'all' ? '모두' : g}</button>`).join('')}</div>`;
 function soundPackCore(id) {
   const p = NC.media.PACKS.find(x => x.id === id), TR = tracks(), nm = k => (NC.media.SOUNDS.find(x => x.id === k) || {}).name || '효과음'; let n = 0, kept = false;
