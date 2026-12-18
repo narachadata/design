@@ -3,7 +3,7 @@
 // 효과 한 개 = 타임라인 「효과」 줄의 조각 { vfx: 효과 이름, at, dur, a: 세기 0~1 }. 그 시간 동안 화면 전체에 걸림 (프리미어 '조정 레이어'처럼 여러 장면에 걸쳐도 됨).
 window.NC = window.NC || {};
 NC.vfx = (function () {
-  const CATS = [['hit', '타격·순간'], ['film', '영화·필름'], ['light', '빛·날림'], ['digi', '디지털·글리치'], ['warp', '모양·변형'], ['art', '그림체']];
+  const CATS = [['hit', '타격·순간'], ['film', '영화·필름'], ['light', '빛·날림'], ['digi', '디지털·글리치'], ['warp', '모양·변형'], ['art', '그림체'], ['act', '액션·스포츠'], ['glow', '빛 효과'], ['look', '영화 색감']];  /* 12/18 액션·빛·색감: 보리스FX 사파이어·레드자이언트 유니버스·매직불릿에서 많이 쓰는 효과를 본떠 만듦 */
   /* 셰이더에서 쓰는 이름 — u: 자리(0~1, 위가 0) · q: 가운데가 0인 자리(세로 기준 비율) · t: 시작하고 흐른 초 · p: 0~1 진행 · A: 세기 0~1 · R: 화면 크기 · asp: 가로/세로 · F: 1 - p 를 부드럽게(순간 효과가 잦아듦) */
   const HEAD = `#version 300 es
 precision highp float; in vec2 v; out vec4 o_; uniform sampler2D tx; uniform vec2 R; uniform float t,p,A,D;
@@ -101,7 +101,35 @@ float edge(vec2 u,float w){vec2 e=w/R;float a=lum(S(u+vec2(-e.x,-e.y))),b=lum(S(
     ['duo', '두 가지 색', 'art', 0, 1, '남색·빨강 두 색으로 (나라차 색)', 'float l=con(vec3(lum(S(u))),1.2).r;vec3 g=mix(vec3(.07,.1,.3),vec3(.85,.2,.22),smoothstep(.05,.55,l));g=mix(g,vec3(1.,.93,.85),smoothstep(.5,1.,l));c=mix(S(u),g,Z);', ''],
     ['pop', '팝아트 4색', 'art', 0, 1, '앤디 워홀처럼 네 가지 색', 'vec2 w=fract(u*2.),i=floor(u*2.);float l=lum(S(w)),n=i.x+i.y*2.;vec3 a=.5+.5*cos(6.283*(n*.23+vec3(.0,.35,.6))),b=.5+.5*cos(6.283*(n*.23+.5+vec3(.1,.3,.7)));c=mix(a*.25,mix(b,vec3(1.),smoothstep(.6,.95,l)),smoothstep(.2,.6,l));c=mix(S(u),c,step(.02,Z));', ''],
     ['paint', '수채화', 'art', 0, 1, '붓으로 그린 듯 뭉개짐', 'vec3 m=vec3(0);float bv=9.;for(int k=0;k<4;k++){vec3 s=vec3(0),s2=vec3(0);vec2 g=vec2(k<2?-1.:1.,(k==0||k==2)?-1.:1.);for(int i=0;i<4;i++)for(int j=0;j<4;j++){vec3 z=S(u+g*vec2(i,j)*(R.y/720.*1.7)/R);s+=z;s2+=z*z;}s/=16.;s2=abs(s2/16.-s*s);float q2=s2.r+s2.g+s2.b;if(q2<bv){bv=q2;m=s;}}float pa=ns(u*R*.35)*.06-.03;c=mix(S(u),sat(m,1.25)+pa,Z);', ''],
-    ['xpro', '강렬한 색', 'art', 0, 0.7, '색을 쨍하게 — 시범·쇼츠', 'c=S(u);vec3 g=con(sat(c,1.5),1.14);c=mix(c,g,Z);', '']
+    ['xpro', '강렬한 색', 'art', 0, 0.7, '색을 쨍하게 — 시범·쇼츠', 'c=S(u);vec3 g=con(sat(c,1.5),1.14);c=mix(c,g,Z);', ''],
+    /* ---- 액션·스포츠 (사파이어 S_Shake·S_Swish·S_DigitalDamage, 유니버스 Glitch·Directional Blur 계열) ---- */
+    ['whipy', '휙 (세로)', 'act', 0.4, 0.7, '위아래로 휙 — 점프·내려찍기', 'float e=sin(p*3.14159);for(int i=0;i<24;i++){c+=S(u+vec2(0.,(float(i)/24.-.5)*e*A*.5));}c/=24.;', 'whip'],
+    ['quake', '강한 지진', 'act', 0.8, 0.8, '크게 흔들리며 번짐 — 격파·착지', 'vec3 s=vec3(0);for(int i=0;i<6;i++){float tt=t-float(i)*.006;vec2 d=vec2(ns(vec2(tt*40.,1.)),ns(vec2(tt*37.,9.)))-.5;s+=S((u-.5)/(1.+.12*A*F)+.5+d*.2*A*F);}c=s/6.;', 'impact'],
+    ['pullout', '쿵 축소', 'act', 0.5, 0.6, '순간 멀어졌다 돌아옴 — 반동', 'float e=p<.14?p/.14:pow(1.-(p-.14)/.86,2.);c=S((u-.5)*(1.+.35*A*e)+.5);', 'mitt'],
+    ['glhit', '글리치 순간', 'act', 0.45, 0.8, '화면이 조각나 어긋났다 돌아옴 (디지털 손상)', 'float s=floor(t*24.);vec2 b=floor(u*vec2(8.,18.));float r=h2(b+s),k=step(.6,r)*A*F;vec2 o=vec2((h2(b*1.7+s)-.5)*.25*k,0.);c=vec3(S(u+o+vec2(.012*k,0.)).r,S(u+o).g,S(u+o-vec2(.012*k,0.)).b);c=mix(c,c.gbr,step(.93,r)*k);', 'zip'],
+    ['jelly', '젤리 출렁', 'act', 0.7, 0.6, '맞은 화면이 젤리처럼 출렁', 'float e=exp(-p*5.)*sin(p*40.)*A;vec2 d=u-.5;d.x*=1.+e*.12;d.y*=1.-e*.12;c=S(d+.5);', 'buk'],
+    ['flashc', '색 번쩍', 'act', 0.4, 0.8, '색깔 빛으로 번쩍 — 시범 음악 박자', 'c=S(u);vec3 k=.5+.5*cos(6.283*(floor(t*10.)*.37+vec3(0.,.33,.67)));c=mix(c,scr(c,k),F*A*.9);', ''],
+    ['tvoff', '화면 꺼짐', 'act', 0.6, 1, '옛날 텔레비전이 꺼지듯 한 줄로 — 장면 끝', 'float k=clamp(p*A*1.6,0.,1.),sy=max(.004,1.-smoothstep(0.,.55,k)),sx=max(.002,1.-smoothstep(.55,1.,k));vec2 d=(u-.5)/vec2(sx,sy);c=(abs(d.x)<.5&&abs(d.y)<.5)?min(S(d+.5)*(1.+k*2.),vec3(1.)):vec3(0.);', ''],
+    ['speedl', '속도선', 'act', 0, 0.7, '만화처럼 옆으로 흐르는 속도선 — 달리기·돌진', 'c=S(u);float y=floor(u.y*90.),s=h1(y),x=fract(u.x*.6+t*(2.+s*3.)+s*7.),w=step(.82,s)*smoothstep(0.,.25,x)*(1.-smoothstep(.25,.5,x));c=mix(c,vec3(1.),w*.8*Z*smoothstep(.1,.45,abs(u.y-.5)));', ''],
+    ['dirblur', '방향 블러', 'act', 0, 0.6, '옆으로 끌리는 모션 블러 — 빠른 움직임', 'for(int i=0;i<20;i++){c+=S(u+vec2((float(i)/20.-.5)*.06*Z,0.));}c/=20.;', ''],
+    ['bounce', '박자 통통', 'act', 0, 0.5, '1분 120박에 맞춰 화면이 통통 튐', 'float e=pow(1.-abs(sin(t*6.2832)),2.);c=S((u-.5)/(1.+.06*Z)+.5+vec2(0.,.03*Z*e));', ''],
+    ['strobec', '스트로브', 'act', 0, 0.6, '클럽 조명처럼 빠르게 깜빡', 'c=S(u);c=mix(c,c*.25,step(.5,fract(t*8.))*Z);', ''],
+    /* ---- 빛 효과 (사파이어 S_Glow·S_Rays·S_Glint·S_Aurora, 유니버스 Prism·Chromatic Glow 계열) ---- */
+    ['glowfx', '빛 번짐 (글로우)', 'glow', 0, 0.7, '밝은 곳이 은은하게 번짐', 'c=S(u);vec3 b=max(blur(u,.04)-.55,0.)*2.2;c=scr(c,b*Z*1.4);', ''],
+    ['rays', '빛줄기', 'glow', 0, 0.7, '밝은 곳에서 빛이 뻗어 나옴 (갓 레이)', 'c=S(u);vec2 o=vec2(.5+sin(t*.3)*.1,.3);vec3 s=vec3(0);for(int i=0;i<28;i++){float k=float(i)/28.;s+=max(S(mix(u,o,k*.45))-.6,0.)*(1.-k);}c=scr(c,s/28.*Z*5.);', ''],
+    ['glint', '별빛 반짝', 'glow', 0, 0.7, '밝은 점마다 십자 별빛', 'c=S(u);vec3 g=vec3(0);for(int i=-12;i<=12;i++){float f=float(i)/12.,w=pow(1.-abs(f),2.);g+=(max(S(u+vec2(f*.05/asp,0.))-.78,0.)+max(S(u+vec2(0.,f*.05))-.78,0.))*w;}c=scr(c,g*Z*.9*(.8+.2*sin(t*6.)));', ''],
+    ['aberr', '렌즈 색번짐', 'glow', 0, 0.6, '가장자리로 갈수록 빨강·파랑이 갈라짐', 'vec2 d=(u-.5)*.05*Z*length(u-.5);c=vec3(S(u+d).r,S(u).g,S(u-d).b);', ''],
+    ['halo', '윤곽 빛', 'glow', 0, 0.8, '사람 윤곽에 빛이 둘러짐 (엣지 글로우)', 'float e=0.;for(int i=0;i<6;i++){e+=edge(u,1.5+float(i)*2.);}e/=6.;vec3 k=mix(vec3(.3,.7,1.),vec3(1.,.5,.2),.5+.5*sin(t));c=scr(S(u),k*smoothstep(.05,.5,e)*Z*1.3);', ''],
+    ['aurora', '오로라', 'glow', 0, 0.8, '하늘에 오로라가 일렁임', 'c=S(u);float n=fbm(vec2(u.x*3.+t*.2,t*.1)),y=.18+.12*n,m=exp(-pow((u.y-y)*6.,2.))*smoothstep(.2,.8,fbm(vec2(u.x*8.,t*.3)));c=scr(c,mix(vec3(.2,1.,.6),vec3(.5,.3,1.),u.x)*m*Z*.9);', ''],
+    ['prism', '프리즘', 'glow', 0, 0.7, '무지개처럼 세 겹으로 겹쳐 보임', 'vec2 d=vec2(.012,.006)*Z*(1.+.3*sin(t*2.));c=vec3(S(u-d).r,S(u).g,S(u+d).b)*.7+S(u)*.3;c=scr(c,max(blur(u,.02)-.6,0.)*Z);', ''],
+    /* ---- 영화 색감 (매직불릿 Looks·Colorista 계열) ---- */
+    ['bleach', '블리치 바이패스', 'look', 0, 0.8, '색을 빼고 대비를 세게 — 액션 영화', 'c=S(u);vec3 g=con(mix(c,vec3(lum(c)),.55),1.35);c=mix(c,g,Z);', ''],
+    ['redpop', '빨강만 남기기', 'look', 0, 1, '빨간 띠·장식만 색, 나머지는 흑백 (컬러 팝)', 'c=S(u);float r=smoothstep(.08,.25,c.r-max(c.g,c.b));c=mix(c,mix(vec3(lum(c)),c,r),Z);', ''],
+    ['hdr', 'HDR 또렷', 'look', 0, 0.6, '어두운 곳·밝은 곳을 살려 또렷하게', 'c=S(u);vec3 g=c+(c-blur(u,.03))*1.6;g=mix(g,sqrt(max(g,0.)),.25);c=mix(c,sat(g,1.15),Z);', ''],
+    ['sharp', '선명하게', 'look', 0, 0.6, '흐릿한 화면을 또렷하게 (샤픈)', 'vec2 e=1.2/R;vec3 m=S(u)*5.-S(u+vec2(e.x,0.))-S(u-vec2(e.x,0.))-S(u+vec2(0.,e.y))-S(u-vec2(0.,e.y));c=mix(S(u),m,Z*.7);', ''],
+    ['matte', '매트 필름', 'look', 0, 0.8, '검정을 살짝 띄운 감성 영상색', 'c=S(u);vec3 g=c*.88+.07;g=mix(g,g*vec3(1.03,1.,.94),.6);c=mix(c,g,Z);', ''],
+    ['cyber', '사이버펑크', 'look', 0, 0.8, '분홍·청록 네온 색 — 밤 장면', 'c=S(u);float l=lum(c);vec3 g=mix(mix(vec3(.1,0.,.2),vec3(1.,.2,.7),l),vec3(.2,1.,1.),smoothstep(.6,1.,l));c=mix(c,mix(c,g,.65),Z);', ''],
+    ['flick', '필름 깜빡임', 'look', 0, 0.6, '옛 영사기처럼 밝기가 떨림', 'c=S(u)*(1.+(h1(floor(t*24.))-.5)*.25*Z);', '']
   ].map(a => ({ id: a[0], name: a[1], cat: a[2], hit: a[3], a: a[4], tip: a[5], fs: a[6], snd: a[7] || '' }));
   const MAP = new Map(L.map(e => [e.id, e])), get = id => MAP.get(id);
   /* 한 번에 여러 개: [이름, 설명, 순간이면 'hit' 아니면 'scene', [[효과, 늦게(초), 길이(0 = 원래 길이·장면 전체), 세기]…], 효과음] */
@@ -118,7 +146,11 @@ float edge(vec2 u,float w){vec2 e=w/R;float a=lum(S(u+vec2(-e.x,-e.y))),b=lum(S(
     ['camcorder', '옛날 캠코더', '비디오테이프 + 녹화 화면', 'scene', [['vhs', 0, 0, 0.8], ['rec', 0, 0, 1]]],
     ['mv', '뮤직비디오', '강렬한 색 + 가로 빛줄기 + 가장자리', 'scene', [['xpro', 0, 0, 0.6], ['streak', 0, 0, 0.8], ['vig', 0, 0, 0.5]]],
     ['epic', '시범단 (불꽃)', '차가운 색 + 불티 + 시네마 띠', 'scene', [['cold', 0, 0, 0.6], ['ember', 0, 0, 1], ['lbox', 0, 0, 1]]],
-    ['horror', '긴장·스릴러', '새벽빛 + 손에 든 카메라 + 가장자리', 'scene', [['cold', 0, 0, 0.9], ['sway', 0, 0, 0.7], ['vig', 0, 0, 0.9]]]
+    ['horror', '긴장·스릴러', '새벽빛 + 손에 든 카메라 + 가장자리', 'scene', [['cold', 0, 0, 0.9], ['sway', 0, 0, 0.7], ['vig', 0, 0, 0.9]]],
+    ['brk', '격파 순간', '색 번쩍 + 강한 지진 + 글리치 + 쿠웅', 'hit', [['flashc', 0, 0.3, 0.7], ['quake', 0, 0.7, 0.8], ['glhit', 0.05, 0.4, 0.6]], 'impact'],
+    ['jump', '점프 강조', '휙 (세로) + 쿵 축소 + 쌩', 'hit', [['whipy', 0, 0.35, 0.7], ['pullout', 0.2, 0.5, 0.6]], 'whip'],
+    ['action', '액션 영화', '블리치 + 빛 번짐 + 시네마 띠', 'scene', [['bleach', 0, 0, 0.8], ['glowfx', 0, 0, 0.5], ['lbox', 0, 0, 1]]],
+    ['night', '밤 무대 (네온)', '사이버펑크 + 윤곽 빛 + 프리즘', 'scene', [['cyber', 0, 0, 0.8], ['halo', 0, 0, 0.6], ['prism', 0, 0, 0.4]]]
   ].map(a => ({ id: a[0], name: a[1], tip: a[2], kind: a[3], list: a[4], snd: a[5] || '' }));
 
   /* ---------- 그리기 ---------- */

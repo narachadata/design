@@ -3140,3 +3140,17 @@ body.bin-dragging #bin .bin-fd>*,body.bin-dragging #bin .bin-up>*{pointer-events
 .fxi-sv{display:block;width:100%;height:44px;margin:4px 0 2px}.fxi-sv .z{stroke:var(--ui-line2);stroke-dasharray:3 3}.fxi-sv path{fill:none;stroke:#c07a12;stroke-width:2.5}
 .fxi-no{border:1.5px dashed var(--ui-line2);border-radius:10px;padding:12px;font-size:12.5px;line-height:1.6;margin:0 0 8px;color:var(--ui-fg2)}
 .fxi-add{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 6px}
+
+/* ---- 내보내기 세 갈래 · 파일 형식 (12/18) ---- */
+.vd-kind{display:flex;gap:4px;margin-left:12px;background:var(--ui-panel2,#f1f3f7);border-radius:10px;padding:3px}
+.vd-kind button{display:flex;align-items:center;gap:6px;border:0;background:none;padding:6px 12px;border-radius:8px;font:inherit;font-weight:600;color:var(--ui-fg2,#555);cursor:pointer}
+.vd-kind button[aria-selected=true]{background:#fff;color:#1f5eff;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.vd-kind .yt-ic{font-style:normal;color:#fff;background:#f00;border-radius:4px;font-size:9px;padding:1px 4px}
+.vd-fmt{display:flex;gap:6px;align-items:stretch;flex-wrap:wrap}.vd-fmt>span{align-self:center;font-weight:700;margin-right:4px}
+.vd-fmt button{display:grid;gap:1px;text-align:left;border:1px solid var(--ui-line2,#d5d9e2);background:var(--ui-panel,#fff);border-radius:8px;padding:5px 10px;font:inherit;cursor:pointer;color:inherit}
+.vd-fmt button small{opacity:.7;font-size:11px}.vd-fmt button[aria-pressed=true]{border-color:#1f5eff;box-shadow:0 0 0 2px rgba(31,94,255,.2)}
+.vd-yt{display:grid;gap:8px}.vd-yt textarea{resize:vertical}.vd-yt .btn.on{background:#1f5eff;color:#fff;border-color:#1f5eff}
+#dlgVideo #vidAFmt,#dlgVideo #vidAHint,#dlgVideo #vidYt{display:none}
+#dlgVideo[data-kind=audio] #vidAFmt,#dlgVideo[data-kind=audio] #vidAHint{display:flex}#dlgVideo[data-kind=audio] #vidAHint{display:block}
+#dlgVideo[data-kind=yt] #vidYt{display:grid}
+#dlgVideo[data-kind=audio] :is(#vidUse,#vidUseNote,#vidMore,#vidMoreNote,#vidQ,#vidFmt,#vidFmtHint,#vidPic),#dlgVideo[data-kind=audio] .row:has(>label>#vidFps),#dlgVideo[data-kind=yt] :is(#vidFmt,#vidFmtHint,#vidMore,#vidMoreNote){display:none!important}

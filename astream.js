@@ -193,14 +193,14 @@ NC.astream = (function () {
 
   /* ---------- 파형: 전체를 훑어 칸마다 최댓값 (긴 파일은 뒤에서 천천히) ---------- */
   const peakCache = new Map();
-  async function peaks(blob, key, n, onProgress) {
+  async function peaks(blob, key, n, onProgress, hint) {  /* hint: 파일 머리에 길이가 없을 때(화면 녹화·일부 앱의 MP4) 보관함이 아는 길이 */
     if (peakCache.has(key)) return peakCache.get(key);
-    const p = peaks0(blob, n, onProgress); peakCache.set(key, p); p.then(v => { if (!v) peakCache.delete(key); }, () => peakCache.delete(key)); return p;  // 계산 중인 것도 함께 씀
+    const p = peaks0(blob, n, onProgress, hint); peakCache.set(key, p); p.then(v => { if (!v) peakCache.delete(key); }, () => peakCache.delete(key)); return p;  // 계산 중인 것도 함께 씀
   }
-  async function peaks0(blob, n, onProgress) {
-    const info = await probe(blob), dur = info.dur || 0; if (!dur) return null;
+  async function peaks0(blob, n, onProgress, hint) {
+    const info = await probe(blob), dur = info.dur || Number(hint) || 0; if (!dur) return null;
     const out = new Float32Array(n), r = await reader(blob, 0), STEP = OUT; let done = 0;
-    for (let t = 0; t < dur; t += 1) { const [L] = await r.read(STEP); const kf = n / dur, k9 = n - 1; for (let i = 0; i < L.length; i += 12) { const v = Math.abs(L[i]), k = Math.min(k9, ((t + i / STEP) * kf) | 0); if (v > out[k]) out[k] = v; }  /* 예전엔 1초 안의 칸이 모두 같은 값이라 파형이 계단처럼 보였음 */ done++; if (done % 60 === 0) { if (onProgress) onProgress(t / dur); await new Promise(res => setTimeout(res, 0)); } }
+    for (let t = 0; t < dur; t += 1) { const [L, R] = await r.read(STEP); const kf = n / dur, k9 = n - 1; for (let i = 0; i < L.length; i += 12) { const v = Math.max(Math.abs(L[i]), Math.abs(R[i])),  /* 오른쪽에만 녹음된 마이크도 (전엔 왼쪽만 봐서 파형이 납작) */ k = Math.min(k9, ((t + i / STEP) * kf) | 0); if (v > out[k]) out[k] = v; }  /* 예전엔 1초 안의 칸이 모두 같은 값이라 파형이 계단처럼 보였음 */ done++; if (done % 60 === 0) { if (onProgress) onProgress(t / dur); await new Promise(res => setTimeout(res, 0)); } }
     r.close(); return out;
   }
 

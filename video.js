@@ -786,7 +786,10 @@ NC.video = (function () {
 
   /* ---------- 빠른 내보내기: WebCodecs(브라우저 내장 H.264·AAC 인코더) + mp4-muxer(github.com/Vanilagy/mp4-muxer) ----------
      실제 시간만큼 녹화하지 않고 한 장씩 그려 인코딩 → 훨씬 빠르고, 창을 가려도 끊기지 않고, 프레임이 정확한 일반 MP4. */
-  const MUXER = 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.1/build/mp4-muxer.min.js';
+  const MUXER = 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.1/build/mp4-muxer.min.js', WEBM = 'https://cdn.jsdelivr.net/npm/webm-muxer@5.1.4/build/webm-muxer.min.js';
+  /* 12/18 팀장님 「'영상'은 사람들이 가장 많이 쓰는 여러 형식으로」: mp4 = H.264(어디서나) · mov = H.264를 퀵타임 이름으로(아이폰·파이널컷·프리미어) · hevc = H.265 MP4(같은 화질에 절반 크기) · webm = VP9+Opus(웹·유튜브) */
+  const FMTS = { mp4: { ext: 'mp4', mime: 'video/mp4', name: 'MP4 · H.264' }, mov: { ext: 'mov', mime: 'video/quicktime', name: 'MOV · H.264' }, hevc: { ext: 'mp4', mime: 'video/mp4', name: 'MP4 · H.265(HEVC)' }, webm: { ext: 'webm', mime: 'video/webm', name: 'WebM · VP9' } };
+  async function pickOther(fmt, W, H, fps, bps) { const L = fmt === 'hevc' ? ['hvc1.1.6.L120.90', 'hvc1.1.6.L150.90', 'hvc1.1.6.L153.90', 'hev1.1.6.L120.90', 'hev1.1.6.L150.90'] : ['vp09.00.40.08', 'vp09.00.50.08', 'vp09.00.31.08', 'vp8']; for (const codec of L) { try { const r = await VideoEncoder.isConfigSupported(Object.assign({ codec, width: W, height: H, bitrate: bps, framerate: fps }, fmt === 'hevc' ? { hevc: { format: 'hevc' } } : {})); if (r.supported) return codec; } catch (e) {} } return null; }
   function load(url, test) { if (test()) return Promise.resolve(); return new Promise((res, rej) => { const s = document.createElement('script'); s.src = url; s.onload = () => test() ? res() : rej(new Error('라이브러리를 불러오지 못했습니다')); s.onerror = () => rej(new Error('라이브러리를 불러오지 못했습니다 (인터넷 연결 확인)')); document.head.appendChild(s); }); }
   const canFast = () => !!(window.VideoEncoder && window.VideoFrame);
   // H.264 레벨: 화면 크기×fps에 맞는 가장 낮은 레벨 (1080p30=4.0, 1080p60=4.2, 4K30=5.1, 4K60=5.2) — 엄격한 TV 디코더가 거부하지 않게
@@ -805,22 +808,25 @@ NC.video = (function () {
   async function encode(o) {
     const V = o.V, W = V.W, H = V.H, fps = Number(o.fps || 30), N = Math.max(1, Math.ceil(V.total * fps));
     const bps = Math.round(Math.min(W * H > 2100000 ? 45e6 : 16e6, Math.max(5e6, W * H * fps * 0.15)));  // 4K는 유튜브 권장(35~68Mbps)에 맞춰 상한 45Mbps
-    await load(MUXER, () => !!window.Mp4Muxer);
-    const codec = await pickCodec(W, H, fps, bps); if (!codec) throw Object.assign(new Error('이 컴퓨터에서 H.264 인코더를 쓸 수 없습니다'), { rec: true });
+    const fmt = FMTS[o.fmt] ? o.fmt : 'mp4', F = FMTS[fmt], isW = fmt === 'webm', isH = fmt === 'hevc';
+    await load(MUXER, () => !!window.Mp4Muxer); if (isW) await load(WEBM, () => !!window.WebMMuxer);
+    const codec = isW || isH ? await pickOther(fmt, W, H, fps, bps) : await pickCodec(W, H, fps, bps); if (!codec) throw Object.assign(new Error(isH ? '이 컴퓨터에서는 H.265(HEVC)로 만들 수 없습니다 — MP4(H.264)를 고르세요' : isW ? '이 브라우저에서는 WebM(VP9)으로 만들 수 없습니다 — MP4를 고르세요' : '이 컴퓨터에서 H.264 인코더를 쓸 수 없습니다'), { rec: !isH && !isW, fmtErr: isH || isW });
+    const aCodec = isW ? 'opus' : 'mp4a.40.2', aRate = isW ? 128000 : 192000;
     let aOk = false; const hasA = !!(V.voices && V.voices.length);
     if (hasA) {
       if (!window.AudioEncoder) throw Object.assign(new Error('소리 인코더 없음'), { rec: true });
-      try { aOk = (await AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 192000 })).supported; } catch (e) { aOk = false; }
+      try { aOk = (await AudioEncoder.isConfigSupported({ codec: aCodec, sampleRate: 48000, numberOfChannels: 2, bitrate: aRate })).supported; } catch (e) { aOk = false; }
       if (!aOk) throw Object.assign(new Error('이 브라우저는 AAC 소리 인코딩을 지원하지 않습니다'), { rec: true });
     }
     const aBuf = hasA;
-    const fileOut = !!(o.writable && Mp4Muxer.FileSystemWritableFileStreamTarget);  /* 긴 영상: 고른 파일에 바로 씀 (메모리에 몇 GB를 모으지 않음) */
-    const target = fileOut ? new Mp4Muxer.FileSystemWritableFileStreamTarget(o.writable) : new Mp4Muxer.ArrayBufferTarget();
-    const muxer = new Mp4Muxer.Muxer({ target, video: { codec: 'avc', width: W, height: H, frameRate: fps }, audio: aBuf ? { codec: 'aac', numberOfChannels: 2, sampleRate: 48000 } : undefined, fastStart: fileOut ? false : 'in-memory', firstTimestampBehavior: 'offset' });
+    const fileOut = !isW && !!(o.writable && Mp4Muxer.FileSystemWritableFileStreamTarget);  /* 긴 영상: 고른 파일에 바로 씀 (메모리에 몇 GB를 모으지 않음) */
+    const target = isW ? new WebMMuxer.ArrayBufferTarget() : fileOut ? new Mp4Muxer.FileSystemWritableFileStreamTarget(o.writable) : new Mp4Muxer.ArrayBufferTarget();
+    const muxer = isW ? new WebMMuxer.Muxer({ target, video: { codec: codec === 'vp8' ? 'V_VP8' : 'V_VP9', width: W, height: H, frameRate: fps }, audio: aBuf ? { codec: 'A_OPUS', numberOfChannels: 2, sampleRate: 48000 } : undefined, firstTimestampBehavior: 'offset' })
+      : new Mp4Muxer.Muxer({ target, video: { codec: isH ? 'hevc' : 'avc', width: W, height: H, frameRate: fps }, audio: aBuf ? { codec: 'aac', numberOfChannels: 2, sampleRate: 48000 } : undefined, fastStart: fileOut ? false : 'in-memory', firstTimestampBehavior: 'offset' });
     let err = null, lvNote = ''; const aq = []; let ai = 0, aP = 0;
     if (aBuf) {
       const ae = new AudioEncoder({ output: (c, m) => aq.push([c, m]), error: e => { err = e; } });
-      ae.configure({ codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 192000 });
+      ae.configure({ codec: aCodec, sampleRate: 48000, numberOfChannels: 2, bitrate: aRate });
       let gain = 1; if (o.level) { const lm = NC.astream.loudMeter(); let lt = performance.now(); if (!(await mixVoices(V.voices, V.total, async (L, R) => { lm.push(L, R); if (performance.now() - lt > 60) { await new Promise(r => setTimeout(r, 0)); lt = performance.now(); } }, p => { if (o.onProgress) o.onProgress(p * 0.04, 0); }, o.cancelled))) { try { ae.close(); } catch (e) {} return null; }
         const lv = lm.value(); if (isFinite(lv) && lv > -60) gain = Math.max(0.25, Math.min(4, Math.pow(10, (o.level - lv) / 20))); lvNote = isFinite(lv) ? ` · 소리 ${lv.toFixed(0)} → ${(lv + 20 * Math.log10(gain)).toFixed(0)} LUFS` : ''; }
       const ok = await mixVoices(V.voices, V.total, async (L, R, t0) => { const n = L.length, data = new Float32Array(n * 2); data.set(L, 0); data.set(R, n); const ad = new AudioData({ format: 'f32-planar', sampleRate: 48000, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(t0 * 1e6), data }); ae.encode(ad); ad.close(); if (ae.encodeQueueSize > 20) await new Promise(r => setTimeout(r, 0)); if (err) throw err; }, p => { if (o.onProgress) o.onProgress((o.level ? 0.04 + p * 0.06 : p * 0.1), 0); }, o.cancelled, gain);
@@ -828,7 +834,7 @@ NC.video = (function () {
       await ae.flush(); ae.close(); if (err) throw err; aP = 0.1;
     }
     const ve = new VideoEncoder({ output: (c, m) => { while (ai < aq.length && aq[ai][0].timestamp <= c.timestamp) { const [ac2, am] = aq[ai++]; muxer.addAudioChunk(ac2, am); } muxer.addVideoChunk(c, m); }, error: e => { err = e; } });
-    ve.configure({ codec, width: W, height: H, bitrate: bps, framerate: fps, avc: { format: 'avc' }, latencyMode: 'quality' });
+    ve.configure(Object.assign({ codec, width: W, height: H, bitrate: isH ? Math.round(bps * 0.6) : bps, framerate: fps, latencyMode: 'quality' }, isW ? {} : isH ? { hevc: { format: 'hevc' } } : { avc: { format: 'avc' } }));  /* HEVC는 같은 화질에 60% 비트레이트 */
     const cv = o.canvas || document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d', { willReadFrequently: false });
     x.imageSmoothingQuality = 'high';  /* 4K 원본을 줄일 때 계단 무늬가 생기지 않게 */ V._noFast = new Set(); const pause0 = NC.astream.tick;
     const us = 1e6 / fps; let tPrev = performance.now();
@@ -848,10 +854,25 @@ NC.video = (function () {
     muxer.finalize();
     if (o.onProgress) o.onProgress(1, V.total);
     const prof = { '42': 'Baseline', '4d': 'Main', '64': 'High' }[codec.slice(5, 7)] || '', lvl = (parseInt(codec.slice(9, 11), 16) / 10).toFixed(1);
-    const note = `MP4 · H.264 ${prof} ${lvl} · ${W}×${H} · ${fps}fps · ${V.total.toFixed(1)}초${aBuf ? ' · 소리(AAC)' : ''}${lvNote}`;
-    if (fileOut) { await o.writable.close(); return { file: true, ext: 'mp4', note }; }
-    let outB = target.buffer; if (aBuf) { try { const pr = await aacPriming(); if (pr > 0) outB = aacEdit(outB, pr) || outB; } catch (e) { console.warn('소리 맞춤 정보를 넣지 못했습니다', e); } }
-    return { blob: new Blob([outB], { type: 'video/mp4' }), ext: 'mp4', note };
+    const note = `${isW || isH ? F.name : fmt === 'mov' ? `MOV · H.264 ${prof} ${lvl}` : `MP4 · H.264 ${prof} ${lvl}`} · ${W}×${H} · ${fps}fps · ${V.total.toFixed(1)}초${aBuf ? (isW ? ' · 소리(Opus)' : ' · 소리(AAC)') : ''}${lvNote}`;
+    if (fileOut) { await o.writable.close(); return { file: true, ext: F.ext, note }; }
+    let outB = target.buffer; if (aBuf && !isW) { try { const pr = await aacPriming(); if (pr > 0) outB = aacEdit(outB, pr) || outB; } catch (e) { console.warn('소리 맞춤 정보를 넣지 못했습니다', e); } }
+    return { blob: new Blob([outB], { type: F.mime }), ext: F.ext, note };
+  }
+  /* 소리만 저장 (12/18 「최종 출력물: 영상 · 오디오 · 유튜브」): wav = 무손실 16비트 · m4a = AAC 256k. o = { V, fmt, level, onProgress, cancelled } */
+  async function encodeAudio(o) {
+    const V = o.V, total = V.total, SR = 48000, N = Math.ceil(total * SR); if (!V.voices || !V.voices.length) throw new Error('영상에 소리가 없습니다');
+    let gain = 1, lvNote = ''; if (o.level) { const lm = NC.astream.loudMeter(); if (!(await mixVoices(V.voices, total, async (L, R) => { lm.push(L, R); }, p => o.onProgress && o.onProgress(p * 0.3), o.cancelled))) return null; const lv = lm.value(); if (isFinite(lv) && lv > -60) gain = Math.max(0.25, Math.min(4, Math.pow(10, (o.level - lv) / 20))); lvNote = isFinite(lv) ? ` · 소리 ${lv.toFixed(0)} → ${(lv + 20 * Math.log10(gain)).toFixed(0)} LUFS` : ''; }
+    const p0 = o.level ? 0.3 : 0, prog = p => o.onProgress && o.onProgress(p0 + p * (1 - p0));
+    if (o.fmt === 'wav') { const buf = new ArrayBuffer(44 + N * 4), dv = new DataView(buf), w = (i, t) => { for (let k = 0; k < t.length; k++) dv.setUint8(i + k, t.charCodeAt(k)); }; w(0, 'RIFF'); dv.setUint32(4, 36 + N * 4, true); w(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 2, true); dv.setUint32(24, SR, true); dv.setUint32(28, SR * 4, true); dv.setUint16(32, 4, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, N * 4, true);
+      let pos = 0; const ok = await mixVoices(V.voices, total, async (L, R) => { for (let i = 0; i < L.length && pos < N; i++, pos++) { const a = Math.max(-1, Math.min(1, L[i])), b = Math.max(-1, Math.min(1, R[i])); dv.setInt16(44 + pos * 4, a < 0 ? a * 32768 : a * 32767, true); dv.setInt16(46 + pos * 4, b < 0 ? b * 32768 : b * 32767, true); } }, prog, o.cancelled, gain); if (!ok) return null;
+      return { blob: new Blob([buf], { type: 'audio/wav' }), ext: 'wav', note: `WAV · 무손실 16비트 48kHz 스테레오 · ${total.toFixed(1)}초${lvNote}` }; }
+    await load(MUXER, () => !!window.Mp4Muxer); if (!window.AudioEncoder) throw new Error('이 브라우저는 소리 인코딩을 지원하지 않습니다 — WAV를 고르세요');
+    const target = new Mp4Muxer.ArrayBufferTarget(), muxer = new Mp4Muxer.Muxer({ target, audio: { codec: 'aac', numberOfChannels: 2, sampleRate: SR }, fastStart: 'in-memory', firstTimestampBehavior: 'offset' }); let err = null;
+    const ae = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: e => { err = e; } }); ae.configure({ codec: 'mp4a.40.2', sampleRate: SR, numberOfChannels: 2, bitrate: 256000 });
+    const ok = await mixVoices(V.voices, total, async (L, R, t0) => { const n = L.length, data = new Float32Array(n * 2); data.set(L, 0); data.set(R, n); const ad = new AudioData({ format: 'f32-planar', sampleRate: SR, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(t0 * 1e6), data }); ae.encode(ad); ad.close(); while (ae.encodeQueueSize > 8) await new Promise(r => setTimeout(r, 0)); }, prog, o.cancelled, gain);
+    if (!ok) { try { ae.close(); } catch (e) {} return null; } await ae.flush(); ae.close(); if (err) throw err; muxer.finalize(); let outB = target.buffer; try { const pr = await aacPriming(); if (pr > 0) outB = aacEdit(outB, pr) || outB; } catch (e) {}
+    return { blob: new Blob([outB], { type: 'audio/mp4' }), ext: 'm4a', note: `M4A · AAC 256kbps 48kHz 스테레오 · ${total.toFixed(1)}초${lvNote}` };
   }
   /* AAC 인코더는 앞에 빈 표본(보통 2112개 = 44ms)을 덧붙임 — 얼마나인지 이 컴퓨터에서 한 번 재 봄('딱' 소리를 넣어 어디로 나오는지) */
   let primP = null;
@@ -969,5 +990,5 @@ NC.video = (function () {
     let n = 0; list.slice(0, 8).forEach((u, k) => { const an = { t: u.t, d: Math.round(0.18 * k * 100) / 100, s: 0.7 }; u.els.forEach(e => { e.anim = Object.assign({}, an); n++; }); });
     return n;
   }
-  return { envAt, mvAt, mvPts, spAt, spSrc, spLen, note: NOTE, limiter, mixVoices, aacPriming, aacEdit, trans, TRANS_CATS, TRANS_DIRS, TRANS_NOTE, TRANS_MIX, TRANS_MIX2, vkAt, thudTimes, ANIMS, TEXT_ANIMS, OUTS, LOOPS, KBS, CAMS, TRANS, DEF, outSize, build, timing, setFin, finalTotal, trackEnd, drawAt, sceneStarts, at, player, record, encode, canFast, setTimes, voiceX, decode, peaks, hasAnim, moves, autoAnimate, defragMulti, ctx, schedule, scheduleSfx, playVoices, mixVoices, syncVideos, seekVideos, warm, skimAt, drawWith, CAP_STYLES, drawCaption };
+  return { encodeAudio, FMTS, envAt, mvAt, mvPts, spAt, spSrc, spLen, note: NOTE, limiter, mixVoices, aacPriming, aacEdit, trans, TRANS_CATS, TRANS_DIRS, TRANS_NOTE, TRANS_MIX, TRANS_MIX2, vkAt, thudTimes, ANIMS, TEXT_ANIMS, OUTS, LOOPS, KBS, CAMS, TRANS, DEF, outSize, build, timing, setFin, finalTotal, trackEnd, drawAt, sceneStarts, at, player, record, encode, canFast, setTimes, voiceX, decode, peaks, hasAnim, moves, autoAnimate, defragMulti, ctx, schedule, scheduleSfx, playVoices, mixVoices, syncVideos, seekVideos, warm, skimAt, drawWith, CAP_STYLES, drawCaption };
 })();
