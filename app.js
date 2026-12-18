@@ -3126,7 +3126,7 @@ function renderVideoSide(body) {
     const tx = t.closest('[data-trx]'); if (tx) { const tg = trTarget(); if (!tg) { toast('장면이 하나뿐이라 넘어갈 다음 장면이 없습니다 — 장면을 하나 더 넣은 뒤 고르세요', true); return; } const pg9 = doc.pages[tg.i], v9 = tx.dataset.trx, ds9 = VIDEO.TRANS_DIRS[v9] || ''; tlTiming(() => { pg9.vtrans = v9; if (!ds9 || (pg9.vdir && !ds9.includes(pg9.vdir))) delete pg9.vdir; }); delete pg9.vsplit; commit(); renderSide(); renderTimeline(); trPreview(tg.i); return; }
     const vtp = t.closest('[data-vtpl]'); if (vtp) { if (isVideoDoc()) tplPrev('vtpl', vtp.dataset.vtpl); else applyVideoTpl(vtp.dataset.vtpl); return; }
     const vts = t.closest('[data-vts]'); if (vts) { vtSize = vts.dataset.vts; renderSide(); return; }
-    const vtm = t.closest('[data-vtm]'); if (vtm) { vtMode = vtm.dataset.vtm; body.scrollTop = 0; renderSide(); return; }
+    const vtm = t.closest('[data-vtm]'); if (vtm) { vtMode = vtm.dataset.vtm; if (vtm.dataset.vsgo) vsGrp = vtm.dataset.vsgo; body.scrollTop = 0; renderSide(); return; }
     const vtg = t.closest('[data-vtg]'); if (vtg) { vtGrp = vtg.dataset.vtg; renderSide(); return; }
     const vsg = t.closest('[data-vsg]'); if (vsg) { vsGrp = vsg.dataset.vsg; renderSide(); return; }
     const vst = t.closest('[data-vst]'); if (vst) { vsTheme = vst.dataset.vst; renderSide(); return; }
@@ -3313,10 +3313,10 @@ function videoTplHTML() {
   return tabs + (vtMode === 'scene' ? vtSceneHTML() : vtMode === 'mood' ? vtMoodHTML() : vtAllHTML());
 }
 function vtAllHTML() {
-  const S = NC.vtpl.SIZES, VK = NC.vkit, all = NC.vtpl.LIST.filter(t => NC.vtpl.fits(t, vtSize)), list = all.filter(t => vtGrp === 'all' || t.grp === vtGrp).sort((p, q) => (q.kit ? 1 : 0) - (p.kit ? 1 : 0));
+  const S = NC.vtpl.SIZES, VK = NC.vkit, vd0 = isVideoDoc(), all = NC.vtpl.LIST.filter(t => NC.vtpl.fits(t, vtSize)), list = all.filter(t => vtGrp === 'all' || t.grp === vtGrp).sort((p, q) => (q.kit ? 1 : 0) - (p.kit ? 1 : 0));
   const resp = (NC.tpl.list || []).filter(t => t.responsive), here = vBlank() && Math.abs(doc.w - S[vtSize].w) < 0.5 && Math.abs(doc.h - S[vtSize].h) < 0.5;
   return `<div class="seg vt-size">${['169', '916', '45', '11'].map(k => `<button data-vts="${k}" aria-pressed="${vtSize === k}">${S[k].name}</button>`).join('')}</div>
-  ${VK ? `<div class="chips-row">${[['all', `모두 ${all.length}`], ...VK.TGROUPS.filter(g => all.some(t => t.grp === g[0]))].map(([k, n]) => `<button data-vtg="${k}" aria-pressed="${vtGrp === k}">${n}</button>`).join('')}</div>` : ''}
+  ${VK ? `<div class="chips-row">${[['all', `모두 ${all.length}`], ...VK.TGROUPS.filter(g => all.some(t => t.grp === g[0]))].map(([k, n]) => `<button data-vtg="${k}" aria-pressed="${vtGrp === k}">${n}</button>`).join('')}${vd0 ? `<button data-vtm="scene" data-vsgo="end" title="영상 끝에 붙이는 엔딩 장면 — 장면 칸의 「엔딩·끝」">엔딩 장면 ${VK.SC.filter(s => s.grp === 'end').length} ▸</button>` : ''}</div>` : ''}
   <p class="hint">${here ? TPL_HINT : (isVideoDoc() ? TPL_HINT : '누르면 새 영상으로 열립니다. 지금 영상은 그대로 남습니다.')} 마우스를 올리면 장면이 차례로 넘어갑니다. 글·사진은 모두 바꿔 쓰세요.</p>
   <div class="vt-grid">${list.map(t => `<button class="vt-card" data-vtpl="${t.id}"${isVideoDoc() ? ' draggable="true"' : ''} title="${esc(t.desc)}"><div class="tbox vt-th" data-w="${S[vtSize].w}" data-h="${S[vtSize].h}">${vtThumb(t.id)}</div><b>${esc(t.name)}</b><small>${esc(t.desc)} · ${Math.round(NC.vtpl.total(t.id, vtSize))}초</small></button>`).join('')}</div>
   <h3>디자인 템플릿으로 영상 만들기 <small class="vd-sm">${resp.length}개</small></h3>
@@ -3324,12 +3324,13 @@ function vtAllHTML() {
   <div class="vt-rlist">${resp.slice(0, 80).map(t => `<button data-vresp="${t.id}">${esc(t.name)}</button>`).join('')}</div>`;
 }
 /* 장면 하나씩 끼워 넣기 */
+const VS_NEW = /^[yq]-/;  /* 새로 넣은 장면 템플릿 (「새」 표시·맨 앞) */
 function vtSceneHTML() {
-  const VK = NC.vkit, list = VK.SC.filter(s => vsGrp === 'all' || s.grp === vsGrp);
-  return `<div class="chips-row">${[['all', `모두 ${VK.SC.length}`], ...VK.GROUPS].map(([k, n]) => `<button data-vsg="${k}" aria-pressed="${vsGrp === k}">${n}</button>`).join('')}</div>
+  const VK = NC.vkit, rk = s => VS_NEW.test(s.id) ? -2 : s.grp === 'end' && (s.snd || []).length ? -1 : 0, list = VK.SC.filter(s => vsGrp === 'all' || s.grp === vsGrp).map((s, i) => [s, i]).sort((p, q) => (vsGrp !== 'all' ? rk(p[0]) - rk(q[0]) : 0) || p[1] - q[1]).map(p => p[0]);  /* 12/18 팀장님 「엔딩이 들어간 게 맞나?」: 묶음마다 개수, 엔딩은 새것·효과음 있는 것 먼저 */
+  return `<div class="chips-row">${[['all', `모두 ${VK.SC.length}`], ...VK.GROUPS.map(([k, n]) => [k, `${n} ${VK.SC.filter(s => s.grp === k).length}`])].map(([k, n]) => `<button data-vsg="${k}" aria-pressed="${vsGrp === k}">${n}</button>`).join('')}</div>
   <div class="vs-th" role="group" aria-label="장면 색"><button data-vst="" aria-pressed="${!vsTheme}" title="장면마다 어울리는 색">추천</button>${Object.entries(VK.TH).map(([k, v]) => `<button data-vst="${k}" aria-pressed="${vsTheme === k}" title="${esc(v.name)}"><i style="background:${v.bg};border-color:${v.acc}"></i></button>`).join('')}</div>
   <p class="hint">${TPL_HINT} 🔊 표시는 효과음·화면 효과도 함께 들어갑니다. 빈 사진 자리에는 보관함의 동영상·사진을 끌어 넣으면 됩니다.</p>
-  <div class="vt-grid">${list.map(s => { const th = vsTheme || s.th; return `<button class="vt-card" draggable="true" data-vscn="${s.id}" title="${esc(s.desc)}"><div class="tbox vt-th" data-w="${doc.w}" data-h="${doc.h}">${vtSheet(['S', s.id, doc.w, doc.h, th].join('|'), doc.w, doc.h, VK.sceneOf(s.id, doc.w, doc.h, th)[0])}</div><b>${esc(s.name)}${(s.snd || []).length ? ' <span title="효과음·화면 효과가 함께 들어갑니다">🔊</span>' : ''}</b><small>${esc(s.desc)}</small></button>`; }).join('')}</div>`;
+  <div class="vt-grid">${list.map(s => { const th = vsTheme || s.th; return `<button class="vt-card" draggable="true" data-vscn="${s.id}" title="${esc(s.desc)}"><div class="tbox vt-th" data-w="${doc.w}" data-h="${doc.h}">${vtSheet(['S', s.id, doc.w, doc.h, th].join('|'), doc.w, doc.h, VK.sceneOf(s.id, doc.w, doc.h, th)[0])}</div><b>${VS_NEW.test(s.id) ? '<span class="vt-new">새</span>' : ''}${esc(s.name)}${(s.snd || []).length ? ' <span title="효과음·화면 효과가 함께 들어갑니다">🔊</span>' : ''}</b><small>${esc(s.desc)}</small></button>`; }).join('')}</div>`;
 }
 /* 분위기: 만든 영상에 자막 모양·넘김·색감·소리를 한 번에 */
 function vtMoodHTML() {

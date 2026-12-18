@@ -3169,3 +3169,5 @@ body.bin-dragging #bin .bin-fd>*,body.bin-dragging #bin .bin-up>*{pointer-events
 .tpv-box{display:flex;align-items:center;justify-content:center;background:#000;min-height:240px}.tpv-box canvas{max-width:100%;max-height:56vh}
 [data-vscn].on,[data-vtpl].on{outline:2px solid var(--acc,#4f8cff);outline-offset:2px}
 .tl-clip.lk{box-shadow:inset 0 3px 0 #f5c542}.tl-clip.lk.sel{box-shadow:0 0 0 1px #ffd34d,inset 0 3px 0 #f5c542}
+
+.vt-card .vt-new{display:inline-block;margin-right:4px;padding:0 5px;border-radius:6px;background:#e5484d;color:#fff;font-size:10px;font-weight:700;line-height:16px;vertical-align:1px}

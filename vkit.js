@@ -168,21 +168,21 @@ NC.vkit = (function () {
     els.push(...k.stack([hexB(k, k.wide ? 24 : 20, { anim: an('punch', 1, 0.5), animLoop: { t: 'glow', T: 2, a: 0.6 } }), wlogo(k, k.wide ? 8.5 : 9.5, { anim: an('slam', 1.2, 0.4) }), k.ti(p.a || '바른 마음, 강한 몸', 6.5, { anim: an('charup', 1.6, 0.8), glow: true, glowC: acc, glowB: 1.6 }), k.t(p.k || 'NARACHA TAEKWONDO', 3.2, { font: ANT, weight: 400, color: acc, ls: 0.3, anim: an('fade', 2.3, 0.6) })], { gap: 3.4 }));
     return k.mk(els, { vfx: [{ vfx: 'vig', a: 0.6 }], vcam: 'in', vcamA: 0.03 });
   }, 'dark', 4.5);
-  scx({ snd: [['zip', 0.2, 0.8], ['impact', 0.25, 0.6], ['zip', 1.5, 0.6]], hit: [['glhit', 0.25, 0.4], ['rgbhit', 0.9, 0.3], ['glhit', 1.5, 0.3]] }, 'end', 'n-glitch', '글리치 로고', '지지직 화면이 깨지며 로고 등장 — TO BE CONTINUED (4초)', (k, p) => {
+  scx({ snd: [['zip', 0.2, 0.55], ['impact', 0.25, 0.85], ['zip', 1.5, 0.4], ['deephit', 1.5, 0.85]], hit: [['glhit', 0.25, 0.4], ['rgbhit', 0.9, 0.3], ['glhit', 1.5, 0.3]] }, 'end', 'n-glitch', '글리치 로고', '지지직 화면이 깨지며 로고 등장 — TO BE CONTINUED (4초)', (k, p) => {
     const { W, H, u } = k, cy0 = '#38E1FF', mg = '#FF3EA5', gl = [[0.18, cy0, 0.25], [0.31, mg, 0.3], [0.66, cy0, 0.95], [0.82, mg, 1.5]];
     const els = gl.map(([y, c, d], i) => R(i % 2 ? W * 0.35 : 0, H * y, W * (i % 2 ? 0.65 : 0.55), u * (i % 2 ? 0.5 : 1.1), hexA(c, 0.55), { anim: an('glitch', d, 0.3), animOut: { t: 'glitch', s: 0.2, at: 4 - d - 0.5 }, name: '지지직 띠' }));
     els.push(...k.stack([wlogo(k, k.wide ? 14 : 15, { anim: an('glitch', 0.25, 0.5) }), k.t(p.k || 'TO BE CONTINUED', 6, { font: ANT, weight: 400, color: k.th.acc, ls: 0.12, anim: an('glitch', 0.9, 0.4) }), k.ti(p.a || '멈추지 않는 도전, 나라차 시범단', 5, { anim: an('wordslam', 1.5, 0.8) })], { gap: 4 }));
     return k.mk(els, { vfx: [{ vfx: 'aberr', a: 0.35 }, { vfx: 'vig', a: 0.5 }] });
   }, 'dark', 4);
-  scx({ snd: [['whip', 0.1, 0.8], ['mitt', 0.55, 1], ['doodung', 0.85, 0.9]], hit: [['lines', 0.1, 0.45], ['set:kick', 0.55, 0.53], ['shake', 1.13, 0.35]] }, 'end', 'n-kick', '발차기 임팩트 엔딩', '라차가 날아 차고 심볼이 꽝! — 끝까지 한 번 더, 태권! (4.5초)', (k, p) => {
+  scx({ snd: [['whip', 0.1, 0.6], ['mitt', 0.55, 0.8], ['deephit', 0.55, 0.9], ['doodung', 0.85, 1]], hit: [['lines', 0.1, 0.45], ['set:kick', 0.55, 0.53], ['shake', 1.13, 0.35]] }, 'end', 'n-kick', '발차기 임팩트 엔딩', '라차가 날아 차고 심볼이 꽝! — 끝까지 한 번 더, 태권! (4.5초)', (k, p) => {
     const txt = [hexB(k, k.wide ? 18 : 15, { anim: an('punch', 0.85, 0.5) }), k.ti(p.a || '끝까지 한 번 더!\n태권!', 9.5, { lh: 1.2, anim: an('wordslam', 1.13, 0.8) }), k.t(p.k || 'NARACHA DEMO TEAM', 3.4, { font: ANT, weight: 400, color: k.th.acc, ls: 0.2, anim: an('fade', 1.9, 0.6) })];
     return k.mk([...k.deco('bars'), ...k.stack([k.side([k.racha('boy-jumpkick', k.wide ? 46 : 30, { anim: an('swipe', 0.1, 0.45) })], txt, { fr: [1.1, 1], gap: 4, vg: 2.6 })], { gap: 3 })], { vcam: 'in', vcamA: 0.04 });
   }, 'red', 4.5);
-  scx({ snd: [['rise2', 0, 0.5], ['fanfare', 1, 0.85], ['cheer', 1.2, 0.55]], hit: [['flashc', 0.95, 0.35]] }, 'end', 'n-firework', '축하 폭죽 엔딩', '폭죽이 터지고 로고가 통통 — 올 한 해 정말 멋졌어! (5.5초)', (k, p) => {
+  scx({ snd: [['rise2', 0, 0.4], ['deephit', 1, 1], ['fanfare', 1, 0.65], ['cheer', 1.2, 0.45]], hit: [['flashc', 0.95, 0.35]] }, 'end', 'n-firework', '축하 폭죽 엔딩', '폭죽이 터지고 로고가 통통 — 올 한 해 정말 멋졌어! (5.5초)', (k, p) => {
     const acc = k.th.acc;
     return k.mk([...k.deco('circles'), ...k.stack([k.t(p.k || '2026 SEASON COMPLETE', 4, { font: ANT, weight: 400, color: acc, ls: 0.16, anim: an('swipe', 0.5, 0.5) }), k.ti(p.a || '올 한 해,\n정말 멋졌어!', 11, { lh: 1.2, anim: an('wordpop', 0.95, 0.9), glow: true, glowC: acc, glowB: 1.4 }), wlogo(k, k.wide ? 10 : 11, { anim: an('bounce', 1.8, 0.6), animLoop: { t: 'float', T: 2.4, a: 0.5 } }), k.sub(p.b || '나라차 시범단 모두 수고했어요', 4.4, { anim: an('fade', 2.4, 0.6) })], { gap: 3.6 })], { vfx: [{ vfx: 'firework', a: 0.8 }, { vfx: 'confetti', a: 0.6 }] });
   }, 'navy', 5.5);
-  scx({ snd: [['softwhoosh', 0.1, 0.6], ['sparkle', 1.1, 0.8]], hit: [] }, 'end', 'n-gold', '빛나는 골드 로고', '금빛이 로고를 훑고 반짝 — 고급스러운 마무리 (5초)', (k, p) => {
+  scx({ snd: [['softwhoosh', 0.1, 0.6], ['impact', 1.1, 0.8], ['sparkle', 1.1, 0.45]], hit: [] }, 'end', 'n-gold', '빛나는 골드 로고', '금빛이 로고를 훑고 반짝 — 고급스러운 마무리 (5초)', (k, p) => {
     const { W, H, u, cx, cy, wide } = k, G = '#E9C46A', lw = W * 0.16, lh = H * 1.4;
     const els = [R(W * 0.2, k.top, W * 0.6, u * 0.25, G, { anim: an('wipe', 0.2, 0.9), name: '금 선' }), R(W * 0.2, k.bot - u * 0.25, W * 0.6, u * 0.25, G, { anim: an('wipe', 0.2, 0.9), name: '금 선' })];
     els.push(...k.stack([hexB(k, wide ? 26 : 22, { anim: an('zoomout', 0.2, 1.2), animLoop: { t: 'glow', T: 2.4, a: 0.7 } }), wlogo(k, wide ? 8 : 9, { anim: an('fade', 0.9, 0.6) }), k.ti(p.a || '함께여서 빛났던 시간', 7.5, { color: G, glow: true, glowC: G, glowB: 1.6, anim: an('mask', 1.6, 0.6) }), k.t(p.k || 'THANK YOU FOR WATCHING', 3.4, { font: ANT, weight: 400, color: G, ls: 0.3, anim: an('fade', 2.3, 0.6) })], { gap: 3.6, top: k.top + u * 3, bot: k.bot - u * 3 }));
@@ -194,7 +194,7 @@ NC.vkit = (function () {
     const logo = k.stack([hexB(k, k.wide ? 20 : 17, { anim: an('punch', 3.85, 0.5) }), wlogo(k, k.wide ? 9 : 10, { anim: an('slam', 4, 0.4) }), k.t(p.k || 'COMING 2027', 4.2, { font: ANT, weight: 400, color: k.th.acc, ls: 0.3, anim: an('fade', 4.6, 0.6) })], { gap: 3.4 });
     return k.mk([...ph(p.a || '올해의 이야기는\n여기까지', 0.2, 1.8), ...ph(p.b || '하지만 우리의 도전은\n계속된다', 2, 3.6), ...logo], { vfx: [{ vfx: 'lbox', a: 1 }, { vfx: 'grain', a: 0.4 }] });
   }, 'dark', 6);
-  scx({ snd: [['buzz', 0.3, 0.35], ['zip', 0.9, 0.5], ['sparkle', 1.6, 0.5]], hit: [['flashc', 0.3, 0.25]] }, 'end', 'n-neon', '네온사인 엔딩', '네온 글자가 깜빡이며 켜지는 밤거리 느낌 (5초)', (k, p) => {
+  scx({ snd: [['buzz', 0.3, 0.3], ['deephit', 0.3, 0.6], ['zip', 0.9, 0.4], ['deephit', 1.6, 0.9], ['sparkle', 1.6, 0.35]], hit: [['flashc', 0.3, 0.25]] }, 'end', 'n-neon', '네온사인 엔딩', '네온 글자가 깜빡이며 켜지는 밤거리 느낌 (5초)', (k, p) => {
     const { W, H, u } = k, cy0 = '#38E1FF', mg = '#FF3EA5';
     return k.mk([R(u * 4, u * 4, W - u * 8, H - u * 8, 'rgba(0,0,0,0)', { stroke: cy0, strokeW: u * 0.5, radius: u * 3, anim: an('flash', 0.3, 0.4), name: '네온 테두리' }),
       ...k.stack([k.ti(p.a || '오늘도 태권!', 13, { color: '#ffffff', glow: true, glowC: mg, glowB: 4, anim: an('flash', 0.3, 0.4), animLoop: { t: 'glow', T: 2.4, a: 0.6 } }), k.t(p.k || 'NARACHA', 7, { font: ANT, weight: 400, color: '#ffffff', ls: 0.2, glow: true, glowC: cy0, glowB: 3, anim: an('flash', 0.9, 0.4) }), wlogo(k, k.wide ? 8 : 9, { anim: an('fade', 1.6, 0.6) })], { gap: 4 })], { vfx: [{ vfx: 'glowfx', a: 0.45 }] });
@@ -212,26 +212,55 @@ NC.vkit = (function () {
     return els;
   };
   const yS = T => [['sting', T - 1, 0.95]], yH = T => [['set:break', T, 0.8]];
-  scx({ snd: [['softwhoosh', 0.3, 0.5], ['softwhoosh', 2.5, 0.5], ['softwhoosh', 4.7, 0.5], ...yS(7)], hit: yH(7) }, 'end', 'y-thanks', '한 해 수고했어 → 로고', '수고했어 · 멋졌어 · 다시 뛰자! 응원 세 마디 뒤 나라차 로고가 쾅 (10초)', (k, p) => {
+  scx({ snd: [['softwhoosh', 0.3, 0.45], ['deephit', 0.6, 0.75], ['softwhoosh', 2.5, 0.45], ['deephit', 2.8, 0.8], ['softwhoosh', 4.7, 0.45], ['doodung', 4.9, 0.9], ...yS(7)], hit: yH(7) }, 'end', 'y-thanks', '한 해 수고했어 → 로고', '수고했어 · 멋졌어 · 다시 뛰자! 응원 세 마디 뒤 나라차 로고가 쾅 (10초)', (k, p) => {
     const vd = 10; return k.mk([...yeb(k, vd, p.k || '2026 NARACHA DEMO TEAM', 0.2, 6.4), ...yph(k, vd, p.a || '한 해 동안\n정말 수고했어', 0.3, 2.3), ...yph(k, vd, p.b || '땀 흘린 모든 순간이\n멋졌어', 2.5, 4.5), ...yph(k, vd, p.c || '2027,\n다시 힘차게 뛰어보자!', 4.7, 6.4, { an: 'wordpop', st: { color: k.th.acc } }), ...ylogo(k, 7, '바른 마음, 강한 몸')], { vfx: [{ vfx: 'vig', a: 0.6 }, { vfx: 'sparkle', a: 0.35 }], vcam: 'in', vcamA: 0.03 });
   }, 'dark', 10);
-  scx({ snd: [['mitt', 0.35, 0.9], ['mitt', 2.15, 0.9], ['doodung', 3.75, 0.9], ...yS(6)], hit: [['punch', 0.35, 0.4], ['punch', 2.15, 0.4], ['shake', 4.03, 0.4], ...yH(6)] }, 'end', 'y-fight', '끝까지 버텼다 → 로고 쾅', '쾅·쾅·두둥! 힘 있는 응원 세 마디 뒤 로고 (9초)', (k, p) => {
+  scx({ snd: [['mitt', 0.35, 0.75], ['deephit', 0.35, 0.95], ['mitt', 2.15, 0.75], ['deephit', 2.15, 0.95], ['doodung', 3.75, 1], ...yS(6)], hit: [['punch', 0.35, 0.4], ['punch', 2.15, 0.4], ['shake', 4.03, 0.4], ...yH(6)] }, 'end', 'y-fight', '끝까지 버텼다 → 로고 쾅', '쾅·쾅·두둥! 힘 있는 응원 세 마디 뒤 로고 (9초)', (k, p) => {
     const vd = 9, o = { an: 'wordslam', s: 0.5, mm: 10 }; return k.mk([...k.deco('bars'), ...yph(k, vd, p.a || '끝까지 버텼다', 0.35, 1.9, o), ...yph(k, vd, p.b || '그래서 더 강해졌다', 2.15, 3.6, o), ...yph(k, vd, p.c || '다시, 태권!', 4, 5.4, { an: 'wordslam', s: 0.5, mm: 13, st: { color: '#FFD84D' } }), ...ylogo(k, 6, '2027년에도 끝까지 함께', { col: '#FFD84D' })], { vcam: 'in', vcamA: 0.04 });
   }, 'red', 9);
-  scx({ snd: [['sparkle', 0.3, 0.6], ['sparkle', 2.6, 0.6], ...yS(6.6)], hit: yH(6.6) }, 'end', 'y-shine', '함께여서 빛났다 (골드)', '금빛 글자로 한 해를 돌아보고 빛나는 로고로 마무리 (9.5초)', (k, p) => {
+  scx({ snd: [['deephit', 0.3, 0.8], ['sparkle', 0.3, 0.4], ['deephit', 2.6, 0.85], ['sparkle', 2.6, 0.4], ...yS(6.6)], hit: yH(6.6) }, 'end', 'y-shine', '함께여서 빛났다 (골드)', '금빛 글자로 한 해를 돌아보고 빛나는 로고로 마무리 (9.5초)', (k, p) => {
     const vd = 9.5, G = '#E9C46A', o = { an: 'mask', st: { color: G, glow: true, glowC: G, glowB: 1.2 } }; return k.mk([R(k.W * 0.2, k.top, k.W * 0.6, k.u * 0.25, G, { anim: an('wipe', 0.1, 0.9), name: '금 선' }), R(k.W * 0.2, k.bot - k.u * 0.25, k.W * 0.6, k.u * 0.25, G, { anim: an('wipe', 0.1, 0.9), name: '금 선' }),
       ...yph(k, vd, p.a || '함께여서 든든했고', 0.3, 2.3, o), ...yph(k, vd, p.b || '함께여서 빛났던\n2026년', 2.5, 4.4, o), ...yph(k, vd, p.c || '고마워,\n나라차 시범단', 4.6, 6.1, o), ...ylogo(k, 6.6, 'THANK YOU', { col: G, bar: '#FFF1C9', lc: G })], { vfx: [{ vfx: 'glint', a: 0.5 }, { vfx: 'vig', a: 0.6 }], vcam: 'in', vcamA: 0.025 });
   }, 'dark', 9.5);
-  scx({ snd: [['pop', 0.4, 0.7], ['pop', 1.7, 0.7], ['pop', 3, 0.7], ['ding', 4.3, 0.7], ...yS(6.5)], hit: yH(6.5) }, 'end', 'y-numbers', '숫자로 본 우리의 한 해', '무대 ○○번 · 땀방울 셀 수 없음 · 웃음 무한대 → 내년에도 함께! → 로고 (9.5초)', (k, p) => {
+  scx({ snd: [['deephit', 0.4, 0.8], ['deephit', 1.7, 0.8], ['deephit', 3, 0.85], ['doodung', 4.3, 0.95], ...yS(6.5)], hit: yH(6.5) }, 'end', 'y-numbers', '숫자로 본 우리의 한 해', '무대 ○○번 · 땀방울 셀 수 없음 · 웃음 무한대 → 내년에도 함께! → 로고 (9.5초)', (k, p) => {
     const vd = 9.5, acc = k.th.acc, row = (a, big, small) => k.stack([k.t(big, 13, { font: ANT, weight: 400, color: acc, anim: an('pop', a, 0.5) }), k.t(small, 5, { weight: 800, color: '#ffffff', anim: an('fade', a + 0.15, 0.5) })], { gap: 1.5 }).map(e => Object.assign(e, { animOut: outAt(vd, a + 1.15), name: '숫자' }));
     return k.mk([...yeb(k, vd, p.k || 'OUR 2026 IN NUMBERS', 0.1, 5.8), ...row(0.4, p.a || '○○번', '무대에 섰고'), ...row(1.7, p.b || '∞', '땀방울은 셀 수 없고'), ...row(3, p.c || '100%', '웃음은 가득했다'), ...yph(k, vd, p.d || '내년에도 함께 뛰자!', 4.3, 5.9, { an: 'wordpop', mm: 9.5 }), ...ylogo(k, 6.5, '2027 다시 한 번, 태권!')], { vfx: [{ vfx: 'confetti', a: 0.35 }] });
   }, 'navy', 9.5);
-  scx({ snd: [['typing', 0.5, 0.5], ['typing', 2.6, 0.5], ['typing', 4.7, 0.5], ...yS(7.5)], hit: yH(7.5) }, 'end', 'y-letter', '관장님의 편지 → 로고', '타자 치듯 한 줄씩 — 얘들아, 정말 고생 많았다 · 너희가 자랑스럽다 → 로고 (10.5초)', (k, p) => {
+  scx({ snd: [['deephit', 0.5, 0.6], ['typing', 0.5, 0.4], ['deephit', 2.6, 0.65], ['typing', 2.6, 0.4], ['deephit', 4.7, 0.7], ['typing', 4.7, 0.4], ...yS(7.5)], hit: yH(7.5) }, 'end', 'y-letter', '관장님의 편지 → 로고', '타자 치듯 한 줄씩 — 얘들아, 정말 고생 많았다 · 너희가 자랑스럽다 → 로고 (10.5초)', (k, p) => {
     const vd = 10.5, o = { an: 'type', s: 1.3, mm: 8.5 }; return k.mk([...yph(k, vd, p.a || '얘들아,\n올 한 해 정말 고생 많았다.', 0.5, 2.4, o), ...yph(k, vd, p.b || '무대 위의 너희가\n정말 자랑스럽다.', 2.6, 4.5, o), ...yph(k, vd, p.c || '내년에도 같이 뛰자!', 4.7, 6.4, o), ...k.stack([k.sub(p.s || '— 나라차태권도 관장 ○○○', 4.2, { anim: an('fade', 5.7, 0.6) })], { at: 'bot' }).map(e => Object.assign(e, { animOut: outAt(vd, 6.6) })), ...ylogo(k, 7.5, '바른 마음, 강한 몸')], { vfx: [{ vfx: 'leak', a: 0.35 }, { vfx: 'vig', a: 0.6 }] });
   }, 'dark', 10.5);
-  scx({ snd: [['impact', 0.2, 0.7], ['scratch', 1.8, 0.6], ['riser', 2.8, 0.6], ...yS(6)], hit: [['glhit', 1.8, 0.35], ['flashc', 3.6, 0.3], ...yH(6)] }, 'end', 'y-next', '2026 THE END… 아니, 다시 시작!', '끝인 줄 알았지? → 2027 다시 뛰어보자! → 로고 쾅 + 폭죽 (9.5초)', (k, p) => {
+  scx({ snd: [['impact', 0.2, 0.9], ['scratch', 1.8, 0.45], ['deephit', 1.8, 0.9], ['riser', 2.8, 0.5], ...yS(6)], hit: [['glhit', 1.8, 0.35], ['flashc', 3.6, 0.3], ...yH(6)] }, 'end', 'y-next', '2026 THE END… 아니, 다시 시작!', '끝인 줄 알았지? → 2027 다시 뛰어보자! → 로고 쾅 + 폭죽 (9.5초)', (k, p) => {
     const vd = 9.5; return k.mk([...yph(k, vd, p.a || '2026\nTHE END', 0.2, 1.7, { an: 'fade', mm: 12, st: { font: ANT, weight: 400 } }), ...yph(k, vd, p.b || '…이라고 생각했다면?', 1.85, 3.4, { an: 'glitch', s: 0.4 }), ...yph(k, vd, p.c || '2027,\n다시 뛰어보자!', 3.6, 5.4, { an: 'wordslam', mm: 11, st: { color: k.th.acc } }), ...ylogo(k, 6, '우리의 도전은 계속된다')], { vfx: [{ vfx: 'firework', a: 0.55 }, { vfx: 'vig', a: 0.5 }] });
   }, 'dark', 9.5);
+  /* 12/18 팀장님 「시작 템플릿도 더」 — 묵직한 효과음 + 화면 효과가 함께 들어가는 오프닝 7가지 */
+  const qt = (k, vd, txt, a, b, o) => yph(k, vd, txt, a, b, o).map(e => Object.assign(e, { name: '오프닝 문구' }));
+  scx({ snd: [['softwhoosh', 0.2, 0.5], ['impact', 1.6, 0.95]], hit: [['bflash', 1.6, 0.2]] }, 'open', 'q-cine', '영화 같은 오프닝', '검은 화면에 PRESENTS → 큰 제목이 쿵 (5초)', (k, p) => {
+    const vd = 5, acc = k.th.acc;
+    return k.mk([...k.stack([k.t(p.k || 'NARACHA TAEKWONDO PRESENTS', 3.4, { font: ANT, weight: 400, color: acc, ls: 0.3, anim: an('fade', 0.2, 0.8) })], { gap: 0 }).map(e => Object.assign(e, { animOut: outAt(vd, 1.4), name: '머리글' })),
+      ...k.stack([k.ti(p.a || '2026 나라차 시범단', 12, { anim: an('zoomout', 1.6, 0.6), glow: true, glowC: acc, glowB: 0.5 }), k.bar(30, 0.5, { anim: an('wipe', 1.9, 0.6) }), k.sub(p.b || '우리의 한 해가 시작된다', 4.6, { anim: an('fade', 2.3, 0.7) })], { gap: 3.4 })], { vfx: [{ vfx: 'lbox', a: 1 }, { vfx: 'grain', a: 0.4 }, { vfx: 'vig', a: 0.6 }], vcam: 'in', vcamA: 0.03 });
+  }, 'dark', 5);
+  scx({ snd: yS(1), hit: yH(1) }, 'open', 'q-logo', '로고 쾅 오프닝', '빛줄기가 모여 심볼이 쾅 — 제목 한 줄과 함께 시작 (4.5초)', (k, p) => k.mk([...ylogo(k, 1, p.a || '2026 나라차 시범단 이야기', { k: p.k || 'NARACHA TAEKWONDO' })], { vfx: [{ vfx: 'vig', a: 0.6 }], vcam: 'in', vcamA: 0.03 }), 'dark', 4.5);
+  scx({ snd: [['whip', 0.1, 0.6], ['mitt', 0.55, 0.8], ['deephit', 0.55, 1], ['doodung', 1.2, 0.9]], hit: [['lines', 0.1, 0.45], ['set:kick', 0.55, 0.53], ['shake', 1.2, 0.35]] }, 'open', 'q-kick', '발차기로 여는 화면', '라차가 날아 차고 제목이 꽝! (4초)', (k, p) => {
+    const txt = [k.t(p.k || 'NARACHA TAEKWONDO', 3.4, { font: ANT, weight: 400, color: k.th.acc, ls: 0.2, anim: an('fade', 0.6, 0.5) }), k.ti(p.a || '오늘의 수련,\n시작!', 11, { lh: 1.2, anim: an('wordslam', 0.55, 0.8) }), k.sub(p.b || '바른 마음 · 강한 몸', 4.4, { anim: an('fade', 1.4, 0.6) })];
+    return k.mk([...k.deco('bars'), ...k.stack([k.side([k.racha('boy-jumpkick', k.wide ? 46 : 30, { anim: an('swipe', 0.1, 0.45) })], txt, { fr: [1.1, 1], gap: 4, vg: 2.6 })], { gap: 3 })], { vcam: 'in', vcamA: 0.04 });
+  }, 'red', 4);
+  scx({ snd: [['impact', 0.2, 0.9], ['impact', 1.9, 0.9], ['doodung', 3.5, 1]], hit: [['bflash', 0.2, 0.2], ['bflash', 1.9, 0.2], ['set:trailer', 3.78, 0.72]] }, 'open', 'q-trailer', '영화 예고편 오프닝', '문구가 쿵·쿵 → 큰 제목이 두둥! (6초)', (k, p) => {
+    const vd = 6; return k.mk([...qt(k, vd, p.a || '올해 가장\n뜨거운 무대', 0.2, 1.7, { mm: 8 }), ...qt(k, vd, p.b || '그 중심에\n우리가 있었다', 1.9, 3.3, { mm: 8 }), ...k.stack([k.t(p.k || 'NARACHA DEMO TEAM', 3.6, { font: ANT, weight: 400, color: k.th.acc, ls: 0.3, anim: an('fade', 3.5, 0.5) }), k.ti(p.c || '2026 시범단', 13, { anim: an('slam', 3.78, 0.45), glow: true, glowC: k.th.acc, glowB: 0.5 }), k.sub(p.d || '지금 시작합니다', 4.4, { anim: an('fade', 4.4, 0.6) })], { gap: 3 })], { vfx: [{ vfx: 'lbox', a: 1 }, { vfx: 'grain', a: 0.4 }] });
+  }, 'dark', 6);
+  scx({ snd: [['softwhoosh', 0.1, 0.5], ['deephit', 1, 0.9], ['sparkle', 1, 0.35]], hit: [] }, 'open', 'q-gold', '골드 타이틀 오프닝', '금빛 선이 열리고 제목이 반짝 — 고급스러운 시작 (5초)', (k, p) => {
+    const { W, H, u, cx, cy } = k, G = '#E9C46A', lw = W * 0.16, lh = H * 1.4;
+    const els = [R(W * 0.2, k.top, W * 0.6, u * 0.25, G, { anim: an('wipe', 0.1, 0.9), name: '금 선' }), R(W * 0.2, k.bot - u * 0.25, W * 0.6, u * 0.25, G, { anim: an('wipe', 0.1, 0.9), name: '금 선' }),
+      ...k.stack([k.t(p.k || 'NARACHA TAEKWONDO', 3.4, { font: ANT, weight: 400, color: G, ls: 0.3, anim: an('fade', 0.4, 0.6) }), k.ti(p.a || '2026 승급심사', 12, { color: G, glow: true, glowC: G, glowB: 1.2, anim: an('mask', 1, 0.7) }), k.sub(p.b || '한 걸음 더 성장하는 날', 4.6, { anim: an('fade', 1.8, 0.6) })], { gap: 3.6 })];
+    els.push(R(cx - lw / 2, cy - lh / 2, lw, lh, 'rgba(255,240,200,.38)', { rot: 18, mv: { d: 1.4, l: 0.8, e: 0, a: [-45, 0, 100, 0, 0], k: [[0.2, [-30, 0, 100, 100, 0]], [0.8, [30, 0, 100, 100, 0]]], b: [45, 0, 100, 0, 0] }, name: '금빛 훑기' }));
+    return k.mk(els, { vfx: [{ vfx: 'glint', a: 0.5 }, { vfx: 'vig', a: 0.6 }], vcam: 'in', vcamA: 0.025 });
+  }, 'dark', 5);
+  scx({ snd: [['zip', 0.15, 0.5], ['impact', 0.3, 0.85], ['zip', 1.3, 0.4], ['deephit', 1.3, 0.85]], hit: [['glhit', 0.3, 0.4], ['rgbhit', 0.8, 0.3], ['glhit', 1.3, 0.3]] }, 'open', 'q-glitch', '글리치 오프닝', '지지직 화면이 깨지며 제목 등장 — 쇼츠 첫 화면 (4초)', (k, p) => {
+    const { W, H, u } = k, cy0 = '#38E1FF', mg = '#FF3EA5', gl = [[0.16, cy0, 0.2], [0.3, mg, 0.3], [0.68, cy0, 0.8], [0.84, mg, 1.3]];
+    const els = gl.map(([y, c, d], i) => R(i % 2 ? W * 0.35 : 0, H * y, W * (i % 2 ? 0.65 : 0.55), u * (i % 2 ? 0.5 : 1.1), hexA(c, 0.55), { anim: an('glitch', d, 0.3), animOut: { t: 'glitch', s: 0.2, at: 4 - d - 0.5 }, name: '지지직 띠' }));
+    els.push(...k.stack([k.t(p.k || 'NARACHA', 7, { font: ANT, weight: 400, color: k.th.acc, ls: 0.16, anim: an('glitch', 0.3, 0.4) }), k.ti(p.a || '오늘 영상,\n끝까지 보세요!', 11, { lh: 1.2, anim: an('wordslam', 1.3, 0.8) })], { gap: 4 }));
+    return k.mk(els, { vfx: [{ vfx: 'aberr', a: 0.35 }, { vfx: 'vig', a: 0.5 }] });
+  }, 'dark', 4);
+  scx({ snd: [['softwhoosh', 0.3, 0.45], ['deephit', 0.9, 0.85]], hit: [] }, 'open', 'q-photo', '사진 위 시네마 제목', '사진·영상 위에 영화 자막처럼 제목이 쿵 (5초)', (k, p) => k.mk([...k.full(true), ...k.stack([k.t(p.k || 'NARACHA TAEKWONDO', 3.2, { font: ANT, weight: 400, color: '#ffffff', ls: 0.3, anim: an('fade', 0.3, 0.6) }), k.ti(p.a || '2026 겨울 시범 공연', 11, { color: '#ffffff', anim: an('zoomout', 0.9, 0.6) }), k.bar(24, 0.45, { anim: an('wipe', 1.2, 0.6) })], { gap: 3 })], { vfx: [{ vfx: 'lbox', a: 1 }, { vfx: 'grain', a: 0.3 }, { vfx: 'vig', a: 0.7 }], vcam: 'in', vcamA: 0.04 }), 'dark', 5);
   // ---- 끝 ----
   sc('end', 'e-cta', '신청 단추', '지금 신청하세요', (k, p) => k.mk([...k.deco('bars'), ...k.stack([k.logo(k.wide ? 9 : 11, { anim: an('fade', 0, 0.5) }), k.ti(p.a || '지금 무료 체험', 12, { anim: an('stretch', 0.2, 0.6) }), k.pill(p.b || '전화·문자로 신청', 6, { anim: an('pop', 0.7, 0.4), loop: { t: 'pulse', T: 0.9, a: 1.2 } }), k.sub(p.c || '010-0000-0000', 5, { anim: an('fade', 1.1, 0.5) })], { gap: 4.6 })], {}), 'navy', 4);
   sc('end', 'e-contact', '연락처', '로고 + 전화 + 주소', (k, p) => k.mk([...k.deco('circles'), ...k.stack([k.logo(k.wide ? 12 : 13, { anim: an('zoom', 0, 0.6) }), k.gap(1), k.t(p.a || '010-0000-0000', 10, { font: 'GMarketSans', weight: 700, color: k.th.acc, anim: an('mask', 0.5, 0.5) }), k.sub(p.b || '○○시 ○○구 ○○로 00', 4.8, { anim: an('fade', 0.9, 0.5) })], { gap: 4 })], {}), 'navy', 4);

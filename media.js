@@ -181,7 +181,7 @@ NC.media = (function () {
   }
   const isLocal = ref => typeof ref === 'string' && ref.startsWith('m:');
   /* 소리 더하기(vsounds.js): 합성 부품을 내주고, 목록·만드는 법을 받음 */
-  const kit = { SR, NOTE, env, tone, noise, noiseBuf, master };
+  const kit = { SR, NOTE, env, tone, noise, noiseBuf, master, SYN };
   function addSounds(list, syn) { list.forEach(s => { if (!SOUNDS.some(q => q.id === s.id)) SOUNDS.push(s); }); Object.assign(SYN, syn); }
   return { needs, grant, kit, addSounds, pick, addFile, addHandle, file, has, thumb, setThumb, alive, relink, relinkDir, list, remove, SOUNDS, render, listShared, sharedURL, share, saveResult, urlOf, audio, isLocal, blobOf };
 })();
