@@ -32,8 +32,9 @@
     page: c => { const m = master(c, 0.8); nz(c, m, 0, 0.3, 0.45, 'bandpass', 1800, 5200, 0.7); nz(c, m, 0.22, 0.28, 0.5, 'bandpass', 4200, 900, 0.7); },
     rise2: (c, d) => { const m = master(c, 0.7); nz(c, m, 0, d, 0.5, 'bandpass', 300, 6500, 1.6); tone(c, m, 220, 0, d * 0.9, 0.1, 0.14, 'sawtooth', 1320); },
     rewind: (c, d) => { const m = master(c, 0.6); for (let i = 0; i < 14; i++) tone(c, m, 500 + i * 90, i * 0.06, 0.005, 0.05, 0.22, 'sawtooth', 900 + i * 120); nz(c, m, 0, d, 0.25, 'bandpass', 1200, 4200, 1.2); },
-    impact: c => { const m = master(c, 1); tone(c, m, 120, 0, 0.004, 2.1, 1, 'sine', 28); tone(c, m, 62, 0, 0.004, 1.6, 0.5, 'triangle', 30); nz(c, m, 0, 0.5, 0.9, 'lowpass', 3200, 160, 0.5); nz(c, m, 0.02, 2.2, 0.16, 'bandpass', 700, 120, 0.6); },
-    doodung: c => { const m = master(c, 1);[[0, 0.75, 95], [0.28, 1, 80]].forEach(([t, v, f]) => { tone(c, m, f, t, 0.003, t ? 1.15 : 0.3, v, 'sine', 38); nz(c, m, t, 0.18, 0.4 * v, 'lowpass', 900, 150, 0.6); }); },
+    /* 12/18 팀장님 「쿠웅·두둥도 묵직하게」: 더 낮은 둥 + 가슴 치는 펀치 + 길게 깔리는 우르릉, 높은 소리는 줄임 */
+    impact: c => { const m = master(c, 1); tone(c, m, 90, 0, 0.004, 2.2, 1, 'sine', 22); tone(c, m, 48, 0, 0.004, 2, 0.8, 'triangle', 24); tone(c, m, 150, 0, 0.002, 0.25, 0.65, 'sine', 45); nz(c, m, 0, 0.6, 0.8, 'lowpass', 1400, 80, 0.6); nz(c, m, 0.04, 2.2, 0.3, 'lowpass', 380, 45, 0.7); },
+    doodung: c => { const m = master(c, 1);[[0, 0.7, 78], [0.28, 1, 64]].forEach(([t, v, f]) => { tone(c, m, f, t, 0.003, t ? 1.3 : 0.42, v, 'sine', 26); tone(c, m, f / 2, t, 0.003, t ? 1.2 : 0.38, 0.35 * v, 'triangle', 22); tone(c, m, 140, t, 0.002, 0.2, 0.5 * v, 'sine', 45); nz(c, m, t, 0.28, 0.5 * v, 'lowpass', 800, 90, 0.6); }); nz(c, m, 0.3, 1.25, 0.25, 'lowpass', 320, 45, 0.7); },
     dropbass: c => { const m = master(c, 0.9); tone(c, m, 900, 0, 0.005, 1.25, 0.55, 'sine', 38); tone(c, m, 450, 0, 0.005, 1.2, 0.18, 'triangle', 30); },
     count4: c => { const m = master(c, 0.6);[0, 1, 2].forEach(t => tone(c, m, 880, t, 0.005, 0.16, 0.5, 'sine')); tone(c, m, 1760, 3, 0.005, 0.8, 0.5, 'sine'); },
     tick: c => { const m = master(c, 0.9); for (let i = 0; i < 6; i++) { nz(c, m, i * 0.5, 0.03, 0.7, 'bandpass', i % 2 ? 1700 : 2600, 0, 5); tone(c, m, i % 2 ? 900 : 1300, i * 0.5, 0.001, 0.05, 0.3); } },
