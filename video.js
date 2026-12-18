@@ -277,10 +277,11 @@ NC.video = (function () {
     const act = activeVideos(V, T), on = new Set(act.map(a => a.L)), slow = [];
     for (const L of V._vs || []) if (!on.has(L)) { L._vs.close(); L._vs = undefined; L.fr = null; V._vs.delete(L); }  /* 지나간 동영상은 닫음 */
     for (const { L, t } of act) {
-      if (L._vs === undefined) { L._vs = null; try { const ref = L.video.el.src; if (!V._noFast.has(ref)) { const fs = await NC.astream.frames(await NC.media.blobOf(ref, false), slowClip(L)); if (fs && await sameLook(L, fs, mediaTime(L, t))) { L._vs = fs; (V._vs = V._vs || new Set()).add(L); } else { if (fs) fs.close(); V._noFast.add(ref); } } } catch (e) { console.warn('동영상을 감는 방식으로 저장합니다', e); V._noFast.add(L.video.el.src); } }
+      if (L._vs === undefined) { L._vs = null; try { const ref = L.video.el.src; if (!V._noFast.has(ref)) { const fs = await NC.astream.frames(await NC.media.blobOf(ref, false), true);  /* 12/18 「렌더링 속도 — 화질은 절대 그대로」: 아이폰 HDR도 빠른 방식(한 장씩 해독)으로 — 단, 바로 아래 sameLook이 첫 장 색을 브라우저 화면과 견줘 조금이라도 다르면 예전(감는) 방식으로 */ if (fs && await sameLook(L, fs, mediaTime(L, t))) { L._vs = fs; (V._vs = V._vs || new Set()).add(L); } else { if (fs) fs.close(); V._noFast.add(ref); } } } catch (e) { console.warn('동영상을 감는 방식으로 저장합니다', e); V._noFast.add(L.video.el.src); } }
       if (!L._vs) { slow.push(L); continue; }
       try { const mt = mediaTime(L, t), f0 = await L._vs.at(mt); if (isSmo(L, t)) smoothFrame(L, L._vs, mt, 1920, smoW(L, t)); else setFrame(L, L._vs, f0); } catch (e) { console.warn('동영상을 감는 방식으로 바꿉니다', e); L._vs.close(); L._vs = null; V._vs.delete(L); L.fr = null; V._noFast.add(L.video.el.src); slow.push(L); }
     }
+    if (window.__ncProf) { const PF = window.__ncProf; PF.slow = (PF.slow || 0) + slow.length; PF.fast = (PF.fast || 0) + act.length - slow.length; }
     if (slow.length) await seekVideos(V, T, slow);
   }
   // 휴대폰 세로 영상(돌려서 찍힌 것)은 똑바로 세워 그림
@@ -867,16 +868,16 @@ NC.video = (function () {
     ve.configure(Object.assign({ codec, width: W, height: H, bitrate: isH ? Math.round(bps * 0.6) : bps, framerate: fps, latencyMode: 'quality' }, isW ? {} : isH ? { hevc: { format: 'hevc' } } : { avc: { format: 'avc' } }));  /* HEVC는 같은 화질에 60% 비트레이트 */
     const cv = o.canvas || document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d', { willReadFrequently: false });
     x.imageSmoothingQuality = 'high';  /* 4K 원본을 줄일 때 계단 무늬가 생기지 않게 */ V._noFast = new Set(); const pause0 = NC.astream.tick;
-    const us = 1e6 / fps; let tPrev = performance.now();
+    const us = 1e6 / fps; let tPrev = performance.now(); let wk = null; const wake = () => { if (wk) { const r = wk; wk = null; r(); } }; try { ve.addEventListener('dequeue', wake); } catch (e) {} const nap = () => new Promise(r => { wk = r; setTimeout(() => { if (wk === r) { wk = null; r(); } }, 8); });  /* 인코더 줄이 빌 때까지 잠 (헛돌지 않게) */
     try {
     for (let i = 0; i < N; i++) {
       if (err) throw err;
       if (o.cancelled && o.cancelled()) { try { ve.close(); } catch (e) {} return null; }
-      const T = Math.min(i / fps, V.total - 0.001); if (V.videos && V.videos.length) await frameVideos(V, T); drawAt(x, V, T);
+      const PF = window.__ncProf, p0 = PF ? performance.now() : 0; const T = Math.min(i / fps, V.total - 0.001); if (V.videos && V.videos.length) await frameVideos(V, T); const p1 = PF ? performance.now() : 0; drawAt(x, V, T); const p2 = PF ? performance.now() : 0;
       const fr = new VideoFrame(cv, { timestamp: Math.round(i * us), duration: Math.round(us) });
-      ve.encode(fr, { keyFrame: i % (fps * 2) === 0 }); fr.close();
+      ve.encode(fr, { keyFrame: i % (fps * 2) === 0 }); fr.close(); if (PF) { const p3 = performance.now(); PF.dec = (PF.dec || 0) + p1 - p0; PF.draw = (PF.draw || 0) + p2 - p1; PF.enc = (PF.enc || 0) + p3 - p2; PF.n = (PF.n || 0) + 1; PF.q = Math.max(PF.q || 0, ve.encodeQueueSize); }
       if (ve.encodeQueueSize > 6 || i % 10 === 0) { await pause0(); if (performance.now() - tPrev > 100) { tPrev = performance.now(); await new Promise(r => setTimeout(r, 0)); } if (o.onProgress) o.onProgress(aP + i / N * (1 - aP), T); }
-      while (ve.encodeQueueSize > 12) await pause0();
+      { const PF = window.__ncProf, w0 = PF ? performance.now() : 0; while (ve.encodeQueueSize > 8) { if (err) throw err; await nap(); } if (PF) PF.wait = (PF.wait || 0) + performance.now() - w0; }
     }
     } finally { (V._vs || new Set()).forEach(L => { if (L._vs) L._vs.close(); L._vs = undefined; L.fr = null; }); V._vs = null; V.scenes.forEach(s9 => s9.layers.forEach(L => { if (L.vEl) { L._vs = undefined; L.fr = null; } })); (V.overlays || []).forEach(o9 => { if (o9.L) { o9.L._vs = undefined; o9.L.fr = null; } }); }
     await ve.flush(); ve.close(); if (err) throw err;

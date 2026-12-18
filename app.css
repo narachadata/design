@@ -3198,3 +3198,9 @@ details.vt-help .hint{margin:4px 0 0}
 body.vrail .tstyles{grid-template-columns:repeat(3,1fr);gap:4px}
 body.vrail .tstyles .tsb{min-height:0;height:34px;padding:2px 4px}
 body.vrail .tstyles .tsb span{font-size:12.5px!important;line-height:1.1}
+
+/* 12/18 내보내기 전체 진행 막대 */
+.vd-bar{position:absolute;left:16px;right:16px;bottom:12px;height:10px;border-radius:99px;background:rgba(255,255,255,.2);overflow:hidden;z-index:2}
+.vd-bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#3d7bff,#5fa0ff)}
+.vd-bar.done i{background:#22c55e}
+.vd-stage:has(.vd-bar:not([hidden])) .vd-load{bottom:0;padding:12px 16px 30px;background:linear-gradient(rgba(12,16,24,0),rgba(12,16,24,.88) 35%);font-size:14px;font-weight:600;z-index:1}

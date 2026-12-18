@@ -265,7 +265,8 @@ NC.astream = (function () {
     const drop = () => { while (out.length > 1 && out[1].timestamp <= tgt) out.shift().close(); };
     const stop = () => { if (dec && dec.state !== 'closed') { try { dec.close(); } catch (e) {} } dec = null; out.forEach(f => f.close()); out = []; };
     const keyAt = t => { let k = 0; for (let j = 0; j < S.length; j++) if (S[j].key && S[j].t <= t + 1e-4) k = j; return k; };
-    function open(t) { stop(); err = null; ended = false; i = keyAt(t); const me = dec = new VideoDecoder({ output: f => { if (dec !== me) { f.close(); return; } out.push(f); drop(); }, error: e => { if (dec === me) err = e; } }); dec.configure(cfg); }
+    function open(t) { stop(); err = null; ended = false; i = keyAt(t); const me = dec = new VideoDecoder({ output: f => { if (dec !== me) { f.close(); return; } out.push(f); drop(); wake(); }, error: e => { if (dec === me) err = e; wake(); } }); try { dec.addEventListener('dequeue', wake); } catch (e) {} dec.configure(cfg); }
+    let wk = null; const wake = () => { if (wk) { const r = wk; wk = null; r(); } }, nap = () => new Promise(r => { wk = r; setTimeout(() => { if (wk === r) { wk = null; r(); } }, 12); });  /* 해독기 신호(그림 나옴·줄 빔)까지 잠 */
     async function bytes(s) { if (!buf || s.o < bo || s.o + s.z > bo + buf.length) { bo = s.o; buf = new Uint8Array(await blob.slice(bo, bo + Math.max(s.z, 4 << 20)).arrayBuffer()); } return buf.subarray(s.o - bo, s.o - bo + s.z); }
     return { rot, hdr: info.hdr, async at(t) {
       const jump = dec && t > last + 1 && (() => { const k = keyAt(t); return k > i; })();
@@ -275,7 +276,7 @@ NC.astream = (function () {
         if (err) throw err; if (ended && !out.length) throw new Error('그림 없음'); if (performance.now() - t0 > 15000) throw new Error('푸는 데 너무 오래 걸림');
         if (i < S.length && dec.decodeQueueSize < 6) { const s = S[i++]; dec.decode(new EncodedVideoChunk({ type: s.key ? 'key' : 'delta', timestamp: Math.round(s.t * 1e6), data: await bytes(s) })); if (dec.decodeQueueSize >= 4) await tick(); }
         else if (i >= S.length && !ended) { await dec.flush(); ended = true; }
-        else await tick();
+        else await nap();
       }
       return out[0];
     }, pair: () => [out[0] || null, out[1] || null], close: stop };
