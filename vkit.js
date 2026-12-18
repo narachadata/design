@@ -93,6 +93,69 @@ NC.vkit = (function () {
   sc('result', 'r-win', '이름 발표', '합격·입상 축하 + 라차', (k, p) => k.mk([...k.deco('circles'), ...k.stack([k.side([k.racha(p.r || 'boy-trophy', k.wide ? 66 : 48, { loop: { t: 'bob', T: 1.2, a: 0.6 } })], [k.pill(p.k || '축하합니다!', 4.6, { al: k.wide ? 'left' : 'center', anim: an('pop', 0.3, 0.4) }), k.ti(p.a || '○○○', 15, { al: k.wide ? 'left' : 'center', anim: an('slam', 0.5, 0.45) }), k.sub(p.b || '○품 · 승급심사 합격', 5.4, { al: k.wide ? 'left' : 'center', anim: an('wordpop', 1, 0.6) })], { vg: 3.4, fr: [1, 1.3] })])], {}), 'navy', 3.6);
   sc('result', 'r-rank', 'TOP 3 순위', '3등부터 1등까지 차례로', (k, p) => { const L = p.l || [['3', '세 번째'], ['2', '두 번째'], ['1', '첫 번째']]; return k.mk([...k.deco('band'), ...k.stack([k.ti(p.a || 'TOP 3', 9.4, { color: k.th.acc, anim: an('slam', 0, 0.45) }), k.gap(1), ...L.slice().reverse().map(([n, t], i) => { const d = 0.5 + (2 - i) * 0.9; return k.card([k.row([[k.t(n, 9, { font: ANT, weight: 400, color: i ? k.th.acc : k.th.on, anim: an('pop', d + 0.1, 0.4) })], [k.t(t, 6.6, { al: 'left', weight: 800, color: i ? k.th.cf : k.th.on, anim: an('fade', d + 0.1, 0.4) })]], { fr: [1, 4] })], { pad: 2.8, bg: i ? undefined : k.th.acc, anim: an(i ? 'swipe' : 'slam', d, 0.45) }); })], { gap: 2.8, x: k.wide ? k.W * 0.2 : k.mx, w: k.wide ? k.W * 0.6 : k.W - k.mx * 2 })], {}); }, 'dark', 5);
   sc('result', 'r-gauge', '달성 막대', '목표에 얼마나 왔는지', (k, p) => { const v = Math.max(5, Math.min(100, p.v || 80)), g = (s, w) => { const h = 12 * k.u * s; return { h, el: (x, y) => [R(x, y, w, h, k.th.w ? 'rgba(255,255,255,.18)' : 'rgba(30,43,90,.12)', { radius: h / 2, anim: an('fade', 0.2, 0.3) }), R(x, y, Math.max(h, w * v / 100), h, k.th.acc, { radius: h / 2, anim: an('wipe', 0.5, 1.2) })] }; }; return k.mk([...k.deco('circles'), ...k.stack([k.ti(p.a || '목표까지 이만큼!', 8.6, { anim: an('mask', 0, 0.5) }), g, k.t(v + '%', 18, { font: ANT, weight: 400, color: k.th.acc, lh: 1.1, anim: an('slam', 1.5, 0.4) }), k.sub(p.b || '조금만 더 힘내요', 4.8, { anim: an('fade', 1.9, 0.4) })], { gap: 4, x: k.wide ? k.W * 0.15 : k.mx, w: k.wide ? k.W * 0.7 : k.W - k.mx * 2 })], {}); }, 'navy', 4);
+  // ---- 엔딩 (12/18 팀장님 「2026 시범단 이모저모」 — 캡컷·캔바·필모라·어도비에서 많이 쓰는 엔딩 형식: 크레딧·사진 모자이크·로고 아웃트로·감사 인사·유튜브 끝 화면·쿠키 영상·다음 시즌·필름 회상) ----
+  const hexA = (h, a) => { const n = parseInt(String(h).replace('#', '').slice(0, 6), 16); return isNaN(n) ? `rgba(255,255,255,${a})` : `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
+  const wlogo = (k, hu, o) => k.im('asset:brand-horizontal-white', 5.19, hu, Object.assign({ name: '나라차 로고' }, o));
+  const CRED = [['총감독', '○○○ 관장'], ['지도 사범', '○○○ 사범 · ○○○ 사범'], ['시범단장', '○○○'], ['시범 단원', '○○○   ○○○   ○○○\n○○○   ○○○   ○○○\n○○○   ○○○   ○○○'], ['촬영 · 편집', '○○○'], ['함께해 주신 분들', '학부모님 · 나라차 가족 여러분']];
+  sc('end', 'n-credits', '엔딩 크레딧', '영화처럼 이름이 아래에서 위로 — 단체 사진 옆에 (14초)', (k, p) => {
+    const { W, H, u, wide } = k, X = wide ? W * 0.555 : W * 0.1, CW = wide ? W * 0.4 : W * 0.8, roll = Number(p.roll) || 13, fg = wide ? k.th.fg : '#ffffff', acc = k.th.acc;
+    const bg = wide ? [PH(0, 0, W * 0.5, H, { radius: 0, kb: { t: 'in', a: 0.08 }, name: '단체 사진 자리' }), R(W * 0.5, 0, u * 0.7, H, acc, { anim: an('wipe', 0.3, 0.8), name: '장식' })]
+      : [PH(0, 0, W, H, { radius: 0, kb: { t: 'in', a: 0.08 }, name: '단체 사진 자리' }), R(0, 0, W, H, 'rgba(8,10,18,.68)', { name: '그늘', anim: an('fade', 0, 0.4) })]  /* 움직임이 있어야 움직이는 글자보다 아래에 그려짐 */;
+    /* 한 화면에 다 넣으면 글자가 작아져서 두 묶음(앞: 제목·지도진 / 뒤: 단원·도움 주신 분)을 같은 빠르기로 이어 올림 — 요소가 화면 밖에 있으면 그려지지 않으므로 묶음마다 한 화면 안에 놓고 움직임으로 밀어 올림 */
+    const role = ([r, n]) => k.col([k.t(r, 3.7, { color: acc, weight: 700 }), k.t(n, 5.4, { color: fg, weight: 600, lh: 1.5 })], 1.2), L = p.l || CRED, cut = Math.min(3, L.length);
+    const A = [k.t(p.k || 'NARACHA DEMO TEAM', 4.4, { font: ANT, weight: 400, color: acc, ls: 0.12 }), k.ti(p.a || '2026 시범단\n이모저모', 10, { color: fg, lh: 1.25 }), k.gap(2), ...L.slice(0, cut).map(role)], B = L.slice(cut).map(role);
+    const mv = d => ({ d, l: roll * 0.55, e: 0, a: [0, 100, 100, 100, 0], b: [0, -100, 100, 100, 0] }), box = { x: X, w: CW, top: H * 0.03, bot: H * 0.97, gap: 5.4 };
+    const rolls = [...k.stack(A, Object.assign({ at: 'bot' }, box)).map(e => Object.assign(e, { mv: mv(0.6), name: e.name || '크레딧' })), ...(B.length ? k.stack(B, Object.assign({ at: 'top' }, box)).map(e => Object.assign(e, { mv: mv(0.6 + roll * 0.3), name: e.name || '크레딧' })) : [])];
+    const fin = k.stack([wide && !k.th.w ? k.logo(8) : wlogo(k, wide ? 8 : 9), k.ti(p.b || '함께해서 고마웠습니다', 6.4, { color: fg }), k.t('THE END', 3.4, { font: ANT, weight: 400, color: acc, ls: 0.3 })], { x: X, w: CW, gap: 3.4 }).map(e => Object.assign(e, { anim: an('fade', 0.8 + roll * 0.85, 1) }));
+    return k.mk([...bg, ...rolls, ...fin], {});
+  }, 'dark', 14);
+  sc('end', 'n-collage', '사진 모자이크', '사진 6장이 톡톡 채워지고 가운데 큰 제목', (k, p) => {
+    const { W, H, u, wide } = k, c = wide ? 3 : 2, r = wide ? 2 : 3, g = u * 0.9, cw = (W - g * (c + 1)) / c, ch = (H - g * (r + 1)) / r, els = [], ord = [0, 4, 2, 5, 1, 3];
+    for (let j = 0; j < r; j++) for (let i = 0; i < c; i++) { const n = j * c + i; els.push(PH(g + i * (cw + g), g + j * (ch + g), cw, ch, { radius: u * 1.2, kb: { t: n % 2 ? 'in' : 'out', a: 0.06 }, anim: an('pop', 0.1 + ord[n] * 0.12, 0.45), name: '사진 ' + (n + 1) })); }
+    const bh = wide ? H * 0.34 : H * 0.22, by = H / 2 - bh / 2;
+    els.push(R(0, by, W, bh, 'rgba(10,14,28,.82)', { anim: an('wipe', 0.95, 0.6), name: '띠' }), R(0, by, W, u * 0.6, k.th.acc, { anim: an('wipe', 1.05, 0.6), name: '장식' }), R(0, by + bh - u * 0.6, W, u * 0.6, k.th.acc, { anim: an('wipe', 1.05, 0.6), name: '장식' }));
+    els.push(...k.stack([k.t(p.k || '2026 NARACHA DEMO TEAM', 3.6, { font: ANT, weight: 400, color: k.th.acc, ls: 0.14, anim: an('fade', 1.3, 0.5) }), k.ti(p.a || '함께여서 빛났던 한 해', 10, { color: '#ffffff', anim: an('mask', 1.4, 0.6) }), k.sub(p.b || '나라차 시범단 이모저모', 3.8, { color: 'rgba(255,255,255,.8)', anim: an('fade', 1.9, 0.5) })], { top: by + u * 3, bot: by + bh - u * 3, gap: 2 }));
+    return k.mk(els, {});
+  }, 'navy', 6);
+  sc('end', 'n-logo', '로고 아웃트로', '빛이 휙 지나가고 로고가 쾅 — 마지막 4초', (k, p) => {
+    const { W, H, u, cx, cy } = k, d0 = Math.min(W, H), acc = k.th.acc, R1 = d0 * 0.47, R2 = d0 * 0.36;
+    const els = [C(cx - R1, cy - R1, R1 * 2, hexA(acc, 0.09), { anim: an('zoom', 0, 1.2), animLoop: { t: 'pulse', T: 2.2, a: 0.4 }, name: '빛' }), C(cx - R2, cy - R2, R2 * 2, 'rgba(0,0,0,0)', { stroke: hexA(acc, 0.85), strokeW: u * 0.45, anim: an('zoom', 0.15, 0.8), name: '고리' }),
+      R(0, cy - u * 0.35, W * 0.45, u * 0.7, 'rgba(255,255,255,.95)', { radius: u * 0.35, mv: { d: 0.15, l: 0.8, e: 0, a: [-50, 0, 100, 0, 0], k: [[0.3, [-10, 0, 100, 100, 0]]], b: [120, 0, 100, 0, 0] }, name: '빛줄기' })];
+    els.push(...k.stack([k.th.w ? wlogo(k, k.wide ? 13 : 15, { anim: an('punch', 0.55, 0.6) }) : k.logo(k.wide ? 13 : 15, { anim: an('punch', 0.55, 0.6) }), k.sub(p.a || '바른 마음 · 튼튼한 몸 · 멋진 시범', 4.6, { anim: an('type', 1.2, 1) }), k.t(p.k || 'TAEKWONDO DEMO TEAM', 3.2, { font: ANT, weight: 400, color: acc, ls: 0.3, anim: an('fade', 1.9, 0.6) })], { gap: 4 }));
+    return k.mk(els, { vcam: 'in', vcamA: 0.04 });
+  }, 'dark', 4);
+  sc('end', 'n-thanks', '시청 감사 (단체 사진)', '사진 카드가 내려오고 THANK YOU', (k, p) => {
+    const card = k.card([k.ph(4 / 3, k.wide ? 50 : 46, { name: '단체 사진 자리', anim: an('drop', 0, 0.7) }), k.t(p.c || '2026 · 나라차 시범단', 3.4, { color: '#1E2B5A', weight: 700, anim: an('drop', 0, 0.7) })], { bg: '#ffffff', pad: 2.2, gap: 2, r: 1.2, anim: an('drop', 0, 0.7) });
+    const txt = [k.t('THANK YOU', 15, { font: ANT, weight: 400, color: k.th.acc, ls: 0.04, lh: 1.05, anim: an('slam', 0.6, 0.45) }), k.ti(p.a || '시청해 주셔서\n감사합니다', 8, { lh: 1.3, anim: an('charup', 1, 0.8) }), k.pill(p.b || '구독 · 좋아요 · 알림 설정', 4, { anim: an('pop', 1.7, 0.4), loop: { t: 'pulse', T: 1, a: 1 } })];
+    return k.mk([...k.deco('circles'), ...k.stack([k.side([card], txt, { fr: [1.15, 1], gap: 6, vg: 3 })], { gap: 3 })], {});
+  }, 'cream', 5);
+  sc('end', 'n-ytend', '유튜브 끝 화면 (영상 2칸·구독)', '유튜브 「최종 화면」 영상·구독 단추를 얹을 자리 (20초)', (k, p) => {
+    const { u } = k, acc = k.th.acc;
+    const box = (label, d) => (s, w) => { const h = Math.min(w / (16 / 9), 46 * u * s), bw = h * 16 / 9; return { h, el: (x, y) => { const X = x + (w - bw) / 2; return [R(X, y, bw, h, 'rgba(255,255,255,.06)', { radius: u * 1.5, stroke: hexA(acc, 0.85), strokeW: u * 0.35, anim: an('zoom', d, 0.5), name: '추천 영상 자리' }), T(label, X, y + h / 2 - u * 3.6, bw, u * 4 * s, { color: k.th.fg, weight: 700, font: PRE, anim: an('fade', d + 0.2, 0.4) }), T('유튜브에서 영상 요소를 여기에', X, y + h / 2 + u * 1.6, bw, u * 2.5 * s, { color: k.th.sub, weight: 500, font: PRE, anim: an('fade', d + 0.3, 0.4) })]; } }; };
+    const sub = (s, w) => { const d = 21 * u * s; return { h: d, el: (x, y) => [C(x + w / 2 - d / 2, y, d, 'rgba(255,255,255,.06)', { stroke: acc, strokeW: u * 0.4, anim: an('pop', 1, 0.5), animLoop: { t: 'pulse', T: 1.2, a: 0.6 }, name: '구독 단추 자리' }), T('구독', x + w / 2 - d / 2, y + d / 2 - u * 2.4 * s, d, u * 3.8 * s, { color: k.th.fg, weight: 800, font: PRE, anim: an('fade', 1.2, 0.4) })] }; };
+    return k.mk([...k.deco('frame'), ...k.stack([k.ti(p.a || '다음 영상도 함께 봐요!', 7, { anim: an('mask', 0, 0.5) }), k.wide ? k.row([box('다음 영상', 0.3), box('추천 영상', 0.5)], { gap: 4 }) : k.col([box('다음 영상', 0.3), box('추천 영상', 0.5)], 3), k.row([sub, k.col([k.t(p.b || '구독하고 알림 설정까지!', 4.6, { al: 'left', anim: an('fade', 1.3, 0.5) }), k.sub(p.c || '나라차태권도 시범단 채널', 3.4, { al: 'left', anim: an('fade', 1.5, 0.5) })], 1.4)], { fr: [1, 2.4], gap: 3 })], { gap: 3.6 })], {});
+  }, 'dark', 20);
+  sc('end', 'n-cookie', '쿠키 영상 · NG 모음', '끝난 줄 알았죠? 본편에 못 넣은 웃긴 장면', (k, p) => {
+    const { W, H, u, wide } = k, sw = wide ? W * 0.2 : W * 0.4, sh = sw * 0.42, sx = W - sw - u * 6, sy = (wide ? H : k.bot) - sh - u * 6, fs = sh * 0.62;
+    return k.mk([PH(0, 0, W, H, { radius: 0, name: '쿠키 영상 자리 — 동영상을 끌어 놓으세요' }), R(0, 0, W, H * 0.3, 'rgba(8,10,18,.5)', { name: '그늘' }),
+      ...k.stack([k.pill(p.a || '잠깐! 쿠키 영상', 4.4, { al: 'left', anim: an('swipe', 0.2, 0.5) }), k.ti(p.b || '끝난 줄 알았죠?', 7.5, { al: 'left', color: '#ffffff', anim: an('mask', 0.5, 0.5), shadow: true, shC: '#000000', shA: 0.5, shX: 0, shY: 0.6, shB: 1.6 })], { at: 'top', gap: 2.4 }),
+      R(sx, sy, sw, sh, 'rgba(0,0,0,0)', { stroke: '#E0313B', strokeW: u * 0.9, radius: u * 1.2, rot: -12, anim: an('slam', 1, 0.4), animLoop: { t: 'shake', T: 1.6, a: 0.3 }, name: 'NG 도장' }),
+      T(p.c || 'NG', sx, sy + (sh - fs * 1.25) / 2, sw, fs, { font: ANT, weight: 400, color: '#E0313B', rot: -12, anim: an('slam', 1, 0.4), animLoop: { t: 'shake', T: 1.6, a: 0.3 }, name: 'NG 도장' })], {});
+  }, 'dark', 8);
+  sc('end', 'n-nextyear', '내년에 또 만나요', '2026이 2027로 바뀌며 다음 시즌 인사', (k, p) => {
+    const yA = p.y1 || '2026', yB = p.y2 || '2027';
+    const els = k.stack([k.t(yB, 30, { font: ANT, weight: 400, color: k.th.acc, lh: 1.05, anim: an('slam', 1.9, 0.45), name: '새 연도' }), k.t(p.k || 'SEE YOU NEXT YEAR', 5.6, { font: ANT, weight: 400, ls: 0.16, anim: an('swipe', 2.4, 0.5) }), k.ti(p.a || '내년에 더 멋진 시범으로\n또 만나요!', 7, { lh: 1.3, anim: an('mask', 2.8, 0.6) })], { gap: 3 });
+    const b = els.find(e => e.text === yB), a = Object.assign({}, b, { text: yA, color: k.th.fg, name: '지난 연도', anim: an('zoom', 0.1, 0.6), mv: { d: 0, l: 2, a: [0, 0, 100, 100, 0], k: [[0.7, [0, 0, 100, 100, 0]]], b: [0, -8, 92, 0, 0] } });
+    return k.mk([...k.deco('circles'), a, ...els], {});
+  }, 'navy', 6);
+  sc('end', 'n-film', '필름 회상', '필름 띠가 천천히 흐르며 한 해를 돌아봐요', (k, p) => {
+    const { W, H, u, wide } = k, n = wide ? 4 : 2, sh = wide ? H * 0.46 : H * 0.24, sy = (k.top + k.bot) / 2 - sh / 2 + (wide ? u * 2 : 0), hb = sh * 0.13, fw = W / n, mv = () => ({ d: 0, e: 0, a: [5, 0, 100, 100, 0], b: [-5, 0, 100, 100, 0] }), els = [R(0, sy, W, sh, '#06070B', { name: '필름', mv: mv() })];
+    const nh = wide ? 16 : 9; [sy + hb * 0.3, sy + sh - hb * 0.7].forEach(y => { for (let i = 0; i < nh; i++) els.push(R(W * (i + 0.5) / nh - u * 1.4, y, u * 2.8, hb * 0.4, 'rgba(255,255,255,.8)', { radius: u * 0.4, name: '필름', mv: mv() })); });
+    for (let i = 0; i < n; i++) els.push(PH(i * fw + u * 1.2, sy + hb, fw - u * 2.4, sh - hb * 2, { radius: u * 0.6, name: '사진 ' + (i + 1), anim: an('fade', 0.2 + i * 0.25, 0.6), mv: mv() }));
+    const head = k.stack([k.t(p.k || 'MEMORIES 2026', 3.6, { font: ANT, weight: 400, color: k.th.acc, ls: 0.25, anim: an('fade', 0, 0.6) }), k.ti(p.a || '우리들의 2026', 9, { anim: an('mask', 0.3, 0.6) })], { at: 'bot', top: k.top, bot: sy - u * 3, gap: 1.6 });
+    const foot = k.stack([k.sub(p.b || '나라차 시범단 · 함께한 모든 순간', 4.2, { anim: an('fade', 1.2, 0.6) })], { at: 'top', top: sy + sh + u * 3, bot: k.bot });
+    return k.mk([...els, ...head, ...foot], {});
+  }, 'dark', 7);
   // ---- 끝 ----
   sc('end', 'e-cta', '신청 단추', '지금 신청하세요', (k, p) => k.mk([...k.deco('bars'), ...k.stack([k.logo(k.wide ? 9 : 11, { anim: an('fade', 0, 0.5) }), k.ti(p.a || '지금 무료 체험', 12, { anim: an('stretch', 0.2, 0.6) }), k.pill(p.b || '전화·문자로 신청', 6, { anim: an('pop', 0.7, 0.4), loop: { t: 'pulse', T: 0.9, a: 1.2 } }), k.sub(p.c || '010-0000-0000', 5, { anim: an('fade', 1.1, 0.5) })], { gap: 4.6 })], {}), 'navy', 4);
   sc('end', 'e-contact', '연락처', '로고 + 전화 + 주소', (k, p) => k.mk([...k.deco('circles'), ...k.stack([k.logo(k.wide ? 12 : 13, { anim: an('zoom', 0, 0.6) }), k.gap(1), k.t(p.a || '010-0000-0000', 10, { font: 'GMarketSans', weight: 700, color: k.th.acc, anim: an('mask', 0.5, 0.5) }), k.sub(p.b || '○○시 ○○구 ○○로 00', 4.8, { anim: an('fade', 0.9, 0.5) })], { gap: 4 })], {}), 'navy', 4);
@@ -100,7 +163,7 @@ NC.vkit = (function () {
   sc('end', 'e-thanks', '고맙습니다', '라차가 인사해요', (k, p) => k.mk([...k.deco('circles'), ...k.stack([k.racha(p.r || 'pair-bow', k.wide ? 50 : 56), k.ti(p.a || '고맙습니다', 10.5, { anim: an('charup', 0.4, 0.7) }), k.logo(k.wide ? 6.5 : 8, { anim: an('fade', 1, 0.5) })], { gap: 4 })], {}), 'cream', 3.5);
   sc('end', 'e-next', '다음 편 예고', '다음 영상을 기대하게', (k, p) => k.mk([...k.deco('band'), ...k.stack([k.t('NEXT', 7, { font: ANT, weight: 400, color: k.th.acc, ls: 0.15, anim: an('swipe', 0, 0.5) }), k.ti(p.a || '다음 이야기', 11, { anim: an('mask', 0.3, 0.5) }), k.ph(16 / 9, k.wide ? 40 : 46, { anim: an('rise', 0.6, 0.5) }), k.sub(p.b || '곧 만나요!', 5, { anim: an('fade', 1.2, 0.5) })], { gap: 3.4 })], {}), 'dark', 4);
   sc('end', 'e-screen', '유튜브 끝 화면', '추천 영상·구독이 얹힐 자리 (끝 20초)', (k, p) => { const box = (t, d) => k.card([k.t(t, 4, { color: k.th.sub, weight: 700 })], { bg: k.th.soft, stroke: k.th.w ? 'rgba(255,255,255,.5)' : 'rgba(30,43,90,.35)', minH: k.wide ? 34 : 24, anim: an('zoom', d, 0.5) }); return k.mk([...k.deco('circles'), ...k.stack([k.side([k.logo(k.wide ? 10 : 12, { anim: an('zoom', 0, 0.5) }), k.ti(p.a || '봐 주셔서\n고맙습니다', 8.6, { lh: 1.3, anim: an('mask', 0.3, 0.5) }), k.sub('구독 단추 자리 ↓', 4, { anim: an('fade', 0.8, 0.5) }), k.ph(1, k.wide ? 20 : 16, { radius: k.u * 20, anim: an('pop', 1, 0.4) })], [box('다음 영상 자리', 0.4), box('추천 영상 자리', 0.6)], { vg: 3.2, fr: [1, 1] })])], {}); }, 'navy', 12);
-  const GROUPS = [['open', '시작'], ['photo', '사진'], ['text', '글'], ['result', '결과·숫자'], ['end', '끝']];
+  const GROUPS = [['open', '시작'], ['photo', '사진'], ['text', '글'], ['result', '결과·숫자'], ['end', '엔딩·끝']];
   const byId = id => SC.find(s => s.id === id);
   function sceneOf(id, w, h, theme, p) { const s = byId(id); if (!s) return []; const k = kit({ w, h }, theme || s.th), r = s.build(k, p || {}); return (Array.isArray(r) ? r : [r]).map(q => Object.assign({ vdur: s.vdur, label: s.name }, q, { label: s.name })); }
 

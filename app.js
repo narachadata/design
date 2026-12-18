@@ -3327,7 +3327,7 @@ function vtSceneHTML() {
   const VK = NC.vkit, list = VK.SC.filter(s => vsGrp === 'all' || s.grp === vsGrp);
   return `<div class="chips-row">${[['all', `모두 ${VK.SC.length}`], ...VK.GROUPS].map(([k, n]) => `<button data-vsg="${k}" aria-pressed="${vsGrp === k}">${n}</button>`).join('')}</div>
   <div class="vs-th" role="group" aria-label="장면 색"><button data-vst="" aria-pressed="${!vsTheme}" title="장면마다 어울리는 색">추천</button>${Object.entries(VK.TH).map(([k, v]) => `<button data-vst="${k}" aria-pressed="${vsTheme === k}" title="${esc(v.name)}"><i style="background:${v.bg};border-color:${v.acc}"></i></button>`).join('')}</div>
-  <p class="hint">누르면 <b>지금 장면 뒤</b>에 들어갑니다. 타임라인의 원하는 자리로 끌어 놓아도 되고, 빈 사진 자리에는 보관함의 동영상·사진을 끌어 넣으면 됩니다.</p>
+  <p class="hint">누르면 <b>지금 장면 뒤</b>에 들어갑니다(<b>엔딩·끝</b>은 <b>영상 맨 끝</b>에). 타임라인의 원하는 자리로 끌어 놓아도 되고, 빈 사진 자리에는 보관함의 동영상·사진을 끌어 넣으면 됩니다.</p>
   <div class="vt-grid">${list.map(s => { const th = vsTheme || s.th; return `<button class="vt-card" draggable="true" data-vscn="${s.id}" title="${esc(s.desc)}"><div class="tbox vt-th" data-w="${doc.w}" data-h="${doc.h}">${vtSheet(['S', s.id, doc.w, doc.h, th].join('|'), doc.w, doc.h, VK.sceneOf(s.id, doc.w, doc.h, th)[0])}</div><b>${esc(s.name)}</b><small>${esc(s.desc)}</small></button>`; }).join('')}</div>`;
 }
 /* 분위기: 만든 영상에 자막 모양·넘김·색감·소리를 한 번에 */
@@ -3350,7 +3350,7 @@ function vtPaint(body) {
 function vScenePut(id, at) {
   if (videoNeedsGate()) { openVideoGate(); return; } const s = NC.vkit.byId(id); if (!s) return; tlPause(); tlSkimEnd();
   const pages = vtplPages(NC.vkit.sceneOf(id, doc.w, doc.h, vsTheme || s.th)), blank = vBlank(); if (!pages.length) return;
-  if (blank) at = 0; else if (at == null) at = cur + 1;
+  if (blank) at = 0; else if (at == null) at = s.grp === 'end' ? doc.pages.length : cur + 1;  /* 엔딩은 누르면 영상 맨 끝에 (12/18) */
   const last = doc.pages[at - 1]; if (!blank && at === doc.pages.length && last && lenFree() && !(Number(last.vdur) > 0)) last.vdur = Math.max(0.5, sceneLen(last));
   const snap = tlConnSnap(); doc.pages.splice(at, blank ? 1 : 0, ...pages); snap(); if (blank) tl.fit = true; commit(); if (editing) endEdit(); cur = Math.min(cur, doc.pages.length - 1); goto(at); const x = tlScenes().list.find(q => q.i === at); if (x) tlSeek(x.t0, false); tl.selScene = true; renderTimeline(); tlFollow();
   toastUndo(`'${s.name}' 장면을 ${at + 1}번째에 넣었습니다${pages.length > 1 ? ` (장면 ${pages.length}개)` : ''} — 글자를 두 번 눌러 고치세요`);
