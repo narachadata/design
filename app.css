@@ -3154,3 +3154,10 @@ body.bin-dragging #bin .bin-fd>*,body.bin-dragging #bin .bin-up>*{pointer-events
 #dlgVideo[data-kind=audio] #vidAFmt,#dlgVideo[data-kind=audio] #vidAHint{display:flex}#dlgVideo[data-kind=audio] #vidAHint{display:block}
 #dlgVideo[data-kind=yt] #vidYt{display:grid}
 #dlgVideo[data-kind=audio] :is(#vidUse,#vidUseNote,#vidMore,#vidMoreNote,#vidQ,#vidFmt,#vidFmtHint,#vidPic),#dlgVideo[data-kind=audio] .row:has(>label>#vidFps),#dlgVideo[data-kind=yt] :is(#vidFmt,#vidFmtHint,#vidMore,#vidMoreNote){display:none!important}
+
+/* ---- 결과 화면 막대: 범위·마커·반복·원본 찾기 (12/18) ---- */
+.pg-sep{width:1px;height:18px;background:rgba(255,255,255,.15);margin:0 4px}
+.tb.pg-t{font:700 13px/1 var(--font-ui);min-width:26px}.tb.pg-t.on{color:#ffd34d;background:rgba(255,211,77,.15)}
+#srcBox[draggable=true]{cursor:grab}#srcBox[draggable=true]:active{cursor:grabbing}
+.pgm-h .pg-tools{display:flex;gap:2px;margin-left:auto;flex:none}.pgm-h>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pgm-h .tb.pg-t{height:24px;min-width:24px;padding:0 4px}
+.pgm-h>b{white-space:nowrap;flex:none}
