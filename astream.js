@@ -247,7 +247,7 @@ NC.astream = (function () {
   async function isHDR(blob) { try { const h = new Uint8Array(await blob.slice(4, 8).arrayBuffer()); if (!/ftyp|moov|mdat|wide|free/.test(String.fromCharCode(...h))) return false; const { f, ready } = await mp4Open(blob), vt = ready.videoTracks && ready.videoTracks[0]; return !!vt && hdrOf(f.getTrackById(vt.id).mdia.minf.stbl.stsd.entries[0]); } catch (e) { return false; } }
   async function probeVideo(blob, anyColor) {
     if (!window.VideoDecoder) return null;
-    const head = new Uint8Array(await blob.slice(0, 12).arrayBuffer()), tp = String.fromCharCode(...head.slice(4, 8)); if (!/ftyp|moov|mdat|wide|free/.test(tp)) return null;
+    const head = new Uint8Array(await blob.slice(0, 12).arrayBuffer()), tp = String.fromCharCode(...head.slice(4, 8)); if (head[0] === 0x1A && head[1] === 0x45 && head[2] === 0xDF && head[3] === 0xA3) return probeWebm(blob, anyColor); if (!/ftyp|moov|mdat|wide|free/.test(tp)) return null;
     const { f, ready } = await mp4Open(blob), vt = ready.videoTracks && ready.videoTracks[0]; if (!vt) return null;
     const trak = f.getTrackById(vt.id), entry = trak.mdia.minf.stbl.stsd.entries[0], sh = elstShift(trak, ready); if (sh == null) return null;
     if (hdrOf(entry) && !anyColor) return null;
@@ -258,6 +258,45 @@ NC.astream = (function () {
     try { if (!(await VideoDecoder.isConfigSupported(cfg)).supported) return null; } catch (e) { return null; }
     return { cfg, S, rot, hdr: hdrOf(entry) };
   }
+  /* 12/18 팀장님 「WebM(화면 녹화 등) 원본도 빠르게」: WebM(마트로스카)을 직접 풀어 장면 목록(파일 속 자리·크기·시각·키 장면)을 만들고, MP4처럼 한 장씩 해독기(WebCodecs)로 — 저장·훑어보기가 몇 배 빨라짐.
+     크기 모름(녹화 중 저장된 파일)·SimpleBlock·BlockGroup 모두. 읽기는 장면 머리만 512KB씩 (몇 GB도 금방). 지원: VP8·VP9·AV1·H.264. 화질은 원본 그대로(같은 해독), 색은 frames()를 쓰는 곳의 sameLook이 다시 확인 */
+  async function probeWebm(blob, anyColor) {
+    const N = blob.size; let wb = null, wo = 0;
+    const at = async (p, n) => { if (!wb || p < wo || p + n > wo + wb.length) { wo = p; wb = new Uint8Array(await blob.slice(p, Math.min(N, p + Math.max(n, 512 << 10))).arrayBuffer()); } return p - wo; };
+    const vint = (b, i, id) => { const x = b[i]; if (x === undefined) return null; let l = 1, m = 0x80; while (l <= 8 && !(x & m)) { l++; m >>= 1; } if (l > 8 || i + l > b.length) return null; let v = id ? x : x & (m - 1), all = (x & (m - 1)) === m - 1; for (let k = 1; k < l; k++) { v = v * 256 + b[i + k]; if (b[i + k] !== 255) all = false; } return { v, l, unk: !id && all }; };
+    const uint = (b, i, n) => { let v = 0; for (let k = 0; k < n; k++) v = v * 256 + b[i + k]; return v; };
+    const MASTER = new Set([0x18538067, 0x1549A966, 0x1654AE6B, 0xAE, 0xE0, 0x55B0, 0x1F43B675, 0xA0]);
+    const T = []; let scale = 1e6, ctc = 0, vtn = 0, grp = null, grpEnd = -1; const S = []; let pos = 0, guard = 0;
+    while (pos < N && guard++ < 5e7) {
+      let i = await at(pos, 16); const id = vint(wb, i, true); if (!id) break; const sz = vint(wb, i + id.l, false); if (!sz) break;
+      const d = pos + id.l + sz.l, end = sz.unk ? N : d + sz.v, ID = id.v;
+      if (grp && pos >= grpEnd) grp = null;
+      if (MASTER.has(ID)) { if (ID === 0xAE) T.push({ num: 0, type: 0, codec: '', w: 0, h: 0, tr: 0 }); if (ID === 0xA0) { grp = null; grpEnd = end; } if (ID === 0x1F43B675 && !vtn) { const v = T.find(t => t.type === 1); if (!v) return null; vtn = v.num; } pos = d; continue; }
+      if (sz.unk) break;
+      const tr = T[T.length - 1], small = sz.v <= 4096;
+      if (small && [0x2AD7B1, 0xD7, 0x83, 0x86, 0x63A2, 0xB0, 0xBA, 0x55BA, 0x55B1, 0x55B9, 0x55BB, 0xE7].includes(ID)) { i = await at(d, sz.v); const n = sz.v;
+        if (ID === 0x2AD7B1) scale = uint(wb, i, n) || 1e6; else if (ID === 0xE7) ctc = uint(wb, i, n);
+        else if (tr) { if (ID === 0xD7) tr.num = uint(wb, i, n); else if (ID === 0x83) tr.type = uint(wb, i, n); else if (ID === 0x86) tr.codec = String.fromCharCode(...wb.subarray(i, i + n)).replace(/\0+$/, ''); else if (ID === 0x63A2) tr.cp = wb.slice(i, i + n); else if (ID === 0xB0) tr.w = uint(wb, i, n); else if (ID === 0xBA) tr.h = uint(wb, i, n); else if (ID === 0x55BA) tr.tr = uint(wb, i, n); else if (ID === 0x55B1) tr.mx = uint(wb, i, n); else if (ID === 0x55B9) tr.rg = uint(wb, i, n); else if (ID === 0x55BB) tr.pr = uint(wb, i, n); } }
+      else if ((ID === 0xA3 || ID === 0xA1) && vtn) { i = await at(d, 16); const tn = vint(wb, i, false); if (tn && tn.v === vtn) { const rel = (wb[i + tn.l] << 8 | wb[i + tn.l + 1]) << 16 >> 16, fl = wb[i + tn.l + 2], h = tn.l + 3; if (fl & 0x06) return null;  /* 겹친(lacing) 영상은 드묾 — 예전 방식 */
+          const sm = { o: d + h, z: sz.v - h, t: (ctc + rel) * scale / 1e9, key: ID === 0xA3 ? !!(fl & 0x80) : true }; S.push(sm); if (ID === 0xA1) grp = sm; } }
+      else if (ID === 0xFB && grp) grp.key = false;  /* 앞 장을 참조하는 장 */
+      pos = end;
+    }
+    const v = T.find(t => t.type === 1); if (!v || !S.length || !S[0].key) return null;
+    const hdr = [16, 18].includes(v.tr); if (hdr && !anyColor) return null;
+    let codec = null, description;
+    if (v.codec === 'V_VP8') codec = 'vp8';
+    else if (v.codec === 'V_VP9') { const i = await at(S[0].o, 2), b = wb[i], p = ((b >> 5) & 1) | (((b >> 4) & 1) << 1); codec = `vp09.0${p}.10.${p >= 2 ? '10' : '08'}`; }
+    else if (v.codec === 'V_AV1') { const c = v.cp; if (c && c.length >= 4) { const pr = c[1] >> 5, lv = c[1] & 31, tier = c[2] >> 7, hb = (c[2] >> 6) & 1, tw = (c[2] >> 5) & 1; codec = `av01.${pr}.${String(lv).padStart(2, '0')}${tier ? 'H' : 'M'}.${hb ? (tw ? '12' : '10') : '08'}`; } else codec = 'av01.0.08M.08'; }
+    else if (v.codec === 'V_MPEG4/ISO/AVC' && v.cp && v.cp.length > 4) { codec = 'avc1.' + [1, 2, 3].map(k => v.cp[k].toString(16).padStart(2, '0')).join(''); description = v.cp; }
+    if (!codec || !v.w || !v.h) return null;
+    const cfg = { codec, codedWidth: v.w, codedHeight: v.h }; if (description) cfg.description = description;
+    /* 색 정보(행렬·범위)를 브라우저 화면과 똑같이 — 화면 녹화 WebM은 「전체 범위」라 이걸 안 주면 색이 조금 진해짐 */
+    const MX = { 1: 'bt709', 5: 'bt470bg', 6: 'smpte170m', 9: 'bt2020-ncl' }, PR = { 1: 'bt709', 5: 'bt470bg', 6: 'smpte170m', 9: 'bt2020' }, TR = { 1: 'bt709', 6: 'smpte170m', 13: 'iec61966-2-1', 16: 'pq', 18: 'hlg' };
+    const cs = { matrix: MX[v.mx] || 'bt709', primaries: PR[v.pr] || 'bt709', transfer: TR[v.tr] || 'bt709', fullRange: v.rg === 2 };
+    try { if (!(await VideoDecoder.isConfigSupported(cfg)).supported) return null; } catch (e) { return null; }
+    return { cfg, S, rot: 0, hdr, cs, webm: true };
+  }
   const tick = (() => { const ch = new MessageChannel(), q = []; ch.port1.onmessage = () => { const f = q.shift(); if (f) f(); }; return () => new Promise(r => { q.push(r); ch.port2.postMessage(0); }); })();
   async function frames(blob, anyColor) {
     const info = await probeVideo(blob, anyColor); if (!info) return null; const { cfg, S, rot } = info;
@@ -267,8 +306,17 @@ NC.astream = (function () {
     const keyAt = t => { let k = 0; for (let j = 0; j < S.length; j++) if (S[j].key && S[j].t <= t + 1e-4) k = j; return k; };
     function open(t) { stop(); err = null; ended = false; i = keyAt(t); const me = dec = new VideoDecoder({ output: f => { if (dec !== me) { f.close(); return; } out.push(f); drop(); wake(); }, error: e => { if (dec === me) err = e; wake(); } }); try { dec.addEventListener('dequeue', wake); } catch (e) {} dec.configure(cfg); }
     let wk = null; const wake = () => { if (wk) { const r = wk; wk = null; r(); } }, nap = () => new Promise(r => { wk = r; setTimeout(() => { if (wk === r) { wk = null; r(); } }, 12); });  /* 해독기 신호(그림 나옴·줄 빔)까지 잠 */
+    /* WebM: 해독기가 파일의 색 정보(전체 범위 등)를 무시하면 같은 그림 데이터에 올바른 색 정보를 붙인 그림으로 (화질 그대로, 색만 브라우저 화면과 같게) */
+    const WR = new Map(), same = (a, b) => a.matrix === b.matrix && !!a.fullRange === !!b.fullRange && a.primaries === b.primaries && a.transfer === b.transfer;
+    async function fix(f) {
+      WR.forEach((w, k) => { if (!out.includes(k)) { w.close(); WR.delete(k); } });
+      if (!f || !f.format || same(f.colorSpace || {}, info.cs)) return f; const had = WR.get(f); if (had) return had;
+      const b = new Uint8Array(f.allocationSize()), layout = await f.copyTo(b); if (!out.includes(f)) return f;
+      const w = new VideoFrame(b, { format: f.format, codedWidth: f.codedWidth, codedHeight: f.codedHeight, visibleRect: f.visibleRect, displayWidth: f.displayWidth, displayHeight: f.displayHeight, timestamp: f.timestamp, duration: f.duration || undefined, layout, colorSpace: info.cs });
+      WR.set(f, w); return w;
+    }
     async function bytes(s) { if (!buf || s.o < bo || s.o + s.z > bo + buf.length) { bo = s.o; buf = new Uint8Array(await blob.slice(bo, bo + Math.max(s.z, 4 << 20)).arrayBuffer()); } return buf.subarray(s.o - bo, s.o - bo + s.z); }
-    return { rot, hdr: info.hdr, async at(t) {
+    return { rot, hdr: info.hdr, webm: !!info.webm, async at(t) {
       const jump = dec && t > last + 1 && (() => { const k = keyAt(t); return k > i; })();
       tgt = Math.round((t + 0.005) * 1e6); if (!dec || t < last - 0.001 || jump) open(t); last = t; drop();
       const t0 = performance.now();
@@ -278,15 +326,15 @@ NC.astream = (function () {
         else if (i >= S.length && !ended) { await dec.flush(); ended = true; }
         else await nap();
       }
-      return out[0];
-    }, pair: () => [out[0] || null, out[1] || null], close: stop };
+      return info.cs ? await fix(out[0]) : out[0];
+    }, pair: () => [out[0] || null, out[1] || null].map(f => (f && WR.get(f)) || f), close: () => { stop(); WR.forEach(w => w.close()); WR.clear(); } };
   }
   /* ---------- 훑어보기용: 마우스 둘레의 장면을 미리 풀어 작은 그림으로 기억 (12/15 팀장님 「훑을 때 뚝뚝 끊김」) ----------
      동영상은 첫 장(키 프레임)부터 차례로만 풀 수 있어서, 움직일 때마다 <video>를 감으면 매번 수십 장을 다시 풀어야 했음.
      여기서는 키 프레임 묶음(휴대폰은 보통 1초)을 통째로 풀어 두고, 마우스가 그 안에서 움직이는 동안은 기억해 둔 그림을 바로 씀.
      want(t) 지금 자리 · near(t) 가장 가까운 그림 { bm, t, gap, ok } · busy · close */
   async function skimmer(blob, onFrame, o) {
-    const info = await probeVideo(blob, true); if (!info) return null; const { cfg, S, rot } = info;
+    const info = await probeVideo(blob, true); if (!info || info.webm) return null; const { cfg, S, rot } = info;  /* WebM은 훑어보기·거꾸로 재생에서 예전 방식 그대로(색 보정은 frames에만) */
     const G = []; S.forEach((q, i) => { if (q.key) { if (G.length) G[G.length - 1].b = i; G.push({ i: G.length, a: i, b: S.length, t0: q.t, f: [], full: false }); } }); const PT = S.map(q => q.t).sort((a, b) => a - b), END = PT[PT.length - 1];
     G.forEach((g, i) => { g.t1 = i + 1 < G.length ? G[i + 1].t0 : Infinity; g.len = Math.min(END, g.t1) - g.t0; g.long = g.len > 3; g.e = g.b; const N = G[i + 1]; if (N) for (let j = N.a + 1; j < N.b && j < N.a + 9; j++) if (S[j].t < N.t0 - 1e-4) g.e = j + 1; });  /* e: 다음 키 프레임 뒤에 저장됐지만 그보다 앞에 나오는 장(아이폰 HEVC)까지 */
     const cw = cfg.codedWidth, ch = cfg.codedHeight, k = Math.min(1, ((o && o.max && (navigator.deviceMemory || 8) > 4 && o.max) || 800) / Math.max(cw, ch)), w0 = Math.max(2, Math.round(cw * k)), h0 = Math.max(2, Math.round(ch * k)), W = rot % 180 ? h0 : w0, H = rot % 180 ? w0 : h0, SZ = W * H * 4, MAX = Math.max(40, Math.floor(((navigator.deviceMemory || 8) <= 4 ? 90 : (o && o.mem) || 200) * 1048576 / SZ));

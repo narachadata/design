@@ -291,7 +291,7 @@ NC.video = (function () {
     const v = L.vEl; if (!v || !v.videoWidth) return false; const A = document.createElement('canvas'); A.width = 64; A.height = 36; const g = A.getContext('2d', { willReadFrequently: true });
     const grab = s => { g.drawImage(s, 0, 0, 64, 36); return g.getImageData(0, 0, 64, 36).data; };
     await new Promise(res => { const done = () => { v.removeEventListener('seeked', done); clearTimeout(to); res(); }, to = setTimeout(done, 3000); v.addEventListener('seeked', done); v.currentTime = mt + 0.005; });
-    const a = grab(v); setFrame(L, st, await st.at(mt)); const b = grab(L.fr); L.fr = null; let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]); return d / (64 * 36 * 3) < 9;
+    const a = grab(v); setFrame(L, st, await st.at(mt)); const b = grab(L.fr); L.fr = null; let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]); return d / (64 * 36 * 3) < (st.webm ? 2.5 : 9);  /* WebM은 더 엄격하게 — 조금이라도 색이 다르면 예전 방식 */
   }
   async function seekVideos(V, T, only) { if (!only && PV.size) PV.forEach(pvStop);  /* 멈춘 화면에 재생하던 느린 그림이 남지 않게 */ await Promise.all(activeVideos(V, T).filter(a => !only || only.includes(a.L)).map(({ L, t }) => new Promise((res, rej) => { const v = L.vEl, mt = mediaTime(L, t) + 0.005; if (v.error) { rej(Object.assign(new Error(`동영상 «${(L.video.el && L.video.el.name) || ''}»을 읽다가 멈췄습니다`), { dead: true })); return; } /* 5ms 안쪽: 딱 프레임 경계로 감으면 앞 장이 나와 저장본이 버벅였음(3장에 1장꼴) */ if (Math.abs(v.currentTime - mt) < 0.001 && v.readyState >= 2 && !v.seeking) { res(); return; } const done = () => { v.removeEventListener('seeked', done); clearTimeout(to); res(); }, to = setTimeout(done, 1500); v.addEventListener('seeked', done); v.currentTime = mt; }))); }
   /* 훑어보기: 지금 시각에 나오는 동영상과 그 원본 시각 · 동영상 자리에 준비해 둔 그림을 넣어 그리기 */
@@ -873,7 +873,7 @@ NC.video = (function () {
     for (let i = 0; i < N; i++) {
       if (err) throw err;
       if (o.cancelled && o.cancelled()) { try { ve.close(); } catch (e) {} return null; }
-      const PF = window.__ncProf, p0 = PF ? performance.now() : 0; const T = Math.min(i / fps, V.total - 0.001); if (V.videos && V.videos.length) await frameVideos(V, T); const p1 = PF ? performance.now() : 0; drawAt(x, V, T); const p2 = PF ? performance.now() : 0;
+      const PF = window.__ncProf, p0 = PF ? performance.now() : 0; const T = Math.min(i / fps, V.total - 0.001); if (V.videos && V.videos.length) await frameVideos(V, T); const p1 = PF ? performance.now() : 0; drawAt(x, V, T); const p2 = PF ? performance.now() : 0;  /* PF: 시험용 시간 재기(window.__ncProf = {} 일 때만) */
       const fr = new VideoFrame(cv, { timestamp: Math.round(i * us), duration: Math.round(us) });
       ve.encode(fr, { keyFrame: i % (fps * 2) === 0 }); fr.close(); if (PF) { const p3 = performance.now(); PF.dec = (PF.dec || 0) + p1 - p0; PF.draw = (PF.draw || 0) + p2 - p1; PF.enc = (PF.enc || 0) + p3 - p2; PF.n = (PF.n || 0) + 1; PF.q = Math.max(PF.q || 0, ve.encodeQueueSize); }
       if (ve.encodeQueueSize > 6 || i % 10 === 0) { await pause0(); if (performance.now() - tPrev > 100) { tPrev = performance.now(); await new Promise(r => setTimeout(r, 0)); } if (o.onProgress) o.onProgress(aP + i / N * (1 - aP), T); }
