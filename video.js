@@ -400,8 +400,13 @@ NC.video = (function () {
   }
   const hitAt = (c, W, H, X, Y, w, h) => { if (c.id && NC.vcap) NC.vcap.HIT.set(c.id, [X / W, Y / H, w / W, h / H]); };
   /* 결과 화면에서 끌어 옮긴 만큼(dx·dy, 화면 비율) 옮겨 그림 */
+  /* 타임라인에 얹은 것(자막·로고·겹친 클립)의 나타나기·계속·사라지기·길 — 따로 그린 뒤 요소와 같은 방식(drawLayer)으로 움직임 (12/20) */
+  const onA = a => a && a.t && a.t !== 'none' ? a : null, itMoves = o => !!(o.mv || onA(o.anim) || onA(o.animOut) || onA(o.animLoop)), NOMV = { anim: null, animOut: null, animLoop: null, mv: null };
+  const itStill = (o, u, d) => { const A = onA(o.anim), O = onA(o.animOut); return !o.mv && !onA(o.animLoop) && (!A || u >= Number(A.d || 0) + Number(A.s || 0.8)) && (!O || u <= d - Number(O.at || 0) - Number(O.s || 0.6)); };
+  function itemPose(x, o, u, d, W, H, blend, paint) { const c = off('itm', W, H), b = paint(c.getContext('2d')) || [0, 0, W, H], A = onA(o.anim); x.save(); if (blend) x.globalCompositeOperation = blend; drawLayer(x, { cv: c, ox: 0, oy: 0, box: { x: b[0], y: b[1], w: b[2], h: b[3] }, cx: b[0] + b[2] / 2, cy: b[1] + b[3] / 2, anim: isThud(A) ? Object.assign({}, A, { t: 'slam' }) : A, out: onA(o.animOut), loop: onA(o.animLoop), mv: o.mv }, u, d, W, H); x.restore(); }
   function drawCaption(x, c, T, W, H) {
     let u = T - c.at, d = Number(c.dur || 2.5); if (u < 0 || u > d) return;
+    const op9 = c.opacity == null ? 1 : Number(c.opacity); if (itMoves(c) || op9 < 1) { const q = Object.assign({}, c, NOMV, { opacity: 1 }); if (op9 < 1 || !itStill(c, u, d)) { if (op9 <= 0.002) return; const ga = x.globalAlpha; x.globalAlpha = ga * op9; itemPose(x, c, u, d, W, H, '', xc => { drawCaption(xc, q, T, W, H); const b = c.id && NC.vcap && NC.vcap.HIT.get(c.id); return b && [b[0] * W, b[1] * H, b[2] * W, b[3] * H]; }); x.globalAlpha = ga; return; } c = q; }
     if (c.fit && NC.vcap) { const s0 = NC.vcap.get(c.style), r = s0 && Number(s0.dur) > 0 ? Number(s0.dur) : 0; if (r && Math.abs(r - d) > 0.01) { const k = r / d; c = Object.assign({}, c, { at: 0, dur: r }); T = u * k; u = T; d = r; } } const dx = Number(c.dx || 0), dy = Number(c.dy || 0);
     if (!dx && !dy) { drawCap0(x, c, T, W, H); return; }
     x.save(); x.translate(dx * W, dy * H); drawCap0(x, c, T, W, H); x.restore(); const b = c.id && NC.vcap && NC.vcap.HIT.get(c.id); if (b) NC.vcap.HIT.set(c.id, [b[0] + dx, b[1] + dy, b[2], b[3]]);
@@ -437,11 +442,15 @@ NC.video = (function () {
   function ovTurn(x, b) { if (!b.rot) return; x.translate(b.x + b.w / 2, b.y + b.h / 2); x.rotate(b.rot * Math.PI / 180); x.translate(-b.x - b.w / 2, -b.y - b.h / 2); }
   const ovBlend = o => o.blend && o.blend !== 'normal' ? o.blend : 'source-over';
   function drawOverlay(x, o, T, W, H) {
+    if (ovClip(o) ? itMoves(o) : itMoves(o) && (onA(o.anim) || onA(o.animOut) || onA(o.animLoop))) { const u = T - o.at, d = Number(o.dur || 3); if (u < 0 || u >= d) return; const q = Object.assign({}, o, NOMV); if (!itStill(o, u, d)) { q.blend = ''; itemPose(x, o, u, d, W, H, ovBlend(o), xc => { drawOverlay(xc, q, T, W, H); const b = ovBox(o, W, H); return [b.x, b.y, b.w, b.h]; }); return; } o = q; }
     if (ovClip(o)) { const u = T - o.at, d = Number(o.dur || 3), v = o.L && o.L.vEl; if (u < 0 || u >= d || (o.L ? !v || !v.videoWidth : !o.img || !o.img.naturalWidth)) return; const b = ovBox(o, W, H), rad = b.full || (o.pos === 'free' && !o.rr) ? 0 : Math.min(W, H) * 0.018;
       x.save(); x.globalAlpha *= (o.opacity == null ? 1 : Number(o.opacity)) * (o.fi ? Math.min(1, u / o.fi) : 1) * (o.fo ? Math.min(1, (d - u) / o.fo) : 1); x.globalCompositeOperation = ovBlend(o); ovTurn(x, b);
+      const C = o.crop, e = C ? { x: b.x + b.w * C[0] / 100, y: b.y + b.h * C[1] / 100, w: b.w * Math.max(0.02, 1 - (C[0] + C[2]) / 100), h: b.h * Math.max(0.02, 1 - (C[1] + C[3]) / 100) } : b, path = () => { x.beginPath(); if (rad && x.roundRect) x.roundRect(e.x, e.y, e.w, e.h, rad); else x.rect(e.x, e.y, e.w, e.h); };
+      if (o.sh && !b.full) { x.save(); x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = Math.min(W, H) * 0.03; x.shadowOffsetY = Math.min(W, H) * 0.008; x.fillStyle = '#000'; path(); x.fill(); x.restore(); }
+      x.save(); if (C) { path(); x.clip(); } if (o.flip) { const mx = b.x + b.w / 2, my = b.y + b.h / 2; x.translate(mx, my); x.scale(/h/.test(o.flip) ? -1 : 1, /v/.test(o.flip) ? -1 : 1); x.translate(-mx, -my); } if (!o.L && o.fx) { const fl = vFilter(o, W / 1000); if (fl !== 'none') x.filter = fl; }
       if (o.L) { const D = o.L.video; D.box = b; D.kx = W / 1000; D.rad = rad; if (D.el.fit === 'contain' && b.full) { x.fillStyle = '#000'; x.fillRect(0, 0, W, H); } drawVideo(x, o.L); }
       else { const im = o.img, iw = im.naturalWidth, ih = im.naturalHeight, k = (o.fit === 'contain' ? Math.min : Math.max)(b.w / iw, b.h / ih), w = iw * k, h = ih * k; x.beginPath(); if (rad && x.roundRect) x.roundRect(b.x, b.y, b.w, b.h, rad); else x.rect(b.x, b.y, b.w, b.h); x.clip(); x.drawImage(im, b.x + (b.w - w) / 2, b.y + (b.h - h) / 2, w, h); }
-      x.restore(); return; }
+      x.restore(); if (Number(o.bd) > 0 && !b.full) { x.lineWidth = Math.min(W, H) * Number(o.bd) / 1000; x.strokeStyle = o.bc || '#ffffff'; path(); x.stroke(); } x.restore(); return; }
     const u = T - o.at, d = Number(o.dur || 3); if (u < 0 || u > d || !o.img || !o.img.naturalWidth) return;
     const fade = Math.min(1, o.fi === 0 ? 1 : u / (o.fi || 0.3), o.fo === 0 ? 1 : (d - u) / (o.fo || 0.3)), b = ovBox(o, W, H), { x: px, y: py, w, h } = b;
     x.save(); x.globalAlpha = Math.max(0, fade) * (o.opacity == null ? 1 : Number(o.opacity)); x.globalCompositeOperation = ovBlend(o); ovTurn(x, b);
@@ -1034,5 +1043,5 @@ NC.video = (function () {
     let n = 0; list.slice(0, 8).forEach((u, k) => { const an = { t: u.t, d: Math.round(0.18 * k * 100) / 100, s: 0.7 }; u.els.forEach(e => { e.anim = Object.assign({}, an); n++; }); });
     return n;
   }
-  return { afxState, afxRun, afxChain, encodeAudio, FMTS, envAt, mvAt, mvPts, spAt, spSrc, spLen, note: NOTE, limiter, mixVoices, aacPriming, aacEdit, trans, TRANS_CATS, TRANS_DIRS, TRANS_NOTE, TRANS_MIX, TRANS_MIX2, vkAt, thudTimes, ANIMS, TEXT_ANIMS, OUTS, LOOPS, KBS, CAMS, TRANS, DEF, outSize, build, timing, setFin, finalTotal, trackEnd, drawAt, ovBox, ovClip, drawCaps: (x, V, T) => drawTracks0(x, { W: V.W, H: V.H, captions: V.captions }, T), loadMuxer: () => load(MUXER, () => !!window.Mp4Muxer), sceneStarts, at, player, record, encode, canFast, setTimes, voiceX, decode, peaks, hasAnim, moves, autoAnimate, defragMulti, ctx, schedule, scheduleSfx, playVoices, mixVoices, syncVideos, seekVideos, warm, skimAt, drawWith, CAP_STYLES, drawCaption };
+  return { afxState, afxRun, afxChain, encodeAudio, FMTS, envAt, mvAt, mvPts, spAt, spSrc, spLen, note: NOTE, limiter, mixVoices, aacPriming, aacEdit, trans, TRANS_CATS, TRANS_DIRS, TRANS_NOTE, TRANS_MIX, TRANS_MIX2, vkAt, thudTimes, ANIMS, TEXT_ANIMS, OUTS, LOOPS, KBS, CAMS, TRANS, DEF, outSize, build, timing, setFin, finalTotal, trackEnd, drawAt, ovBox, ovClip, drawCaps: (x, V, T) => drawTracks0(x, { W: V.W, H: V.H, captions: V.captions }, T), loadMuxer: () => load(MUXER, () => !!window.Mp4Muxer), sceneStarts, at, player, record, encode, canFast, setTimes, voiceX, decode, peaks, hasAnim, moves, autoAnimate, defragMulti, ctx, schedule, scheduleSfx, playVoices, mixVoices, syncVideos, seekVideos, warm, skimAt, drawWith, CAP_STYLES, drawCaption, drawOverlay, itMoves };
 })();
