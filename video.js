@@ -34,7 +34,7 @@ NC.video = (function () {
 
   // 출력 크기: 짧은 변 1080(또는 720·2160), 긴 변은 1920(1280·3840)까지. 짝수로(H.264 규칙)
   function outSize(w, h, q) {
-    const S = q === '720' ? 720 : q === '2160' ? 2160 : 1080, L = q === '720' ? 1280 : q === '2160' ? 3840 : 1920;
+    const S = { '360': 360, '540': 540, '720': 720, '2160': 2160 }[q] || 1080, L = S * 16 / 9;
     let W, H; if (w >= h) { H = S; W = S * w / h; if (W > L) { W = L; H = L * h / w; } } else { W = S; H = S * h / w; if (H > L) { H = L; W = L * w / h; } }
     W = Math.round(W / 2) * 2; H = Math.round(H / 2) * 2; return { W, H };
   }
@@ -371,7 +371,7 @@ NC.video = (function () {
   function off(slot, W, H) { slot += W < 400 ? '@s' : ''; let c = _tmp[slot]; if (!c || c.width !== W || c.height !== H) { c = _tmp[slot] = document.createElement('canvas'); c.width = W; c.height = H; } const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.filter = 'none'; x.clearRect(0, 0, W, H); return c; }
   function at(V, T) { let acc = 0; for (let i = 0; i < V.scenes.length; i++) { const s = V.scenes[i], u = s.dur + s.turn; if (T < acc + u || i === V.scenes.length - 1) return { i, q: Math.min(T - acc, u), t0: acc }; acc += u; } return { i: 0, q: 0, t0: 0 }; }
   function sceneStarts(V) { let a = 0; return V.scenes.map(s => { const r = a; a += s.dur + s.turn; return r; }); }
-  function drawAt(x, V, T) { drawAt0(x, V, T); if (V.noFade) return; const fi = V.fi || 0, fo = V.fo || 0, k = Math.max(fi > 0 && T < fi ? 1 - T / fi : 0, fo > 0 && T > V.total - fo ? 1 - Math.max(0, V.total - 0.034 - T) / fo : 0); if (k > 0.004) { x.save(); x.globalAlpha = Math.min(1, k); x.fillStyle = '#000'; x.fillRect(0, 0, V.W, V.H); x.restore(); } }  /* 영상 처음·끝을 검은 화면에서 서서히 */
+  function drawAt(x, V, T) { if (x.canvas && x.canvas._hi) x.canvas._hi(); drawAt0(x, V, T); if (V.noFade) return; const fi = V.fi || 0, fo = V.fo || 0, k = Math.max(fi > 0 && T < fi ? 1 - T / fi : 0, fo > 0 && T > V.total - fo ? 1 - Math.max(0, V.total - 0.034 - T) / fo : 0); if (k > 0.004) { x.save(); x.globalAlpha = Math.min(1, k); x.fillStyle = '#000'; x.fillRect(0, 0, V.W, V.H); x.restore(); } }  /* 영상 처음·끝을 검은 화면에서 서서히 */
   function drawAt0(x, V, T) {
     const { W, H } = V; const { A, B, p, ta, tb } = pairAt(V, T);
     x.save(); x.fillStyle = A.bg; x.fillRect(0, 0, W, H);
@@ -762,7 +762,7 @@ NC.video = (function () {
     /* 멈춘 채 옮길 때: 동영상이 그 시각으로 감긴 뒤 다시 그림 (예전엔 앞 그림이 남았음) */
     let sk = 0; const settle = () => { if (!(V.videos && V.videos.length)) return; const n = ++sk; seekVideos(V, Math.min(t, V.total - 0.001)).then(() => { if (n === sk && !playing) drawAt(x, V, Math.min(t, V.total - 0.001)); }).catch(() => {}); };
     const loop = () => { t = (performance.now() - t0) / 1000; if (t >= V.total) { t = V.total; P.pause(); draw(); return; } draw(); raf = requestAnimationFrame(loop); };
-    P.play = () => { if (playing) return; if (t >= V.total - 0.01) t = 0; playing = true; t0 = performance.now() - t * 1000; const ac = ctx(); ac.resume && ac.resume(); snd = playVoices(ac, limiter(ac), V.voices, t, ac.currentTime, V.total); loop(); };
+    P.play = () => { if (playing) return; if (t >= V.total - 0.01) t = 0; playing = true; t0 = performance.now() - t * 1000; const ac = ctx(); ac.resume && ac.resume(); snd = P.muted ? null : playVoices(ac, limiter(ac), V.voices, t, ac.currentTime, V.total); loop(); };
     P.pause = () => { playing = false; cancelAnimationFrame(raf); if (snd) { snd.stop(); snd = null; } (V.videos || []).forEach(v => v.pause()); };
     P.seek = v => { const was = playing; P.pause(); t = Math.max(0, Math.min(V.total, v)); draw(); if (was) P.play(); else settle(); };
     P.toggle = () => playing ? P.pause() : P.play();
@@ -1021,5 +1021,5 @@ NC.video = (function () {
     let n = 0; list.slice(0, 8).forEach((u, k) => { const an = { t: u.t, d: Math.round(0.18 * k * 100) / 100, s: 0.7 }; u.els.forEach(e => { e.anim = Object.assign({}, an); n++; }); });
     return n;
   }
-  return { afxState, afxRun, afxChain, encodeAudio, FMTS, envAt, mvAt, mvPts, spAt, spSrc, spLen, note: NOTE, limiter, mixVoices, aacPriming, aacEdit, trans, TRANS_CATS, TRANS_DIRS, TRANS_NOTE, TRANS_MIX, TRANS_MIX2, vkAt, thudTimes, ANIMS, TEXT_ANIMS, OUTS, LOOPS, KBS, CAMS, TRANS, DEF, outSize, build, timing, setFin, finalTotal, trackEnd, drawAt, sceneStarts, at, player, record, encode, canFast, setTimes, voiceX, decode, peaks, hasAnim, moves, autoAnimate, defragMulti, ctx, schedule, scheduleSfx, playVoices, mixVoices, syncVideos, seekVideos, warm, skimAt, drawWith, CAP_STYLES, drawCaption };
+  return { afxState, afxRun, afxChain, encodeAudio, FMTS, envAt, mvAt, mvPts, spAt, spSrc, spLen, note: NOTE, limiter, mixVoices, aacPriming, aacEdit, trans, TRANS_CATS, TRANS_DIRS, TRANS_NOTE, TRANS_MIX, TRANS_MIX2, vkAt, thudTimes, ANIMS, TEXT_ANIMS, OUTS, LOOPS, KBS, CAMS, TRANS, DEF, outSize, build, timing, setFin, finalTotal, trackEnd, drawAt, drawCaps: (x, V, T) => drawTracks0(x, { W: V.W, H: V.H, captions: V.captions }, T), loadMuxer: () => load(MUXER, () => !!window.Mp4Muxer), sceneStarts, at, player, record, encode, canFast, setTimes, voiceX, decode, peaks, hasAnim, moves, autoAnimate, defragMulti, ctx, schedule, scheduleSfx, playVoices, mixVoices, syncVideos, seekVideos, warm, skimAt, drawWith, CAP_STYLES, drawCaption };
 })();

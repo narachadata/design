@@ -199,8 +199,8 @@ NC.astream = (function () {
   }
   async function peaks0(blob, n, onProgress, hint) {
     const info = await probe(blob), dur = info.dur || Number(hint) || 0; if (!dur) return null;
-    const out = new Float32Array(n), r = await reader(blob, 0), STEP = OUT; let done = 0;
-    for (let t = 0; t < dur; t += 1) { const [L, R] = await r.read(STEP); const kf = n / dur, k9 = n - 1; for (let i = 0; i < L.length; i += 12) { const v = Math.max(Math.abs(L[i]), Math.abs(R[i])),  /* 오른쪽에만 녹음된 마이크도 (전엔 왼쪽만 봐서 파형이 납작) */ k = Math.min(k9, ((t + i / STEP) * kf) | 0); if (v > out[k]) out[k] = v; }  /* 예전엔 1초 안의 칸이 모두 같은 값이라 파형이 계단처럼 보였음 */ done++; if (done % 60 === 0) { if (onProgress) onProgress(t / dur); await new Promise(res => setTimeout(res, 0)); } }
+    const out = new Float32Array(n), clip = new Uint8Array(n), r = await reader(blob, 0), STEP = OUT; let done = 0, rl = 0, rr = 0; out.clip = clip;  /* clip: 한계(0dB)에 닿은 값이 3개 넘게 이어진 칸 = 깨진 소리 */
+    for (let t = 0; t < dur; t += 1) { const [L, R] = await r.read(STEP); const kf = n / dur, k9 = n - 1; for (let i = 0; i < L.length; i += 12) { const v = Math.max(Math.abs(L[i]), Math.abs(R[i])),  /* 오른쪽에만 녹음된 마이크도 (전엔 왼쪽만 봐서 파형이 납작) */ k = Math.min(k9, ((t + i / STEP) * kf) | 0); if (v > out[k]) out[k] = v; }  /* 예전엔 1초 안의 칸이 모두 같은 값이라 파형이 계단처럼 보였음 */ for (let i = 0; i < L.length; i++) { const p = L[i], q = R[i]; if (p >= 0.9985 || p <= -0.9985) rl++; else rl = 0; if (q >= 0.9985 || q <= -0.9985) rr++; else rr = 0; if (rl > 2 || rr > 2) clip[Math.min(k9, ((t + i / STEP) * kf) | 0)] = 1; } done++; if (done % 60 === 0) { if (onProgress) onProgress(t / dur, out); await new Promise(res => setTimeout(res, 0)); } }
     r.close(); return out;
   }
 
@@ -316,7 +316,7 @@ NC.astream = (function () {
       WR.set(f, w); return w;
     }
     async function bytes(s) { if (!buf || s.o < bo || s.o + s.z > bo + buf.length) { bo = s.o; buf = new Uint8Array(await blob.slice(bo, bo + Math.max(s.z, 4 << 20)).arrayBuffer()); } return buf.subarray(s.o - bo, s.o - bo + s.z); }
-    return { rot, hdr: info.hdr, webm: !!info.webm, async at(t) {
+    return { rot, hdr: info.hdr, webm: !!info.webm, pts: S.map(s => s.t).sort((a, b) => a - b), async at(t) {
       const jump = dec && t > last + 1 && (() => { const k = keyAt(t); return k > i; })();
       tgt = Math.round((t + 0.005) * 1e6); if (!dec || t < last - 0.001 || jump) open(t); last = t; drop();
       const t0 = performance.now();

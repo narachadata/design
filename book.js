@@ -1753,6 +1753,6 @@
 [가운데] **오늘도 한 걸음, 내일도 한 걸음.**
 [작은글] 이 책의 예시 글은 「원고 → 원고 편집기」에서 지우고 직접 쓴 원고로 바꾸어 쓰세요.`;
 
-    return { newBookFromFile, exportEpub, findPanel, linksPanel, pdfBookmarks, pdfMarkTree, isbnCheck, ean13SVG, fillColophon, ebookPack, ebookInfo, ebookChecks, barcodeOnCover, preflight, coverCheck, kinds: () => Object.entries(KINDS).map(([k, v]) => [k, v.name, v.sub, v.trim]), convertDoc, pfBad: () => pfCache ? pfCache.filter(x => x.lv === 'bad').length : null, printMsg, coverOverlay, coverSnapX, interiorN, renderSide, openNewBook, openStory, flow, masterHTML, onFrameDbl, isBook, stale, parse, preflight, htmlToMd, sanitize, makeBook, afterCommit };
+    return { blankBook: () => makeBook(Object.assign({}, NB, { title: '새 책', author: '', sample: false, md: '', cover: false, w: NB.w || 152, h: NB.h || 225 })), newBookFromFile, exportEpub, findPanel, linksPanel, pdfBookmarks, pdfMarkTree, isbnCheck, ean13SVG, fillColophon, ebookPack, ebookInfo, ebookChecks, barcodeOnCover, preflight, coverCheck, kinds: () => Object.entries(KINDS).map(([k, v]) => [k, v.name, v.sub, v.trim]), convertDoc, pfBad: () => pfCache ? pfCache.filter(x => x.lv === 'bad').length : null, printMsg, coverOverlay, coverSnapX, interiorN, renderSide, openNewBook, openStory, flow, masterHTML, onFrameDbl, isBook, stale, parse, preflight, htmlToMd, sanitize, makeBook, afterCommit };
   };
 })();
