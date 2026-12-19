@@ -129,6 +129,7 @@ NC.astream = (function () {
       async next() {
         while (!out.length) {
           if (err) throw err; if (i >= S.length) { if (dec.state === 'configured') { await dec.flush().catch(() => {}); if (!out.length) { dec.close(); return null; } } else return null; break; }
+          if (dec.decodeQueueSize > 400) { await drain(dec, out, () => err); continue; }  /* 12/20: 푸는 속도보다 빨리 밀어 넣어 조각이 5만 개 넘게 밀리던 것 → 400개까지만 */
           // 이어진 조각들을 한 번에 읽음 (최대 1MB)
           let j = i, end = S[i].o + S[i].z; while (j + 1 < S.length && S[j + 1].o === end && end - S[i].o < (1 << 18) && j - i < 400) { j++; end += S[j].z; }
           const ab = new Uint8Array(await blob.slice(S[i].o, end).arrayBuffer());
@@ -173,7 +174,7 @@ NC.astream = (function () {
     dec.configure({ codec: 'mp3', sampleRate: info.sr, numberOfChannels: info.ch });
     return { async next() {
       if (ready) { await ready; ready = null; }
-      while (!out.length) { if (err) throw err; if (off >= blob.size) { await dec.flush().catch(() => {}); if (!out.length) return null; break; }
+      while (!out.length) { if (err) throw err; if (off >= blob.size) { await dec.flush().catch(() => {}); if (!out.length) return null; break; } if (dec.decodeQueueSize > 400) { await drain(dec, out, () => err); continue; }
         const u = new Uint8Array(await blob.slice(off, off + (1 << 18)).arrayBuffer()); let i = 0;
         if (!synced) { while (i < u.length - 4 && !(mp3Frame(u, i) && mp3Frame(u, i + mp3Frame(u, i).len))) i++; synced = true; }
         while (i < u.length - 4) { const fr = mp3Frame(u, i); if (!fr) { i++; continue; } if (i + fr.len > u.length) break; dec.decode(new EncodedAudioChunk({ type: 'key', timestamp: Math.round(Math.max(0, t) * 1e6), data: u.subarray(i, i + fr.len) })); t += fr.spf / fr.sr; i += fr.len; }
@@ -199,8 +200,10 @@ NC.astream = (function () {
   }
   async function peaks0(blob, n, onProgress, hint) {
     const info = await probe(blob), dur = info.dur || Number(hint) || 0; if (!dur) return null;
-    const out = new Float32Array(n), clip = new Uint8Array(n), r = await reader(blob, 0), STEP = OUT; let done = 0, rl = 0, rr = 0; out.clip = clip;  /* clip: 한계(0dB)에 닿은 값이 3개 넘게 이어진 칸 = 깨진 소리 */
-    for (let t = 0; t < dur; t += 1) { const [L, R] = await r.read(STEP); const kf = n / dur, k9 = n - 1; for (let i = 0; i < L.length; i += 12) { const v = Math.max(Math.abs(L[i]), Math.abs(R[i])),  /* 오른쪽에만 녹음된 마이크도 (전엔 왼쪽만 봐서 파형이 납작) */ k = Math.min(k9, ((t + i / STEP) * kf) | 0); if (v > out[k]) out[k] = v; }  /* 예전엔 1초 안의 칸이 모두 같은 값이라 파형이 계단처럼 보였음 */ for (let i = 0; i < L.length; i++) { const p = L[i], q = R[i]; if (p >= 0.9985 || p <= -0.9985) rl++; else rl = 0; if (q >= 0.9985 || q <= -0.9985) rr++; else rr = 0; if (rl > 2 || rr > 2) clip[Math.min(k9, ((t + i / STEP) * kf) | 0)] = 1; } done++; if (done % 60 === 0) { if (onProgress) onProgress(t / dur, out); await new Promise(res => setTimeout(res, 0)); } }
+    const out = new Float32Array(n), clip = new Uint8Array(n), r = await reader(blob, 0), STEP = OUT; let done = 0, rl = 0, rr = 0; out.clip = clip; let tw = performance.now();  /* clip: 한계(0dB)에 닿은 값이 3개 넘게 이어진 칸 = 깨진 소리 */
+    for (let t = 0; t < dur; t += 1) { while (NC.astream.hold && NC.astream.hold()) await new Promise(res => setTimeout(res, 60));  /* 스키밍 중에는 파형 만들기를 잠깐 쉼 (소리 조각을 먼저 읽게) */ const [L, R] = await r.read(STEP); const kf = n / dur, k9 = n - 1; for (let i = 0; i < L.length; i += 12) { const v = Math.max(Math.abs(L[i]), Math.abs(R[i])),  /* 오른쪽에만 녹음된 마이크도 (전엔 왼쪽만 봐서 파형이 납작) */ k = Math.min(k9, ((t + i / STEP) * kf) | 0); if (v > out[k]) out[k] = v; }  /* 예전엔 1초 안의 칸이 모두 같은 값이라 파형이 계단처럼 보였음 */ for (let i = 0; i < L.length; i++) { const p = L[i], q = R[i]; if (p >= 0.9985 || p <= -0.9985) rl++; else rl = 0; if (q >= 0.9985 || q <= -0.9985) rr++; else rr = 0; if (rl > 2 || rr > 2) clip[Math.min(k9, ((t + i / STEP) * kf) | 0)] = 1; } done++; if (done % 60 === 0 && onProgress) onProgress(t / dur, out);
+      /* 12/20: 60초치를 한 번에 계산하느라 0.13초씩 화면이 막혀 긴 영상을 재생하면 뚝뚝 끊겼음 → 12ms마다 화면에 자리를 내주고, 재생 중에는 1초치씩 쉬엄쉬엄 */
+      const ez = NC.astream.easy && NC.astream.easy(); if (ez || performance.now() - tw > 12) { await new Promise(res => setTimeout(res, ez ? 30 : 0)); tw = performance.now(); } }
     r.close(); return out;
   }
 

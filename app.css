@@ -925,10 +925,12 @@ dialog.loc-dlg{width:min(520px,94vw)}
 .tl-au span{line-height:16px;font-size:10.5px;display:flex;align-items:center;gap:4px}
 .tl-fx{top:5px;height:28px;background:#5f4316;border-color:#e0a03e}
 .tl-head{z-index:6}
-.tl-head i{background:#ff4d6d;width:2px}
+.tl-head i{left:0;width:1px;top:20px;background:#f4f5f7;box-shadow:0 0 0 .5px rgba(8,10,14,.55)}  /* 12/20 팀장님: 재생선을 파이널컷처럼 — 얇게, 멈추면 흰색·재생 중 옅은 붉은색, 위에 작은 오각형 */
+body.tl-playing .tl-head i{background:#ff7a85}
 .tl-head i::before{display:none}
-.tl-head .hh{position:absolute;left:-7px;top:6px;width:14px;height:16px;background:#ff4d6d;border-radius:3px 3px 7px 7px;pointer-events:auto;cursor:ew-resize}
-.tl-head .hcut{position:absolute;left:-12px;top:96px;width:24px;height:24px;border-radius:50%;border:0;background:#ff4d6d;color:#fff;font-size:12px;cursor:pointer;pointer-events:auto;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.tl-head .hh{position:absolute;left:-6px;top:4px;width:13px;height:17px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='17'%3E%3Cpath d='M1.75 1.75h9.5v8.6L6.5 15.4 1.75 10.35z' fill='%233b3f48' stroke='%23f4f5f7' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat;pointer-events:auto;cursor:ew-resize}
+.tl-head .hh::before{content:'';position:absolute;inset:-4px -5px}  /* 작아도 잡기 쉽게 */
+body.tl-playing .tl-head .hh{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='17'%3E%3Cpath d='M1.75 1.75h9.5v8.6L6.5 15.4 1.75 10.35z' fill='%234a2b31' stroke='%23ff7a85' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E")}
 .tl-end{position:absolute;top:26px;bottom:0;border-left:1px dashed #586074;pointer-events:none}
 .tl-meter{width:34px;flex:none;border-left:1px solid #2a2e38;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 16px;gap:3px;padding:8px 5px 4px;background:#1c1f26}
 .tl-meter .mt{position:relative;background:#101217;border-radius:2px;overflow:hidden}
@@ -1361,6 +1363,8 @@ dialog:focus{outline:none}
 /* 마법사: 왼쪽 설정 칸이 창 안에서 따로 스크롤 → 만들기 단추가 늘 아래에 보임 */
 @media (min-width:901px){.wz{grid-template-rows:minmax(0,1fr);height:min(86vh,calc(100vh - 110px))}.wz-side,.wz-main{min-height:0}}
 /* 훑어보기 선 · 범위 */
+/* 마우스가 놓인 클립 안의 자르기 선 (⌘B·자르기 단추가 자를 자리) */
+.tl-cutl{position:absolute;width:0;z-index:6;pointer-events:none;border-left:2px solid #ffd34d;margin-left:-1px;box-shadow:0 0 0 1px rgba(10,12,16,.75)}
 .tl-skim{position:absolute;top:0;bottom:0;width:0;border-left:1px solid #ffd34d;z-index:5;pointer-events:none;box-shadow:0 0 0 .5px rgba(255,211,77,.5)}
 .tl-range{position:absolute;top:0;bottom:0;background:rgba(255,211,77,.13);border-left:2px solid #ffd34d;border-right:2px solid #ffd34d;z-index:3;pointer-events:none;box-sizing:border-box}
 .ovl .sel.panning{border-style:dashed;border-color:#f59e0b}.ovl .sel.panning .h{display:none}
@@ -2731,8 +2735,7 @@ body.bin-dragging .vtl{box-shadow:inset 0 0 0 2px #5b8cff}
 .tl-cutfx::before{content:"";position:absolute;left:-2px;width:3px;top:0;bottom:0;background:#0a0c10;border-left:1px solid #ffd34d;border-right:1px solid #ffd34d;animation:cutFlash 1.2s ease forwards}
 .tl-cutfx b{position:absolute;left:6px;top:2px;background:#ffd34d;color:#222;font:700 11px/1 var(--font-ui);padding:4px 7px;border-radius:5px;white-space:nowrap}
 @keyframes cutFlash{0%{box-shadow:0 0 0 5px rgba(255,211,77,.9)}100%{box-shadow:0 0 0 0 rgba(255,211,77,0)}}
-body.tl-justcut #tlHeadCut,body.tl-justcut .tltip,body.tl-justcut .tl-head i{display:none}
-.tl-head .hcut{left:9px;top:3px;width:20px;height:20px;font-size:11px;box-shadow:none}
+body.tl-justcut .tltip,body.tl-justcut .tl-head i{display:none}
 .tl-iw{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 .tl-fx>span{position:relative}
 .tl-cap.dis,.tl-ov.dis,.tl-fx.dis{opacity:.4}
@@ -3260,3 +3263,28 @@ body.vrail .tstyles .tsb span{font-size:12.5px!important;line-height:1.1}
 @keyframes stfxIn{to{clip-path:circle(150vmax at var(--x) var(--y))}}@keyframes stfxPop{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:none}}@keyframes stfxUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @keyframes stfxOut{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(0 0 100% 0)}}@keyframes stfxFade{to{opacity:0;transform:translateY(-18px)}}
 .stfx.calm{clip-path:none;animation:stfxCalm .06s forwards}.stfx.calm *{animation:none}.stfx.calm.out{animation:stfxFadeO .14s forwards}@keyframes stfxCalm{from{opacity:0}to{opacity:1}}@keyframes stfxFadeO{to{opacity:0}}
+
+/* 영상 트랙 여러 개 */
+.vtl .tl-vt,.vtl .tl-heads .h-vt{height:50px}.vtl .tl-vt .tl-ov{height:42px;top:4px}.tl-vt .tl-ov>span{line-height:15px;height:15px;align-self:flex-start;background:rgba(8,14,26,.62);border-radius:3px;display:inline-flex;margin:2px;max-width:calc(100% - 6px);overflow:hidden}
+.tl-vt .tl-film.im{position:absolute;inset:0;background-size:auto 100%;background-repeat:repeat-x;opacity:.9}.tl-vt.off .tl-ov{opacity:.4}
+.tl-vt .tl-vh{position:absolute;left:8px;top:16px;font-size:11px;color:#737b8d;pointer-events:none}.tl-vt .fi,.tl-vt .fo{z-index:2}
+.tl-gvt,.tl-heads .h-gvt{height:20px}.tl-gvt.big,.tl-heads .h-gvt.big{height:30px}.tl-gvt{background:repeating-linear-gradient(135deg,rgba(106,166,255,.05) 0 8px,transparent 8px 16px)}.tl-gvt>span{position:sticky;left:8px;display:inline-block;font-size:10.5px;line-height:20px;color:#697184;padding-left:8px;pointer-events:none}.tl-gvt.big>span{line-height:30px;font-size:11.5px}.tl-gvt:not(.big)>span{opacity:0}.tl-gvt:hover>span,.tl-gvt.vt-in>span{opacity:1}
+.tl-heads .h-gvt{padding:0 6px;justify-content:center}.tl-heads .h-gvt .tadd{font-size:10.5px;padding:0 8px;line-height:16px;height:17px;border-radius:5px}.vt-in{box-shadow:inset 0 0 0 2px #6aa6ff;background-color:rgba(106,166,255,.16)!important}
+#ovBox{position:absolute;z-index:6;outline:1.5px solid #6aa6ff;cursor:move;touch-action:none}#ovBox.full{pointer-events:none;outline-offset:-1.5px}#ovBox i{position:absolute;width:13px;height:13px;margin:-7px;border-radius:50%;background:#fff;border:2px solid #3f7df0;box-shadow:0 1px 4px rgba(0,0,0,.5);pointer-events:auto;box-sizing:border-box}
+#ovBox i::after{content:'';position:absolute;inset:-8px}#ovBox [data-h=tl]{left:0;top:0;cursor:nwse-resize}#ovBox [data-h=br]{left:100%;top:100%;cursor:nwse-resize}#ovBox [data-h=tr]{left:100%;top:0;cursor:nesw-resize}#ovBox [data-h=bl]{left:0;top:100%;cursor:nesw-resize}
+#ovBox [data-h=rot]{left:50%;top:-22px;cursor:grab;background:#6aa6ff}#ovBox em{position:absolute;left:50%;top:-16px;height:16px;width:1.5px;background:#6aa6ff;pointer-events:none}#ovBox.full i{margin:0}#ovBox.full [data-h=tl]{left:4px;top:4px}#ovBox.full [data-h=tr]{left:auto;right:4px;top:4px}#ovBox.full [data-h=bl]{top:auto;bottom:4px;left:4px}#ovBox.full [data-h=br]{left:auto;top:auto;right:4px;bottom:4px}#ovBox.full [data-h=rot],#ovBox.full em{display:none}
+.stage.v1-play #ovBox,.stage.sk-on #ovBox,.stage.mon-src.v1 #ovBox,.stage.v1-ed #ovBox{display:none}
+#ovGd{position:absolute;z-index:5;pointer-events:none}#ovGd i{position:absolute;top:0;bottom:0;width:1px;background:#ffd34d}#ovGd b{position:absolute;left:0;right:0;height:1px;background:#ffd34d}
+
+/* 파이널컷 파일 열기 */
+.bin-fcp{display:block;margin:8px auto 0}.fcp-n{font-size:16px;margin:0}#dlgFcp .miss-list{max-height:34vh;overflow:auto}#dlgFcp .miss-it small{word-break:break-all}.fcp-nt{margin-top:10px;font-size:13px}.fcp-nt summary{cursor:pointer}.fcp-nt ul{margin:6px 0 0;padding-left:18px;max-height:24vh;overflow:auto}
+/* 12/19 팀장님 「타임라인이 흘러가도 클립의 파일명이 계속 따라가며 보이게(파이널컷)」: 이름표를 화면 왼쪽 끝에 붙임. 클립이 다 지나갈 때만 함께 밀려 나감.
+   overflow:hidden인 상자 안에서는 sticky가 안 되므로 clip으로(자르는 모양은 같음) */
+.tl-au,.tl-cap,.tl-ov,.tl-fx{overflow:clip}
+.vtl .tl-clip>.tl-cl{position:sticky;left:0;top:0;width:max-content;max-width:100%;z-index:2}
+.vtl .tl-au>span,.vtl .tl-fx>span,.vtl .tl-cap>span,.vtl .tl-ov>span{position:sticky;left:0;width:max-content;max-width:100%;box-sizing:border-box;z-index:2}
+.vtl .tl-au>span,.vtl .tl-fx>span{background:rgba(8,14,20,.55);border-radius:0 0 5px 0}
+/* 앞쪽 끝을 끌 때 타임라인을 밀어 보이기 (재생선은 제자리) */
+.vtl #tlHead{margin-left:calc(0px - var(--shx,0px))}
+.tl-back{transition:transform .18s ease-out}.tl-back #tlHead{transition:margin-left .18s ease-out}
+@media (prefers-reduced-motion:reduce){.tl-back,.tl-back #tlHead{transition:none}}

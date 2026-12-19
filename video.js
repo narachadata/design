@@ -69,7 +69,7 @@ NC.video = (function () {
         const L = { cv, ox: c.x, oy: c.y, box: m.box, cx: m.box.x + m.box.w / 2, cy: m.box.y + m.box.h / 2, anim: has(e.anim) ? e.anim : null, out: has(e.animOut) ? e.animOut : null, loop: has(e.animLoop) ? e.animLoop : null, kb: has(e.kb) ? e.kb : null, mv: e.mv || null, elId: e.id };
         if (L.kb) { L.kbox = { x: e.x * kx, y: e.y * ky, w: e.w * kx, h: e.h * ky }; }
         if (cv && cv.__units) { L.units = cv.__units.map(u => Object.assign({}, u, { x: u.x - c.x, y: u.y - c.y })); L.lines = linesOf(L.units); }
-        if (e.type === 'video') { L.video = { el: e, kx, sp: Math.max(0.1, Math.min(4, Number(e.speed || 1))), box: { x: e.x * kx, y: e.y * ky, w: e.w * kx, h: e.h * ky }, rad: Number(e.radius || 0) * kx, tin: Number(e.tin || 0), tout: Number(e.tout || e.dur || 0), loop: !!e.loop, rev: !!e.rev, spc: e.spc && Array.isArray(e.spc.k) && e.spc.k.length > 1 && !e.loop ? e.spc.k : null, d0: e.anim ? Number(e.anim.d || 0) : 0 }; L.vEl = o.videoEl ? await o.videoEl(e) : null; }
+        if (e.type === 'video') { L.video = { el: e, kx, sp: Math.max(0.1, Math.min(4, Number(e.speed || 1))), box: { x: e.x * kx, y: e.y * ky, w: e.w * kx, h: e.h * ky }, rad: Number(e.radius || 0) * kx, tin: Number(e.tin || 0), tout: Number(e.tout || e.dur || 0), loop: !!e.loop, rev: !!e.rev, spc: e.spc && Array.isArray(e.spc.k) && e.spc.k.length > 1 && !e.loop ? e.spc.k : null, d0: e.anim ? Number(e.anim.d || 0) : 0 }; if (o.cancelled && o.cancelled()) return null; L.vEl = o.videoEl ? await o.videoEl(e, pi, P.movers.slice(0, mi).filter(q => q.el.type === 'video' && q.el.src === e.src).length) : null; }
         layers.push(L);
       }
       if (P.top.length) layers.push({ cv: cvs[cvs.length - 1], ox: 0, oy: 0 });
@@ -426,23 +426,33 @@ NC.video = (function () {
     x.restore();
   }
   // 오버레이(로고·사진): 위치(9곳)·크기(가로 비율)·투명도, 처음·끝 0.3초 서서히
+  /* 겹친 것의 자리: full = 화면 가득 · free = 재생창에서 잡아 둔 자리(x·y = 가운데, scale = 너비, ar = 가로세로 비율, rot = 도) · 나머지 = 아홉 자리 */
+  const ovClip = o => !!(o.L || o.vid || o.cl);
+  const ovNat = o => o.L ? [(o.L.vEl && o.L.vEl.videoWidth) || 16, (o.L.vEl && o.L.vEl.videoHeight) || 9] : o.img && o.img.naturalWidth ? [o.img.naturalWidth, o.img.naturalHeight] : [16, 9];
+  function ovBox(o, W, H) {
+    const clip = ovClip(o), p = o.pos || (clip ? 'full' : 'tr'); if (p === 'full') return { x: 0, y: 0, w: W, h: H, full: true, rot: Number(o.rot || 0) }; const [iw, ih] = ovNat(o), w = W * Number(o.scale || (clip ? 0.36 : 0.18)), h0 = Number(o.ar) > 0 ? w / Number(o.ar) : w * ih / iw, m = Math.min(W, H) * 0.04;
+    if (p === 'free') return { x: Number(o.x == null ? 0.5 : o.x) * W - w / 2, y: Number(o.y == null ? 0.5 : o.y) * H - h0 / 2, w, h: h0, rot: Number(o.rot || 0) };
+    const h = o.L ? Math.min(H * 0.9, h0) : h0; return { x: p[1] === 'l' ? m : p[1] === 'r' ? W - w - m : (W - w) / 2, y: p[0] === 't' ? (o.safe ? H * 0.12 : m) : p[0] === 'b' ? H - h - (o.safe ? H * 0.2 : m) : (H - h) / 2, w, h, rot: Number(o.rot || 0) };
+  }
+  function ovTurn(x, b) { if (!b.rot) return; x.translate(b.x + b.w / 2, b.y + b.h / 2); x.rotate(b.rot * Math.PI / 180); x.translate(-b.x - b.w / 2, -b.y - b.h / 2); }
+  const ovBlend = o => o.blend && o.blend !== 'normal' ? o.blend : 'source-over';
   function drawOverlay(x, o, T, W, H) {
-    if (o.L) { const u = T - o.at, d = Number(o.dur || 3), v = o.L.vEl; if (u < 0 || u >= d || !v || !v.videoWidth) return; const full = (o.pos || 'full') === 'full';
-      let b; if (full) b = { x: 0, y: 0, w: W, h: H }; else { const w = W * Number(o.scale || 0.36), h = Math.min(H * 0.9, w * v.videoHeight / v.videoWidth), m = Math.min(W, H) * 0.04, p = o.pos; b = { x: p[1] === 'l' ? m : p[1] === 'r' ? W - w - m : (W - w) / 2, y: p[0] === 't' ? m : p[0] === 'b' ? H - h - m : (H - h) / 2, w, h }; }
-      const D = o.L.video; D.box = b; D.kx = W / 1000; D.rad = full ? 0 : Math.min(W, H) * 0.018; if (D.el.fit === 'contain' && full) { x.fillStyle = '#000'; x.fillRect(0, 0, W, H); }
-      x.save(); x.globalAlpha *= (o.opacity == null ? 1 : o.opacity) * (o.fi ? Math.min(1, u / o.fi) : 1) * (o.fo ? Math.min(1, (d - u) / o.fo) : 1); drawVideo(x, o.L); x.restore(); return; }
+    if (ovClip(o)) { const u = T - o.at, d = Number(o.dur || 3), v = o.L && o.L.vEl; if (u < 0 || u >= d || (o.L ? !v || !v.videoWidth : !o.img || !o.img.naturalWidth)) return; const b = ovBox(o, W, H), rad = b.full || (o.pos === 'free' && !o.rr) ? 0 : Math.min(W, H) * 0.018;
+      x.save(); x.globalAlpha *= (o.opacity == null ? 1 : Number(o.opacity)) * (o.fi ? Math.min(1, u / o.fi) : 1) * (o.fo ? Math.min(1, (d - u) / o.fo) : 1); x.globalCompositeOperation = ovBlend(o); ovTurn(x, b);
+      if (o.L) { const D = o.L.video; D.box = b; D.kx = W / 1000; D.rad = rad; if (D.el.fit === 'contain' && b.full) { x.fillStyle = '#000'; x.fillRect(0, 0, W, H); } drawVideo(x, o.L); }
+      else { const im = o.img, iw = im.naturalWidth, ih = im.naturalHeight, k = (o.fit === 'contain' ? Math.min : Math.max)(b.w / iw, b.h / ih), w = iw * k, h = ih * k; x.beginPath(); if (rad && x.roundRect) x.roundRect(b.x, b.y, b.w, b.h, rad); else x.rect(b.x, b.y, b.w, b.h); x.clip(); x.drawImage(im, b.x + (b.w - w) / 2, b.y + (b.h - h) / 2, w, h); }
+      x.restore(); return; }
     const u = T - o.at, d = Number(o.dur || 3); if (u < 0 || u > d || !o.img || !o.img.naturalWidth) return;
-    const fade = Math.min(1, o.fi === 0 ? 1 : u / 0.3, o.fo === 0 ? 1 : (d - u) / 0.3), w = W * Number(o.scale || 0.18), h = w * o.img.naturalHeight / o.img.naturalWidth, m = Math.min(W, H) * 0.04, p = o.pos || 'tr';
-    const px = p[1] === 'l' ? m : p[1] === 'r' ? W - w - m : (W - w) / 2, py = p[0] === 't' ? (o.safe ? H * 0.12 : m) : p[0] === 'b' ? H - h - (o.safe ? H * 0.2 : m) : (H - h) / 2;
-    x.save(); x.globalAlpha = Math.max(0, fade) * (o.opacity == null ? 1 : Number(o.opacity));
+    const fade = Math.min(1, o.fi === 0 ? 1 : u / (o.fi || 0.3), o.fo === 0 ? 1 : (d - u) / (o.fo || 0.3)), b = ovBox(o, W, H), { x: px, y: py, w, h } = b;
+    x.save(); x.globalAlpha = Math.max(0, fade) * (o.opacity == null ? 1 : Number(o.opacity)); x.globalCompositeOperation = ovBlend(o); ovTurn(x, b);
     if (o.mv) { const q = poseMove(o.mv, u, d, W, H); if (q.al <= 0.002 || q.s <= 0.002) { x.restore(); return; } x.globalAlpha *= q.al; x.translate(px + w / 2 + q.dx, py + h / 2 + q.dy); if (q.rot) x.rotate(q.rot); x.scale(q.s, q.s); x.drawImage(o.img, -w / 2, -h / 2, w, h); }  /* 로고 움직임 (여러 점) */
     else x.drawImage(o.img, px, py, w, h); x.restore();
   }
   /* 효과(vfx.js): 장면에 건 것 → 덮는 영상 → 영상 전체·효과 줄 → 로고·자막 → 자막 위에도 거는 효과 */
   const fxOn = V => window.NC && NC.vfx && !V.noVfx;
   function sceneFx(x, V, S, T) { if (S.vfx && S.vfx.length && fxOn(V)) NC.vfx.scene(x, S.vfx, T, V.W, V.H, 's' + V.scenes.indexOf(S)); }
-  function drawTracks(x, V, T) { (V.overlays || []).forEach(o => { if (o.L) drawOverlay(x, o, T, V.W, V.H); }); if (fxOn(V)) { NC.vfx.scene(x, V.vfxAll, T, V.W, V.H, 'all'); NC.vfx.apply(x, V.fxs, T, V.W, V.H, false); } drawTracks0(x, V, T); if (fxOn(V)) NC.vfx.apply(x, V.fxs, T, V.W, V.H, true); }
-  function drawTracks0(x, V, T) { (V.overlays || []).forEach(o => { if (!o.L) drawOverlay(x, o, T, V.W, V.H); }); (V.captions || []).forEach(c => { if (T < c.at || T > c.at + Number(c.dur || 2.5)) return; if (c._up === undefined) { const tag = q => ['lower', 'lline', 'lpill', 'ltag'].includes(q.style) && (q.pos || 'bottom') === 'bottom' && !q.dx && !q.dy; c._up = tag(c) && V.captions.some(q => q !== c && !q.dx && !q.dy && (q.pos || 'bottom') === 'bottom' && (!NC.vcap || NC.vcap.speech(q.style)) && Number(q.at) < Number(c.at) + Number(c.dur || 2.5) - 0.05 && Number(q.at) + Number(q.dur || 2.5) > Number(c.at) + 0.05) ? -0.15 : 0; } if (c._up) { const dy0 = c.dy; c.dy = c._up; drawCaption(x, c, T, V.W, V.H); if (dy0 === undefined) delete c.dy; else c.dy = dy0; } else drawCaption(x, c, T, V.W, V.H); }); }
+  function drawTracks(x, V, T) { (V.overlays || []).forEach(o => { if (ovClip(o)) drawOverlay(x, o, T, V.W, V.H); }); if (fxOn(V)) { NC.vfx.scene(x, V.vfxAll, T, V.W, V.H, 'all'); NC.vfx.apply(x, V.fxs, T, V.W, V.H, false); } drawTracks0(x, V, T); if (fxOn(V)) NC.vfx.apply(x, V.fxs, T, V.W, V.H, true); }
+  function drawTracks0(x, V, T) { (V.overlays || []).forEach(o => { if (!ovClip(o)) drawOverlay(x, o, T, V.W, V.H); }); (V.captions || []).forEach(c => { if (T < c.at || T > c.at + Number(c.dur || 2.5)) return; if (c._up === undefined) { const tag = q => ['lower', 'lline', 'lpill', 'ltag'].includes(q.style) && (q.pos || 'bottom') === 'bottom' && !q.dx && !q.dy; c._up = tag(c) && V.captions.some(q => q !== c && !q.dx && !q.dy && (q.pos || 'bottom') === 'bottom' && (!NC.vcap || NC.vcap.speech(q.style)) && Number(q.at) < Number(c.at) + Number(c.dur || 2.5) - 0.05 && Number(q.at) + Number(q.dur || 2.5) > Number(c.at) + 0.05) ? -0.15 : 0; } if (c._up) { const dy0 = c.dy; c.dy = c._up; drawCaption(x, c, T, V.W, V.H); if (dy0 === undefined) delete c.dy; else c.dy = dy0; } else drawCaption(x, c, T, V.W, V.H); }); }
   // 넘김 효과 (A 앞 장면, B 다음 장면, p 진행률)
   // 반평면으로 다각형 자르기 (keep: 점이 남는 쪽이면 참) — 책장 넘기기 접힘선
   function clipPoly(pts, side) { const out = []; for (let k = 0; k < pts.length; k++) { const a = pts[k], b = pts[(k + 1) % pts.length], sa = side(a), sb = side(b); if (sa >= 0) out.push(a); if ((sa >= 0) !== (sb >= 0)) { const t = sa / (sa - sb); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } return out; }
@@ -700,8 +710,8 @@ NC.video = (function () {
   // 반복 소리의 원본 위치: 처음엔 off부터 끝까지, 그다음부터는 off~끝을 되풀이 (저장 astream.bufferReader·reader의 loopFrom과 같은 규칙)
   const loopPos = (p, o0, D) => p < D ? p : o0 + ((p - o0) % Math.max(0.05, D - o0));
   function playVoices(ac, dest, voices, T0, when, total) {
-    const stops = [], live = [];
-    (voices || []).forEach(v => {
+    const stops = [], live = [], AHEAD = 6;
+    const start = v => {
       const end = vEnd(v, total); if (end <= T0) return;
       const g = ac.createGain(), at = t => when + (t - T0), t1 = Math.max(T0, v.at);
       // 음량이 꺾이는 시각(페이드 끝·시작, 음량 점)마다 값을 정해 직선으로 이음 — 내보내기(envAt)와 같은 모양
@@ -717,11 +727,14 @@ NC.video = (function () {
         const el = new Audio(); el.src = v.url; el.playbackRate = el.defaultPlaybackRate = sp; el.preload = 'auto'; el.loop = false; const node = ac.createMediaElementSource(el); into(node); let tm = 0, tm2 = 0, iv = 0, done = false;
         const o0 = Number(v.off || 0), want = () => { const p2 = pos + Math.max(0, ac.currentTime - startAt) * sp, D = el.duration; return v.loop && isFinite(D) && D > o0 + 0.05 ? loopPos(p2, o0, D) : p2; };
         const fix = () => { if (done || el.paused || el.seeking) return; const d = el.currentTime - want(); if (Math.abs(d) > 0.25) { try { el.currentTime = want() + 0.03 * sp; } catch (e) {} el.playbackRate = sp; } else el.playbackRate = sp * (Math.abs(d) > 0.02 * sp ? Math.max(0.97, Math.min(1.03, 1 - d * 0.6 / sp)) : 1); };
-        const go = () => { if (done) return; try { el.currentTime = want(); } catch (e) {} el.play().catch(() => {}); clearInterval(iv); iv = setInterval(fix, 500); clearTimeout(tm2); tm2 = setTimeout(() => { done = true; el.pause(); clearInterval(iv); }, Math.max(0, (startAt + dur - ac.currentTime) * 1000)); };
+        const go = () => { if (done) return; try { el.currentTime = want(); } catch (e) {} el.play().catch(() => {}); clearInterval(iv); iv = setInterval(fix, 500); clearTimeout(tm2); tm2 = setTimeout(() => { done = true; clearInterval(iv); el.pause(); el.removeAttribute('src'); try { el.load(); } catch (e) {} try { node.disconnect(); } catch (e) {} g.disconnect(); }, Math.max(0, (startAt + dur - ac.currentTime) * 1000 + 60)); };
         el.addEventListener('ended', () => { if (!done && v.loop) { try { el.currentTime = want(); } catch (e) {} el.play().catch(() => {}); } });
         el.addEventListener('loadedmetadata', () => { const wait = Math.max(0, (startAt - ac.currentTime) * 1000); tm = setTimeout(go, wait); }, { once: true });
         stops.push(() => { done = true; clearTimeout(tm); clearTimeout(tm2); clearInterval(iv); el.pause(); el.removeAttribute('src'); try { el.load(); } catch (e) {} try { node.disconnect(); } catch (e) {} g.disconnect(); }); }
-    });
+    };
+    /* 12/19: 다가오는 6초 안의 소리만 엶 — 607조각으로 자른 편집본에서 재생기 607개를 한꺼번에 만들어 멈추던 것. 끝난 소리는 바로 닫음 */
+    const late = (voices || []).filter(v => { if (v.at > T0 + AHEAD) return true; start(v); return false; }).sort((a, b) => a.at - b.at);
+    if (late.length) { const iv9 = setInterval(() => { const now = T0 + (ac.currentTime - when); while (late.length && late[0].at <= now + AHEAD) start(late.shift()); if (!late.length) clearInterval(iv9); }, 400); stops.push(() => { clearInterval(iv9); late.length = 0; }); }
     /* 재생을 끊지 않고 음량·페이드·점만 바꾸기. 소리의 개수·자리·길이가 그대로일 때만(아니면 false) */
     const same = (a, b) => a.buf === b.buf && a.url === b.url && Math.abs(a.at - b.at) < 1e-3 && Math.abs(Number(a.off || 0) - Number(b.off || 0)) < 1e-3 && Math.abs((a.len || 0) - (b.len || 0)) < 1e-3 && Number(a.sp || 1) === Number(b.sp || 1) && JSON.stringify(a.fx || null) === JSON.stringify(b.fx || null);
     return { stop() { stops.forEach(f => f()); }, update(nv) { const L = voices || []; if (!nv || nv.length !== L.length || L.some((a, i) => !same(a, nv[i]))) return false; L.forEach((a, i) => { const q = nv[i], n9 = { vol: q.vol, vk: q.vk, fin: q.fin, fout: q.fout, duck: q.duck }, lv = live.find(z => z.v === a); if (lv) lv.set(n9); else Object.assign(a, n9); }); return true; } };
@@ -1021,5 +1034,5 @@ NC.video = (function () {
     let n = 0; list.slice(0, 8).forEach((u, k) => { const an = { t: u.t, d: Math.round(0.18 * k * 100) / 100, s: 0.7 }; u.els.forEach(e => { e.anim = Object.assign({}, an); n++; }); });
     return n;
   }
-  return { afxState, afxRun, afxChain, encodeAudio, FMTS, envAt, mvAt, mvPts, spAt, spSrc, spLen, note: NOTE, limiter, mixVoices, aacPriming, aacEdit, trans, TRANS_CATS, TRANS_DIRS, TRANS_NOTE, TRANS_MIX, TRANS_MIX2, vkAt, thudTimes, ANIMS, TEXT_ANIMS, OUTS, LOOPS, KBS, CAMS, TRANS, DEF, outSize, build, timing, setFin, finalTotal, trackEnd, drawAt, drawCaps: (x, V, T) => drawTracks0(x, { W: V.W, H: V.H, captions: V.captions }, T), loadMuxer: () => load(MUXER, () => !!window.Mp4Muxer), sceneStarts, at, player, record, encode, canFast, setTimes, voiceX, decode, peaks, hasAnim, moves, autoAnimate, defragMulti, ctx, schedule, scheduleSfx, playVoices, mixVoices, syncVideos, seekVideos, warm, skimAt, drawWith, CAP_STYLES, drawCaption };
+  return { afxState, afxRun, afxChain, encodeAudio, FMTS, envAt, mvAt, mvPts, spAt, spSrc, spLen, note: NOTE, limiter, mixVoices, aacPriming, aacEdit, trans, TRANS_CATS, TRANS_DIRS, TRANS_NOTE, TRANS_MIX, TRANS_MIX2, vkAt, thudTimes, ANIMS, TEXT_ANIMS, OUTS, LOOPS, KBS, CAMS, TRANS, DEF, outSize, build, timing, setFin, finalTotal, trackEnd, drawAt, ovBox, ovClip, drawCaps: (x, V, T) => drawTracks0(x, { W: V.W, H: V.H, captions: V.captions }, T), loadMuxer: () => load(MUXER, () => !!window.Mp4Muxer), sceneStarts, at, player, record, encode, canFast, setTimes, voiceX, decode, peaks, hasAnim, moves, autoAnimate, defragMulti, ctx, schedule, scheduleSfx, playVoices, mixVoices, syncVideos, seekVideos, warm, skimAt, drawWith, CAP_STYLES, drawCaption };
 })();
