@@ -1043,12 +1043,12 @@ function showCellBar() {
     <span class="sep"></span><button data-cb="type" title="칸에 글자 넣기 (두 번 누르기)">✎ 입력</button><button data-cb="clear" title="고른 칸 서식·글자 지우기">지우기</button>`;
     b.addEventListener('mousedown', e => { if (!e.target.closest('input')) e.preventDefault(); });
     b.addEventListener('click', e => { const t = e.target.closest('[data-cb]'); if (t) cellCmd(t.dataset.cb); });
-    $('#cbBg').addEventListener('input', e => { cellSet({ bg: e.target.value }, true); b.querySelector('.bgsw').style.background = e.target.value; });
+    $('#cbBg').addEventListener('input', e => { delete e.target.dataset.mixed; cellSet({ bg: e.target.value }, true); b.querySelector('.bgsw').style.background = e.target.value; });
     $('#cbBg').addEventListener('change', () => commit());
     $('#cbColor').addEventListener('input', e => cellSet({ color: e.target.value }, true)); $('#cbColor').addEventListener('change', () => commit());
     decorateColors(b);
   }
-  b.hidden = false;
+  b.hidden = false; { const c9 = (el.cells || {})[CAL.cellKey(el, cellSel.a)] || {}; [['#cbBg', c9.bg], ['#cbColor', c9.color]].forEach(([q, c]) => { const i = $(q); if (isHex6(c)) { i.value = c; delete i.dataset.mixed; } else i.dataset.mixed = 'none'; }); const s9 = b.querySelector('.bgsw'); if (s9) s9.style.background = isHex6(c9.bg) ? c9.bg : 'linear-gradient(135deg,#fff 42%,#e0564b 42% 58%,#fff 58%)'; }
   const G = calGeom(el); const { r1: ra, c1 } = cellRect(cellSel.a, cellSel.b); const cr = $('#canvas').getBoundingClientRect(), k = kScale();
   const px = G.xs[c1] * MM * k + cr.left, py = G.ys[ra] * MM * k + cr.top;
   const sr = $('#stage').getBoundingClientRect(); b.style.maxWidth = Math.max(240, sr.width - 16) + 'px';  /* 작업 화면 안에만: 오른쪽 속성 패널(일정 목록·'일정 추가')을 가리지 않게 */
@@ -1497,14 +1497,33 @@ function startEdit(dom, ev) {
   if (!r || !dom.contains(r.startContainer)) { r = document.createRange(); r.selectNodeContents(dom); }
   const s = getSelection(); s.removeAllRanges(); s.addRange(r); savedRange = r.cloneRange();
   if (pon && preset) pfl();
+  dom.querySelectorAll('span[style*="text-stroke"]').forEach(stShade); if (parseFloat(getComputedStyle(dom).webkitTextStrokeWidth) > 0) stShade(dom);
+  edU = { dom, i: 0, L: [edSnap(dom, 'wrap')] };
   renderOverlay(); showTextBar(); paraModeUI();
 }
+/* 12/21 UX 검토: 글 고치는 동안에도 ⌘Z 한 번 = 색 한 번 (전에는 블럭 서식이 브라우저 되돌리기에 안 남아 ⌘Z가 듣지 않고, 끝낸 뒤에는 통째로 되돌아감)
+   edU.L = 고치는 글의 모습들 {h 글, a·b 블럭 자리, k 종류(type 타자·wrap 서식·live 끄는 중)} */
+let edU = null, edLive = false;
+function edPos(dom, n, o) { let c = 0, hit = -1; const tw = document.createTreeWalker(dom, NodeFilter.SHOW_TEXT); if (n.nodeType === 3) { while (tw.nextNode()) { if (tw.currentNode === n) return c + o; c += tw.currentNode.length; } return 0; } const r = document.createRange(); r.setStart(dom, 0); try { r.setEnd(n, o); hit = r.toString().length; } catch (e) {} return Math.max(0, hit); }
+function edAt(dom, p, end) { const tw = document.createTreeWalker(dom, NodeFilter.SHOW_TEXT); let t, last = null; while ((t = tw.nextNode())) { if (p < t.length || (end && p === t.length)) return [t, p]; p -= t.length; last = t; } return last ? [last, last.length] : [dom, 0]; }
+function edSnap(dom, k) { const r = savedRange && dom.contains(savedRange.startContainer) && dom.contains(savedRange.endContainer) ? savedRange : null; return { h: dom.innerHTML, a: r ? edPos(dom, r.startContainer, r.startOffset) : 0, b: r ? edPos(dom, r.endContainer, r.endOffset) : 0, k, t: Date.now() }; }
+function edRec(k) { if (!edU || edU.dom !== editing || edU.busy) return; const top = edU.L[edU.i], n = edSnap(editing, k); if (n.h === top.h) { top.a = n.a; top.b = n.b; if (top.k === 'live') top.k = k; return; }
+  edU.L.length = edU.i + 1; if (edU.i > 0 && (top.k === 'live' || (k === 'type' && top.k === 'type' && n.t - top.t < 900))) edU.L[edU.i] = n; else { edU.L.push(n); edU.i++; if (edU.L.length > 80) { edU.L.shift(); edU.i--; } } }
+function edStep(dir) { if (!edU || !editing || edU.dom !== editing) return false; const j = edU.i + dir; if (j < 0 || j >= edU.L.length) return false; const q = edU.L[j], p = dir < 0 ? edU.L[edU.i] : q; edU.i = j; edU.busy = true;
+  try { const dom = editing; selSpans = null; dom.innerHTML = q.h; const r = document.createRange(), A = edAt(dom, Math.min(q.k === 'type' || p.k === 'type' ? q.a : p.a, q.h.length)), B = edAt(dom, q.k === 'type' || p.k === 'type' ? q.b : p.b, true); r.setStart(A[0], A[1]); try { r.setEnd(B[0], B[1]); } catch (e) {} savedRange = r.cloneRange(); if (document.activeElement !== dom) dom.focus({ preventScroll: true }); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); dom.dispatchEvent(new Event('input', { bubbles: true })); updTextBar(); selModeUI(); } finally { edU.busy = false; } return true; }
+document.addEventListener('input', e => { if (!editing || e.target !== editing) return; edRec(e.isTrusted ? (/^(insertText|insertCompositionText|delete|insertLineBreak|insertParagraph)/.test(e.inputType || 'insertText') ? 'type' : 'wrap') : edLive ? 'live' : 'wrap'); });
+document.addEventListener('beforeinput', e => { if (!edU || !editing || e.target !== editing || edU.busy) return; const q = edU.L[edU.i], n = getSelection().rangeCount ? getSelection().getRangeAt(0) : null; if (n && editing.contains(n.startContainer) && editing.contains(n.endContainer)) { q.a = edPos(editing, n.startContainer, n.startOffset); q.b = edPos(editing, n.endContainer, n.endOffset); } });  /* 치기 바로 앞 커서 자리 — 되돌리면 그 자리로 */
+/* 위쪽 되돌리기 단추도 고치는 중이면 글 안에서 한 걸음 */
+document.addEventListener('mousedown', e => { if (editing && e.target.closest && e.target.closest('#btnUndo, #btnRedo')) e.preventDefault(); }, true);
+document.addEventListener('click', e => { const b = editing && e.target.closest && e.target.closest('#btnUndo, #btnRedo'); if (!b) return; if (edStep(b.id === 'btnUndo' ? -1 : 1)) { e.preventDefault(); e.stopImmediatePropagation(); } else endEdit(); }, true);
+/* 끝낼 때: 서식을 바꾼 걸음마다 문서 기록에도 한 걸음씩 */
+function edSteps(U, el) { const L = U.L.slice(0, U.i + 1), out = []; L.forEach((q, j) => { if (!j || j === L.length - 1) return; if (q.k !== 'type' || L[j + 1].k !== 'type') { const t = U.dom.cloneNode(false); t.innerHTML = q.h; t.querySelectorAll('.wrapf').forEach(n => n.remove()); const x = domText(t); if (x.trim()) out.push({ t: x, h: richHTML(t) }); } }); void el; return out.slice(-30); }
 function endEdit() {
-  if (!editing) return; selSpans = null; savedRange = null; selModeOff(); { const i9 = $('#inspector'); if (i9) i9.classList.remove('paramode'); } const dom = editing; dom._pf = false; editing = null; hideTextBar(); const el = find(dom.dataset.id); dom.querySelectorAll('.wrapf').forEach(n => n.remove());
+  if (!editing) return; const U9 = edU && edU.dom === editing ? edU : null; edU = null; selSpans = null; savedRange = null; selModeOff(); { const i9 = $('#inspector'); if (i9) i9.classList.remove('paramode'); } const dom = editing; dom._pf = false; editing = null; hideTextBar(); const el = find(dom.dataset.id); dom.querySelectorAll('.wrapf').forEach(n => n.remove());
   const t = domText(dom); const html = richHTML(dom); dom.contentEditable = 'false'; dom.classList.remove('editing');
   const fresh = el && freshText === el.id; freshText = null; // 방금 만든 글 상자: 넣은 글자까지 한 번의 실행 취소로
   if (el && !t.trim()) { page().els = page().els.filter(x => x !== el); sel = sel.filter(id => id !== el.id); if (fresh && hptr > 0) { hist.length = hptr; histMeta.length = hptr; hptr--; markDirty(); } else commit(); rerender(); return; } // 비운 글 상자는 지움 (Figma와 같음)
-  if (el && (t !== el.text || (html || '') !== (el.html || ''))) { el.text = t; if (html) { el.html = html; el.htmlFor = t; } else { delete el.html; delete el.htmlFor; } fresh ? amendCommit() : commit(); }
+  if (el && (t !== el.text || (html || '') !== (el.html || ''))) { let f9 = fresh; const put = (t, html) => { if (t === el.text && (html || '') === (el.html || '')) return; el.text = t; if (html) { el.html = html; el.htmlFor = t; } else { delete el.html; delete el.htmlFor; } f9 ? amendCommit() : commit(); f9 = false; }; if (U9) { const h9 = el.h, w9 = el.w; edSteps(U9, el).forEach(q => put(q.t, q.h)); el.h = h9; el.w = w9; } put(t, html); }
   rerender();
 }
 let freshText = null;
@@ -1524,6 +1543,7 @@ function richHTML(dom, always) {
     { const bi = String(st.backgroundImage || ''), clip = String(st.webkitBackgroundClip || st.backgroundClip || ''); if (/^linear-gradient\([0-9a-z.,%()\s#-]+\)$/i.test(bi) && /text/.test(clip)) { o.push('background-image:' + bi, '-webkit-background-clip:text', 'background-clip:text'); if (!st.color) o.push('color:transparent'); } }  /* 12/3 고른 글자 그라데이션 */
     { const ff = String(st.fontFamily || (tag === 'FONT' && n.getAttribute('face')) || '').split(',')[0].trim().replace(/^["']|["']$/g, ''); if (ff && /^[\w가-힣 .\-]{1,60}$/.test(ff)) o.push(`font-family:'${ff}'`); }  /* 12/3 고른 글자만 글꼴 */
     if (st.fontSize && /pt|px|em|%/.test(st.fontSize)) o.push('font-size:' + st.fontSize);
+    { const g9 = k => st.getPropertyValue ? st.getPropertyValue(k) : '', w9 = g9('-webkit-text-stroke-width'), c9 = g9('-webkit-text-stroke-color'); if (/^[\d.]+(pt|px)$/.test(w9)) o.push('-webkit-text-stroke-width:' + w9, ...(/^(#[0-9a-f]{3,8}|rgba?\([\d.,\s]+\)|[a-z]+)$/i.test(c9) ? ['-webkit-text-stroke-color:' + c9] : []), 'paint-order:stroke fill'); }  /* 12/21 고른 글자 테두리 */
     if (st.verticalAlign === 'super' || st.verticalAlign === 'sub') o.push('vertical-align:' + st.verticalAlign); else if (tag === 'SUP' || tag === 'SUB') o.push(`vertical-align:${tag === 'SUP' ? 'super' : 'sub'};font-size:0.62em`);  /* 12/3 위·아래 첨자 */
     { const te = st.getPropertyValue ? (st.getPropertyValue('text-emphasis-style') || st.getPropertyValue('-webkit-text-emphasis-style')) : ''; if (te && /^(filled |open )?(dot|circle|sesame|triangle|double-circle)( filled| open)?$/.test(te.trim())) o.push('text-emphasis:' + te.trim(), 'text-emphasis-position:over right'); }  /* 12/3 강조점 (드러냄표) */
     { const b = String(st.backgroundColor || ''); if (b && !/transparent|rgba\(0, 0, 0, 0\)/.test(b) && /^(#[0-9a-f]{3,8}|rgba?\([\d.,\s]+\))$/i.test(b)) o.push('background-color:' + b); }  /* 12/3 형광펜 */
@@ -1564,29 +1584,26 @@ function toggleFmt(kind) {
 function fmtOn(el, kind) { return kind === 'bold' ? Number(el.weight) >= 600 : !!el[kind]; }
 function showTextBar() {
   let b = $('#textBar'); if (!b) { b = document.createElement('div'); b.id = 'textBar'; b.className = 'textbar'; document.body.appendChild(b);
-    b.innerHTML = `<button data-tf="bold" title="굵게 (Ctrl+B)"><b>B</b></button><button data-tf="italic" title="기울임 (Ctrl+I)"><i>I</i></button><button data-tf="underline" title="밑줄 (Ctrl+U)"><u>U</u></button><button data-tf="strike" title="취소선"><s>S</s></button><span class="sep"></span><label title="고른 글자 색 (바로 고르기)"><input type="color" id="tbColor" value="#e0564b"><span class="sw"></span></label><button data-tf="color" class="tb-col" title="고른 글자 색 · 그라데이션 (나라차 색·직접 고르기)">색 ▾</button><button data-tf="smaller" title="고른 글자 작게">가−</button><button data-tf="bigger" title="고른 글자 크게">가+</button><button data-tf="sxdown" title="고른 글자만 장평 좁게 (글자 폭 −10%)">↔−</button><button data-tf="sxup" title="고른 글자만 장평 넓게 (글자 폭 +10%)">↔+</button><span class="sep"></span><button data-tf="sup" title="위 첨자 (예: m², 1ˢᵗ)">x²</button><button data-tf="sub" title="아래 첨자 (예: H₂O)">x₂</button><button data-tf="emph" class="tb-em" title="강조점 (드러냄표) — 글자 위에 점">가̇</button><button data-tf="hl" class="tb-hl" title="형광펜 — 고른 글자 뒤에 색 칠하기 (한 번 더 누르면 지움)"><span>형광펜</span></button><span class="sep"></span><button data-tf="font" class="tb-font" data-fp="selfont" data-cur="" title="고른 글자만 글꼴 바꾸기"><span>글꼴</span><i>▾</i></button><span class="sep"></span>${['left', 'center', 'right', 'justify'].map(a => `<button data-tf="al:${a}" class="tb-al" title="고른 줄만 ${{ left: '왼쪽', center: '가운데', right: '오른쪽', justify: '양쪽' }[a]} 정렬 (커서가 있는 줄 · 드래그한 줄들)">${VIC.al(a)}</button>`).join('')}<span class="sep"></span><button data-tf="clear" title="고른 글자 서식 지우기">서식 지우기</button>`;
+    b.innerHTML = `<button data-tf="bold" title="굵게 (Ctrl+B)"><b>B</b></button><button data-tf="italic" title="기울임 (Ctrl+I)"><i>I</i></button><button data-tf="underline" title="밑줄 (Ctrl+U)"><u>U</u></button><button data-tf="strike" title="취소선"><s>S</s></button><span class="sep"></span><button data-tf="colornow" class="tb-now" title="고른 글자에 이 색을 바로 넣기"><b>가</b><i></i></button><button data-tf="color" class="tb-col" title="다른 색 · 그라데이션 고르기">색 ▾</button><button data-tf="smaller" title="고른 글자 작게">가−</button><button data-tf="bigger" title="고른 글자 크게">가+</button><button data-tf="sxdown" title="고른 글자만 장평 좁게 (글자 폭 −10%)">↔−</button><button data-tf="sxup" title="고른 글자만 장평 넓게 (글자 폭 +10%)">↔+</button><span class="sep"></span><button data-tf="sup" title="위 첨자 (예: m², 1ˢᵗ)">x²</button><button data-tf="sub" title="아래 첨자 (예: H₂O)">x₂</button><button data-tf="emph" class="tb-em" title="강조점 (드러냄표) — 글자 위에 점">가̇</button><button data-tf="hl" class="tb-hl" title="형광펜 — 고른 글자 뒤에 색 칠하기 (한 번 더 누르면 지움)"><span>형광펜</span></button><span class="sep"></span><button data-tf="font" class="tb-font" data-fp="selfont" data-cur="" title="고른 글자만 글꼴 바꾸기"><span>글꼴</span><i>▾</i></button><span class="sep"></span>${['left', 'center', 'right', 'justify'].map(a => `<button data-tf="al:${a}" class="tb-al" title="고른 줄만 ${{ left: '왼쪽', center: '가운데', right: '오른쪽', justify: '양쪽' }[a]} 정렬 (커서가 있는 줄 · 드래그한 줄들)">${VIC.al(a)}</button>`).join('')}<span class="sep"></span><button data-tf="clear" title="고른 글자 서식 지우기">서식 지우기</button>`;
     b.addEventListener('mousedown', e => { if (!e.target.closest('input')) e.preventDefault(); });
     b.addEventListener('click', e => { const t = e.target.closest('[data-tf]'); if (!t || !editing) return; const k = t.dataset.tf;
       if (FMT_CMD[k]) toggleFmt(k);
       else if (k === 'font') { saveSel(); openFontPop(t); }
-      else if (k === 'color') { saveSel(); const r = t.getBoundingClientRect(); openColorPop('sel', r.left, r.bottom + 4); }
+      else if (k === 'colornow') { saveSel(); if (selNeed()) cpText('sel').set(txLast()); }
+      else if (k === 'color') { saveSel(); if (selNeed()) openCP(cpText('sel'), t); }
       else if (k.startsWith('al:')) alignSel(k.slice(3));
       else if (k === 'clear') { document.execCommand('removeFormat', false, null); updTextBar(); }
       else if (k === 'sxdown' || k === 'sxup') sxSel(k === 'sxup' ? 1.1 : 1 / 1.1);
       else if (k === 'sup' || k === 'sub' || k === 'emph') supSel(k);
       else if (k === 'hl') hlSel();
       else sizeSel(k === 'bigger' ? 1.2 : 1 / 1.2); });
-    $('#tbColor').addEventListener('input', e => { if (!editing) return; editing.focus(); restoreSel(); document.execCommand('foreColor', false, e.target.value); saveSel(); b.querySelector('.sw').style.background = e.target.value; });
-    $('#tbColor').addEventListener('change', () => { if (editing) { editing.focus(); restoreSel(); } });
-    $('#tbColor').addEventListener('blur', e => { const t = e.relatedTarget; if (editing && !(t && (editing.contains(t) || t.closest('#textBar')))) setTimeout(() => { if (editing && document.activeElement !== editing && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#textBar'))) endEdit(); }, 0); });
-    $('#tbColor').addEventListener('mousedown', () => saveSel());
     decorateColors(b);
   }
-  b.hidden = false; placeTextBar(); updTextBar();
+  { const i9 = b.querySelector('.tb-now i'); if (i9) i9.style.background = txLast(); } b.hidden = false; placeTextBar(); updTextBar();
 }
 let savedRange = null; function saveSel() { const s = getSelection(); if (s.rangeCount) savedRange = s.getRangeAt(0).cloneRange(); } function restoreSel() { if (!savedRange) return; const s = getSelection(); s.removeAllRanges(); s.addRange(savedRange); }
 function hideTextBar() { const b = $('#textBar'); if (b) b.hidden = true; }
-function placeTextBar() { const b = $('#textBar'); if (!b || !editing) return; const r = editing.getBoundingClientRect(); b.style.left = Math.max(8, Math.min(r.left, innerWidth - b.offsetWidth - 8)) + 'px'; const tb = $('#stage .toolbar'), minTop = tb ? tb.getBoundingClientRect().bottom + 6 : 60, want = r.top - b.offsetHeight - 10; b.style.top = (want >= minTop ? want : Math.min(innerHeight - b.offsetHeight - 8, r.bottom + 10)) + 'px'; } /* 위 도구 막대와 겹치면 글 상자 아래로 */
+function placeTextBar() { const b = $('#textBar'); if (!b || !editing) return; const r = editing.getBoundingClientRect(), sg = $('#stage').getBoundingClientRect(); b.classList.remove('tight'); if (b.offsetWidth > sg.width - 16) b.classList.add('tight'); b.style.left = Math.max(sg.left + 8, Math.min(r.left, sg.right - b.offsetWidth - 8)) + 'px'; const tb = $('#stage .toolbar'), minTop = tb ? tb.getBoundingClientRect().bottom + 6 : 60, want = r.top - b.offsetHeight - 10; b.style.top = (want >= minTop ? want : Math.min(innerHeight - b.offsetHeight - 8, r.bottom + 10)) + 'px'; } /* 위 도구 막대와 겹치면 글 상자 아래로 */
 function updTextBar() { const b = $('#textBar'); if (!b || !editing) return; try { const s0 = getSelection(), an = s0.rangeCount && editing.contains(s0.anchorNode) ? (s0.anchorNode.nodeType === 1 ? s0.anchorNode : s0.anchorNode.parentElement) : editing, cs = getComputedStyle(an), fam = cs.fontFamily.split(',')[0].replace(/["']/g, '').trim(), fb = b.querySelector('.tb-font'); if (fb) { fb.dataset.cur = fam; fb.querySelector('span').textContent = fontLabel(fam); fb.style.fontFamily = `'${fam}'`; } let bl = an; while (bl && bl !== editing && !(bl.style && bl.style.textAlign)) bl = bl.parentElement; const al = (bl && bl !== editing ? bl.style.textAlign : getComputedStyle(editing).textAlign).replace('start', 'left').replace('end', 'right'); b.querySelectorAll('.tb-al').forEach(x => x.classList.toggle('on', x.dataset.tf === 'al:' + al)); } catch (e) {} Object.entries(FMT_CMD).forEach(([k, c]) => { const x = b.querySelector(`[data-tf="${k}"]`); try { x.classList.toggle('on', document.queryCommandState(c)); } catch (e) {} }); $$('#inspector [data-tfi]').forEach(x => { try { x.classList.toggle('on', document.queryCommandState(FMT_CMD[x.dataset.tfi])); } catch (e) {} }); }
 document.addEventListener('selectionchange', () => { if (!editing) return; updTextBar(); const s = getSelection(); if (!(s.rangeCount && editing.contains(s.anchorNode) && document.activeElement === editing)) return;
   const r = s.getRangeAt(0); if (selSpans && !(selSpans.every(x => x.isConnected) && r.toString() === selSpans.map(x => x.textContent).join(''))) selSpans = null; savedRange = r.cloneRange(); selModeUI(); paraModeUI(); });
@@ -1603,13 +1620,17 @@ function selModeUI() {
   const n0 = selFirstEl(); if (!n0 || !n0.nodeType) return; const cs = getComputedStyle(n0), px = parseFloat(cs.fontSize) || 16, pt = Math.round(px * 0.75 * 2) / 2;
   const fi = $('#fszIn'); if (fi && document.activeElement !== fi) fi.value = pt;
   ins.querySelectorAll('input[data-k="ls"]').forEach(x => { if (document.activeElement !== x) x.value = Math.round((cs.letterSpacing === 'normal' ? 0 : parseFloat(cs.letterSpacing) / px) * 100) / 100; });
-  const ci = ins.querySelector('input[data-k="color"]'); if (ci && document.activeElement !== ci) ci.value = rgbHex(cs.color);
+  { const grad = /gradient/.test(cs.backgroundImage), c9 = rgbHex(cs.color), ci = ins.querySelector('input[data-k="color"]'); if (ci && !grad) cfSet(ci, c9); ins.querySelectorAll('[data-set^="color:"]').forEach(b => b.classList.toggle('on', !grad && b.dataset.set.slice(6).toUpperCase() === c9.toUpperCase())); }
+  { const w9 = Math.round((parseFloat(cs.webkitTextStrokeWidth) || 0) * 0.75 * 4) / 4, c9 = rgbHex(cs.webkitTextStrokeColor); ins.querySelectorAll('input[data-k="strokeW"]').forEach(x => { if (document.activeElement !== x) { x.value = w9; if (x.type === 'range') x.style.setProperty('--p', Math.min(100, w9 / 12 * 100) + '%'); } }); ins.querySelectorAll('[data-stw]').forEach(b => b.classList.toggle('on', Number(b.dataset.stw) === w9)); const sc = ins.querySelector('input[data-k="strokeC"]'); if (sc && w9 > 0) cfSet(sc, c9); }
   const fam = cs.fontFamily.split(',')[0].replace(/["']/g, '').trim(), fb = ins.querySelector('.fp-btn[data-fp="font"]'); if (fb) { fb.dataset.cur = fam; const sp = fb.querySelector('span'); if (sp) sp.textContent = fontLabel(fam); fb.style.fontFamily = `'${fam}'`; }
   const w = String(cs.fontWeight); ins.querySelectorAll('[data-setv^="weight:"]').forEach(b => b.classList.toggle('on', b.dataset.setv === 'weight:' + w));
   const dec = cs.textDecorationLine || ''; ins.querySelectorAll('[data-tfi]').forEach(b => { const k = b.dataset.tfi; b.classList.toggle('on', k === 'bold' ? Number(w) >= 600 : k === 'italic' ? cs.fontStyle === 'italic' : k === 'underline' ? document.queryCommandState && (() => { try { return document.queryCommandState('underline'); } catch (e) { return dec.includes('underline'); } })() : (() => { try { return document.queryCommandState('strikeThrough'); } catch (e) { return dec.includes('line-through'); } })()); });
-  const nt = ins.querySelector('.selnote b'); if (nt) nt.textContent = `블럭 씌운 ${savedRange.toString().replace(/\s/g, '').length}자에만`;
+  const nt = ins.querySelector('.selnote b'); if (nt) nt.textContent = `블럭 씌운 ${savedRange.toString().replace(/\s/g, '').length}자에만`; { const n9 = ins.querySelector('.tc-n'); if (n9) n9.textContent = `지금 블럭 씌운 ${savedRange.toString().replace(/\s/g, '').length}자만 바뀝니다`; }
 }
 /* 고른 글자를 span으로 감싸 서식 — 같은 블럭에 여러 번 바꾸면 같은 span을 고침(겹겹이 쌓이지 않게) */
+/* 크롬은 블럭 씌운 글자의 테두리를 안 그림 → 고치는 동안만 같은 굵기의 그림자로 보여 줌 (--sts는 저장되지 않음: richHTML이 거름) */
+function stShade(n) { const cs = getComputedStyle(n), w = (parseFloat(cs.webkitTextStrokeWidth) || 0) / 2, c = cs.webkitTextStrokeColor; if (!w) { n.style.setProperty('--sts', 'none'); return; } const N = w > 2 ? 16 : 8; n.style.setProperty('--sts', Array.from({ length: N }, (_, i) => `${(Math.cos(i / N * 2 * Math.PI) * w).toFixed(2)}px ${(Math.sin(i / N * 2 * Math.PI) * w).toFixed(2)}px 0 ${c}`).join(',')); }
+function selWrapLive(css, live) { edLive = !!live; try { return selWrap(css); } finally { edLive = false; } }
 function selWrap(css) {
   if (!selActive()) return false;
   if (!(selSpans && selSpans.length && selSpans.every(sp => sp.isConnected && editing.contains(sp)))) {
@@ -1617,6 +1638,8 @@ function selWrap(css) {
     nodes.forEach(n => { let a = 0, b = n.nodeValue.length; if (n === r.startContainer) a = r.startOffset; if (n === r.endContainer) b = r.endOffset; if (b <= a) return; let t = n; if (a > 0) t = t.splitText(a); if (b - a < t.nodeValue.length) t.splitText(b - a); if (!t.nodeValue.trim() && t.nodeValue.includes('\n')) return; const sp = document.createElement('span'); t.parentNode.insertBefore(sp, t); sp.appendChild(t); spans.push(sp); });
     if (!spans.length) return false; selSpans = spans; }
   selSpans.forEach(sp => Object.entries(css).forEach(([k, v]) => { if (v == null || v === '') sp.style.removeProperty(k); else sp.style.setProperty(k, v); }));
+  if (Object.keys(css).some(k => /text-stroke/.test(k))) selSpans.forEach(stShade);
+  { const K = Object.keys(css).filter(k => /color|background|text-stroke/.test(k) && k !== 'background-color'), S9 = new Set(selSpans); if (K.length) { const up = new Set(); selSpans.forEach(sp => { let a = sp.parentElement; while (a && a !== editing) { if (a.tagName === 'SPAN') up.add(a); a = a.parentElement; } }); up.forEach(a => { const tw = document.createTreeWalker(a, NodeFilter.SHOW_TEXT); let all = true; while (all && tw.nextNode()) { const n = tw.currentNode; if (n.nodeValue && !S9.has(n.parentElement)) all = false; } if (all) K.forEach(k => a.style.removeProperty(k)); }); } }
   const nr = document.createRange(); nr.setStartBefore(selSpans[0]); nr.setEndAfter(selSpans[selSpans.length - 1]); savedRange = nr.cloneRange();
   if (document.activeElement === editing) { const s = getSelection(); s.removeAllRanges(); s.addRange(nr); }
   editing.dispatchEvent(new Event('input', { bubbles: true })); selModeUI(); return true; }
@@ -1626,19 +1649,29 @@ function selNeed() { if (selActive()) return true; toast('글자를 두 번 눌�
 function emSel() { if (!selNeed()) return; const cs = getComputedStyle(selFirstEl()), on = /dot|circle|sesame/.test(cs.textEmphasisStyle || cs.webkitTextEmphasisStyle || ''); selWrap(on ? { 'text-emphasis': '', 'text-emphasis-position': '' } : { 'text-emphasis': 'filled dot', 'text-emphasis-position': 'over right' }); }
 function supSel(k) { if (k === 'emph') { emSel(); return; } if (!selNeed()) return; const cs = getComputedStyle(selFirstEl()), on = cs.verticalAlign === (k === 'sup' ? 'super' : 'sub'); selWrap(on ? { 'vertical-align': '', 'font-size': '' } : { 'vertical-align': k === 'sup' ? 'super' : 'sub', 'font-size': '0.62em' }); }
 function hlSel(c) { if (!selNeed()) return; const bg = getComputedStyle(selFirstEl()).backgroundColor, has = bg && !/rgba\(0, 0, 0, 0\)|transparent/.test(bg); if (c === '' || (c == null && has)) { selWrap({ 'background-color': '' }); return; } hlLast = c || hlLast; selWrap({ 'background-color': hlLast }); }
-const SEL_BTN = '[data-fsz], [data-fszdd], [data-tfi], [data-tfs], [data-hl], [data-setv^="weight:"], [data-set^="color:"], .fp-btn[data-fp="font"], [data-setv^="align:"]', SEL_IN = '#fszIn, input[data-k="ls"], input[data-k="color"]';
+const SEL_BTN = '[data-fsz], [data-fszdd], [data-tfi], [data-tfs], [data-hl], [data-setv^="weight:"], [data-set^="color:"], [data-set^="strokeC:"], [data-stw], .fp-btn[data-fp="font"], [data-setv^="align:"], input[type="color"]', SEL_IN = '#fszIn, input[data-k="ls"], input[data-k="color"], input[data-k="strokeW"], input[data-k="strokeC"]';
 const selColor = v => ({ color: v, 'background-image': '', '-webkit-background-clip': '', 'background-clip': '' });
 document.addEventListener('mousedown', e => { if (!selActive()) return; const t = e.target; if (t.closest && ((t.closest('#inspector') && t.closest(SEL_BTN)) || t.closest('#fszPop'))) e.preventDefault(); }, true);  /* 단추는 눌러도 글 고치기 초점·블럭이 그대로 */
 document.addEventListener('click', e => { { const q = e.target.closest && e.target.closest('#inspector [data-tfs], #inspector [data-hl]'); if (q) { e.preventDefault(); e.stopImmediatePropagation(); if (q.dataset.tfs) supSel(q.dataset.tfs); else hlSel(q.dataset.hl); return; } }
   const t = e.target.closest && e.target.closest('#inspector [data-selall]'); if (t) { e.preventDefault(); e.stopImmediatePropagation(); endEdit(); renderInspector(); toast('이제 오른쪽 설정은 글 상자 전체에 적용됩니다'); return; }
-  if (!selActive()) return; const b = e.target.closest && e.target.closest('#inspector [data-setv^="weight:"], #inspector [data-set^="color:"], #inspector .fp-btn[data-fp="font"]'); if (!b) return; e.preventDefault(); e.stopImmediatePropagation();
+  if (!selActive()) return; const b = e.target.closest && e.target.closest('#inspector [data-setv^="weight:"], #inspector [data-set^="color:"], #inspector [data-set^="strokeC:"], #inspector [data-stw], #inspector .fp-btn[data-fp="font"]'); if (!b) return; e.preventDefault(); e.stopImmediatePropagation();
   if (b.dataset.setv) selWrap({ 'font-weight': String(JSON.parse(b.dataset.setv.split(':')[1])) });
-  else if (b.dataset.set) selWrap(selColor(b.dataset.set.slice(6)));
+  else if (b.dataset.stw != null) selStroke(Number(b.dataset.stw), null);
+  else if (b.dataset.set && b.dataset.set.startsWith('strokeC:')) selStroke(null, b.dataset.set.slice(8));
+  else if (b.dataset.set) cpText('sel').set(b.dataset.set.slice(6));
   else { const r = b.getBoundingClientRect(); fontPopAt('selfont', b.dataset.cur || '', r.left, r.bottom + 4); } }, true);
-function selIn(t) { const v = Number(t.value), k = t.dataset.k; if (k === 'color') return selWrap(selColor(t.value)); if (!isFinite(v)) return false;
+document.addEventListener('focusout', e => { const t = e.target; if (editing && !e.relatedTarget && t.matches && t.matches('#inspector .tcol .hexin') && document.hasFocus()) setTimeout(() => { if (editing && document.activeElement === document.body) { editing.focus({ preventScroll: true }); restoreSel(); } }, 0); });
+/* 12/21 팀장님 「글자 블럭에도 선 굵기·선 색」: 블럭 씌운 글자에만 테두리 (두께 pt·색) — 색만 고르면 1pt로, 0이면 테두리 없음 */
+/* 테두리를 처음 켤 때: 기본 흰 테두리는 흰 종이에서 안 보임 → 진한 글자는 금색, 밝은 글자는 남색 (흰색을 쓰다가 껐다 켜면 흰색 그대로) */
+const stKeep = new Set(), stVis = c => { const n = parseInt(String(isHex6(c) ? c : '#1a1a1a').slice(1), 16), f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(n >> 16 & 255) + 0.7152 * f(n >> 8 & 255) + 0.0722 * f(n & 255) < 0.18 ? '#F2C94C' : '#1E2B5A'; };
+function stSet(el, w) { w = Math.max(0, Number(w) || 0); const was = Number(el.strokeW) || 0; if (was > 0 && !w) stKeep.add(el.id); if (!was && w && !stKeep.has(el.id) && (!el.strokeC || /^#fff(fff)?$/i.test(el.strokeC))) { el.strokeC = stVis(el.fillType === 'gradient' ? el.g1 : el.color); document.querySelectorAll('#inspector input[data-k="strokeC"], #inspector input[data-k="multi.strokeC"]').forEach(x => cfSet(x, el.strokeC)); } el.strokeW = w; }
+function selStroke(w, c) { if (!selActive()) return false; const cs = getComputedStyle(selFirstEl()), w0 = parseFloat(cs.webkitTextStrokeWidth) || 0; if (w == null) w = w0 > 0 ? Math.round(w0 * 0.75 * 4) / 4 : parseFloat(cs.fontSize) >= 32 ? 2 : 1; if (c == null) { const i = $('#inspector input[data-k="strokeC"]'); c = w0 > 0 ? rgbHex(cs.webkitTextStrokeColor) : i && !/^#fff(fff)?$/i.test(i.value) ? i.value : stVis(rgbHex(cs.color)); }
+  return selWrap({ '-webkit-text-stroke-width': w + 'pt', '-webkit-text-stroke-color': c, 'paint-order': 'stroke fill' }); }
+function selIn(t) { const v = Number(t.value), k = t.dataset.k; if (k === 'color') return selWrap(selColor(t.value)); if (k === 'strokeC') return selStroke(null, t.value); if (!isFinite(v)) return false;
+  if (k === 'strokeW') { $('#inspector').querySelectorAll('input[data-k="strokeW"]').forEach(x => { if (x !== t) x.value = v; }); return selStroke(Math.max(0, v), null); }
   if (k === 'size') return v > 0 && selWrap({ 'font-size': Math.round(v * 2) / 2 + 'pt' });
   if (k === 'ls') { $('#inspector').querySelectorAll('input[data-k="ls"]').forEach(x => { if (x !== t) x.value = v; }); return selWrap({ 'letter-spacing': v ? v + 'em' : '0em' }); } }
-document.addEventListener('input', e => { const t = e.target; if (!selActive() || !t.matches || !t.matches(SEL_IN) || !t.closest('#inspector')) return; e.stopImmediatePropagation(); if (t.id !== 'fszIn') selIn(t); }, true);
+document.addEventListener('input', e => { const t = e.target; if (!selActive() || !t.matches || !t.matches(SEL_IN) || !t.closest('#inspector')) return; e.stopImmediatePropagation(); if (t.id !== 'fszIn') { edLive = true; try { selIn(t); } finally { edLive = false; } } }, true);
 document.addEventListener('change', e => { const t = e.target; if (!selActive() || !t.matches || !t.matches(SEL_IN) || !t.closest('#inspector')) return; e.stopImmediatePropagation(); selIn(t);
   if (t.type !== 'color' && editing) { editing.focus({ preventScroll: true }); restoreSel(); } }, true);
 // 편집 중이 아닐 때 Ctrl+B·I·U는 고른 글 상자 전체에
@@ -1771,8 +1804,8 @@ function fitTextH(d, el, growOnly) { if (el.sizing === 'fixed') return null; con
 $('#canvas').addEventListener('input', e => { if (editing && e.target === editing) { const el = find(editing.dataset.id); if (el) { if (editing._pf) paraLive(editing, el); if (el.sizing === 'autow') { autoWidth(editing, el); renderOverlay(); } const hh = fitTextH(editing, el); if (hh != null) { el.h = hh; editing.style.minHeight = hh + 'mm'; renderOverlay(); placeTextBar(); } } } });
 // 붙여넣기는 글자만 (다른 곳 서식·글꼴이 섞여 들어오지 않게)
 $('#canvas').addEventListener('paste', e => { if (!editing || !editing.contains(e.target)) return; e.preventDefault(); const t = (e.clipboardData || window.clipboardData).getData('text/plain'); document.execCommand('insertText', false, t); });
-$('#canvas').addEventListener('blur', e => { if (!(editing && e.target === editing && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('#textBar, #mmKMenu, #fpPop, #ctxMenu, #scPop, #fszPop')))) return;
-  if (e.relatedTarget && e.relatedTarget.matches && e.relatedTarget.matches(SEL_IN) && e.relatedTarget.closest('#inspector') && selActive()) return;
+$('#canvas').addEventListener('blur', e => { if (!(editing && e.target === editing && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('#textBar, #mmKMenu, #fpPop, #ctxMenu, #cpalPop, #fszPop')))) return;
+  if (e.relatedTarget && e.relatedTarget.matches && e.relatedTarget.matches(SEL_IN + ', .tcol .hexin') && e.relatedTarget.closest('#inspector') && selActive()) return;
   if (e.relatedTarget && e.relatedTarget.matches && e.relatedTarget.matches(PARA_IN) && e.relatedTarget.closest('#inspector')) return;  /* 12/3 문단 설정 칸(여백·간격)에 숫자를 넣는 동안도 */  /* 12/3 블럭 글자 서식을 패널 칸에서 */
   /* 11/26 포스터 조: 글 고치는 중 오른쪽 패널 단추를 누르면 blur에서 바로 끝내며 패널을 다시 그려 누른 단추가 사라짐(첫 클릭이 먹히지 않음·innerHTML 오류) → 패널 안이면 그 클릭이 끝난 뒤 끝냄 */
   const rt = e.relatedTarget; if (rt && rt.closest && rt.closest('#inspector, #sidebody')) { let tm = 0; const done = () => { document.removeEventListener('click', done, true); clearTimeout(tm); setTimeout(() => { if (editing) endEdit(); }, 0); }; document.addEventListener('click', done, true); tm = setTimeout(done, 500); return; }
@@ -1823,7 +1856,7 @@ function setTool(t) { tool = t; $$('[data-tool]').forEach(b => b.classList.toggl
 $$('[data-tool]').forEach(b => b.onclick = () => setTool(tool === b.dataset.tool ? 'select' : b.dataset.tool));
 
 document.addEventListener('keydown', e => {
-  if (editing) { if (e.key === 'Escape' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); endEdit(); } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.code === 'KeyA' && !e.isComposing) { e.preventDefault(); const r = document.createRange(); r.selectNodeContents(editing); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); }  /* 글 고치기 중 ⌘A·Ctrl+A = 이 글 상자 전체 (환경에 따라 페이지 전체가 잡히거나 안 잡히던 것) */ return; }
+  if (editing) { if (e.key === 'Escape' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); endEdit(); } else if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.code === 'KeyZ' || e.code === 'KeyY') && !e.isComposing && !(e.target.closest && e.target.closest('input:not([type=range]),textarea'))) { e.preventDefault(); edStep(e.code === 'KeyY' || e.shiftKey ? 1 : -1); } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.code === 'KeyA' && !e.isComposing && !(e.target.closest && e.target.closest('input,textarea,select'))) { e.preventDefault(); const r = document.createRange(); r.selectNodeContents(editing); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); }  /* 글 고치기 중 ⌘A·Ctrl+A = 이 글 상자 전체 (환경에 따라 페이지 전체가 잡히거나 안 잡히던 것) */ return; }
   if (imgPan && (e.key === 'Escape' || (e.key === 'Enter' && !e.isComposing))) { e.preventDefault(); endImgPan(); return; }
   { const tIn = e.target.matches && e.target.matches('input,textarea,select'), nonText = tIn && e.target.matches('input[type=range],input[type=checkbox],input[type=radio],input[type=color],select'), undoKey = (e.ctrlKey || e.metaKey) && !e.altKey && (e.code === 'KeyZ' || e.code === 'KeyY'); if ((tIn && !(nonText && undoKey)) || popupOpen()) return; }
   const mod = e.ctrlKey || e.metaKey;
@@ -8294,8 +8327,10 @@ const F = (label, k, v, o = {}) => {
   return `<label class="f"><span>${label}</span><input data-k="${k}" type="${o.type || 'text'}" value="${esc(val)}" ${o.step ? `step="${o.step}"` : ''} ${o.min != null ? `min="${o.min}" max="${o.max}"` : ''}></label>`;
 };
 // 빠른 색 줄: 나라차 브랜드 색을 앞에, 그다음 기본 색
-const swList = () => { try { return [...new Set(brandColors().concat(SWATCH).map(c => c.toUpperCase()))].slice(0, Math.max(SWATCH.length, 10)); } catch (e) { return SWATCH; } };
-const sw = (k, cur_) => `<div class="swrow">${swList().map(c => `<button type="button" class="swb ${String(cur_ || '').toUpperCase() === c ? 'on' : ''}" data-set="${k}:${c}" style="background:${c}" title="${c}"></button>`).join('')}</div>`;
+/* 12/21 디자인 검토: 거의 같은 색은 빼고 10×2 — 1줄 나라차 색·무채색, 2줄 색깔 차례 */
+const SW20 = ['#3F3F46', '#A1A1AA', '#D4D4D8', '#F4F4F5', '#E0564B', '#F97316', '#FFD34D', '#FFE89A', '#4C8A2B', '#2F5D3A', '#14B8A6', '#0EA5E9', '#2F5BEA', '#7C3AED', '#DB2777', '#8B5A2B', '#FECDD3', '#BAE6FD', '#BBF7D0', '#DDD6FE'];
+function swList() { const out = [], far = (a, b) => { const n = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)), p = n(a), q = n(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); }; let B = []; try { B = brandColors(); } catch (e) {} B.filter(c => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 12).forEach(c => { c = c.toUpperCase(); if (!out.includes(c)) out.push(c); }); SW20.forEach(c => { if (out.length < 20 && out.every(o => far(o, c) > 20)) out.push(c); }); return out; }
+const sw = (k, cur_) => `<div class="swrow s20">${swList().map(c => `<button type="button" class="swb ${String(cur_ || '').toUpperCase() === c ? 'on' : ''}" data-set="${k}:${c}" style="background:${c}" title="${c}"></button>`).join('')}</div>`;
 // 글꼴에 실제로 있는 굵기 (모르면 400·700)
 function fontWeights(fam) { const f = allFonts().find(x => x.family === fam); return (f && f.weights && f.weights.length) ? f.weights : [400, 700]; }
 function nearestWeight(fam, w) { const have = fontWeights(fam); return have.reduce((a, b) => Math.abs(b - w) < Math.abs(a - w) ? b : a, have[0]); }
@@ -8649,7 +8684,7 @@ function renderInspector() { renderInspector0(); fxiMount(); sndMount(); inMount
 function renderInspector0() {
   if (newsMode) { renderNewsInspector(); return; }
   const ins = $('#inspector'); const els = selEls(); ins.onclick = null;
-  { const one = els.length === 1 ? els[0] : null, id = one ? one.id : ''; if (id !== itabLastId) { itabLastId = id; if (one && one.type === 'text') itabSel = '글자'; } }  /* 12/3 팀장님: 글 상자를 누르면 「글자」 탭으로 바로 */
+  { const one = els.length === 1 ? els[0] : null, id = one ? one.id : els.length > 1 ? sel.join(',') : ''; if (id !== itabLastId) { itabLastId = id; if (one && one.type === 'text') itabSel = '글자'; else if (els.length > 1) itabSel = ''; } }  /* 12/3 팀장님: 글 상자를 누르면 「글자」 탭으로 바로 */
   if (!els.length) {
     const pg = page();
     ins.innerHTML = `<h2>${pgLabelNo(cur)} <button class="sizechip" id="inspSize" title="캔버스 크기 바꾸기 (내용 맞추기)">${docSizeLabel()} ✎</button></h2>
@@ -8669,15 +8704,7 @@ function renderInspector0() {
     return;
   }
   if (els.length > 1) {
-    const grouped = els.some(e => e.group); const texts = els.filter(e => e.type === 'text');
-    ins.innerHTML = `<h2>${els.length}개 선택${grouped ? ' <small>그룹</small>' : ''}</h2><div class="row"><button class="btn sm" id="mGroup">${grouped ? '그룹 해제' : '그룹으로 묶기'}</button><button class="btn sm" id="mLock">모두 잠금</button><button class="btn sm" id="mUnlock">잠금 해제</button></div>
-    ${els.filter(x => x.type === 'image' && !x.locked).length >= 2 ? `<div class="row" style="margin-top:6px"><button class="btn sm primary" id="mArrange" title="사진을 쪽 안에 크기까지 맞춰 배치 — 격자·모자이크·한 줄·강조형 (오른쪽 단추 메뉴에도 있음)">사진 쪽에 맞춰 배치…</button></div>` : ''}
-    <h3>묶음 위치·크기 <small>mm</small></h3><div class="grid4">${(() => { const U9 = unionBox(els), bx = U9.x, by = U9.y, bw = U9.w, bh = U9.h; return F('X', 'grp.x', r1(bx), { type: 'number', step: 0.5 }) + F('Y', 'grp.y', r1(by), { type: 'number', step: 0.5 }) + F('너비', 'grp.w', r1(bw), { type: 'number', step: 0.5 }) + F('높이', 'grp.h', r1(bh), { type: 'number', step: 0.5 }); })()}</div>
-    ${F('투명도', 'multi.opacity', els[0].opacity == null ? 1 : els[0].opacity, { type: 'slider', min: 0, max: 1, step: 0.01, pct: true, def: 1 })}
-    ${texts.length ? `<h3>글자 ${texts.length}개 한꺼번에</h3><div class="row"><label class="f" style="flex:1;margin:0"><span>글꼴</span>${fontPicker('font', texts[0].font)}</label></div><div class="grid2">${F('크기(pt)', 'multi.size', texts.every(t => t.size === texts[0].size) ? texts[0].size : '', { type: 'number', step: 0.5 })}${texts.every(t => t.size === texts[0].size) ? '' : '<p class="hint" style="margin:-4px 0 6px">크기가 서로 다릅니다 — 숫자를 넣으면 모두 그 크기로(부분 서식도 같은 비율)</p>'}${F('색', 'multi.color', texts[0].color, { type: 'color' })}</div>` : ''}
-    <p class="hint">도구 막대의 정렬·간격 균등 버튼으로 맞추고, 끌어서 함께 옮깁니다.</p>`;
-    ins.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.fp) { openFontPop(b); return; } if (b.id === 'mGroup') toggleGroup(); if (b.id === 'mArrange') { openArrange(); return; } if (b.id === 'mLock') { els.forEach(x => x.locked = true); commit(); renderOverlay(); } if (b.id === 'mUnlock') { els.forEach(x => x.locked = false); commit(); renderOverlay(); } };
-    return;
+    ins.innerHTML = multiHTML(els); ins.onclick = multiClick; return;
   }
   const el = els[0];
   let h = el.type === 'text' ? `<h2 class="phead"><span>스타일 프리셋</span><button class="btn sm icon" id="presetFold" title="스타일 프리셋 ${presetsOpen() ? '접기' : '펴기'}">${presetsOpen() ? '▴' : '▾'}</button></h2>` : `<h2>${esc(elName(el))}</h2>`;
@@ -8687,14 +8714,14 @@ function renderInspector0() {
   const shadowBlock = (pfx) => `<details class="fx" ${el.shadow ? 'open' : ''}><summary>${F('그림자', 'shadow', el.shadow, { type: 'check' })}</summary>${F('위치 — 점을 끌어 조정', 'shX,shY', [el.shX == null ? 0.6 : el.shX, el.shY == null ? 0.7 : el.shY], { type: 'xy', range: 4, step: 0.1, presets: [['아래', 0, 1], ['오른쪽 아래', 0.8, 0.8], ['왼쪽 아래', -0.8, 0.8], ['위', 0, -1], ['가운데(번짐만)', 0, 0]] })}
     ${F('번짐', 'shB', el.shB == null ? 0.5 : el.shB, { type: 'slider', min: 0, max: 6, step: 0.1, unit: 'mm', def: 0.5 })}${F('진하기', 'shA', el.shA == null ? 0.3 : el.shA, { type: 'slider', min: 0, max: 1, step: 0.01, pct: true, def: 0.3 })}
     ${F('그림자 색', 'shC', el.shC || '#000000', { type: 'color' })}<div class="pk-lb">빠른 설정</div><div class="pk sm">${[['부드럽게', 0.4, 0.8, 2.2, 0.22], ['또렷하게', 0.6, 0.7, 0.2, 0.45], ['강하게', 1.2, 1.4, 0.6, 0.6], ['떠 있게', 0, 2.2, 3.5, 0.3]].map(([t, x, y, b, a]) => `<button type="button" class="pk-b" data-shq="${x},${y},${b},${a}" title="${t}"><span class="pk-ic"><span class="pk-shd" style="box-shadow:${x * 2.2}px ${y * 2.2}px ${b * 2.4}px rgba(0,0,0,${Math.min(0.9, a * 1.4)})"></span></span><span class="pk-t">${t}</span></button>`).join('')}</div></details>`;
-  const fillBlock = `${vpick('fillType', el.fillType || 'solid', [['solid', '<span class="pk-sw2" style="background:#2f6fe4"></span>', '단색'], ['gradient', '<span class="pk-sw2" style="background:linear-gradient(90deg,#2f5bea,#e0564b)"></span>', '그라데이션']])}${(el.fillType || 'solid') === 'gradient' ? `<div class="grid3">${F('시작 색', 'g1', el.g1 || '#2f5bea', { type: 'color' })}${F('끝 색', 'g2', el.g2 || '#e0564b', { type: 'color' })}</div>${F('방향', 'gAngle', el.gAngle == null ? 90 : el.gAngle, { type: 'angle', def: 90 })}${el.type === 'shape' || el.type === 'path' ? `<div class="pk-lb">그라데이션 모양</div>${vpick('gKind', el.gKind || 'linear', [['linear', `<span class="pk-sw2" style="background:linear-gradient(${el.gAngle == null ? 90 : el.gAngle}deg,${el.g1 || '#2f5bea'},${el.g2 || '#e0564b'})"></span>`, '직선'], ['radial', `<span class="pk-sw2" style="background:radial-gradient(circle,${el.g1 || '#2f5bea'},${el.g2 || '#e0564b'})"></span>`, '원형']])}` : ''}` : ''}`;
+  const fillBlock = `${vpick('fillType', el.fillType || 'solid', [['solid', '<span class="pk-sw2" style="background:#2f6fe4"></span>', '단색'], ['gradient', '<span class="pk-sw2" style="background:linear-gradient(90deg,#2f5bea,#e0564b)"></span>', '그라데이션']])}${(el.fillType || 'solid') === 'gradient' ? `<div class="grid2">${F('시작 색', 'g1', el.g1 || '#2f5bea', { type: 'color' })}${F('끝 색', 'g2', el.g2 || '#e0564b', { type: 'color' })}</div>${F('방향', 'gDir', gDirOf(el), { type: 'angle', def: 90 })}${el.type === 'shape' || el.type === 'path' ? `<div class="pk-lb">그라데이션 모양</div>${vpick('gKind', el.gKind || 'linear', [['linear', `<span class="pk-sw2" style="background:${gCss(el)}"></span>`, '직선'], ['radial', `<span class="pk-sw2" style="background:radial-gradient(circle,${el.g1 || '#2f5bea'},${el.g2 || '#e0564b'})"></span>`, '원형']])}` : ''}` : ''}`;
   if (el.type === 'text') {
     h += `<div class="tstyles sm" id="presetGrid" ${presetsOpen() ? '' : 'hidden'}>${FX.TEXT_PRESETS.map(p => `<button data-preset="${p.id}" class="tsb"><span style="${FX.textStyle(Object.assign({}, TEXT_DEF, { font: 'Jua', size: 13, weight: 800, align: 'center' }, p.st))}">${esc(p.name)}</span></button>`).join('')}</div>
     ${doc.cert || doc.att ? '' : mmPanelHTML(el)}<h3>글자</h3><div class="selnote"><span>✂ <b>블럭 씌운 글자에만</b> 적용 중 — 글꼴·크기·굵기·B I U S·자간·색·정렬</span><button type="button" class="btn sm" data-selall title="글 고치기를 끝내고 글 상자 전체에 적용">상자 전체로</button></div>${psHTML(el)}${el.html && el.htmlFor === el.text ? `<label class="f"><span>내용 <small>부분 서식이 있어 캔버스에서 두 번 눌러 고칩니다</small></span><textarea rows="3" readonly>${esc(el.text)}</textarea></label><button class="btn sm" data-set="html:">부분 서식 지우고 여기서 편집</button>` : F('내용', 'text', el.text, { type: 'textarea', rows: 3 })}
     <div class="row"><label class="f" style="flex:1;margin:0"><span>글꼴</span>${fontPicker('font', el.font)}</label><button class="btn sm" id="fontBrowse" style="margin-top:17px">둘러보기</button></div>
     <div class="fsz"><span>글자 크기</span><div class="fszc"><button type="button" data-fsz="-1" title="작게 (Ctrl+Shift+,)">−</button><input class="num" id="fszIn" data-k="size" type="number" step="0.5" min="1" value="${el.size}" title="크기를 직접 입력 (제한 없음)"><button type="button" class="fszdd" data-fszdd title="자주 쓰는 크기">▾</button><button type="button" data-fsz="1" title="크게 (Ctrl+Shift+.)">+</button><em>pt</em></div></div>
     <div class="tfmt"><button type="button" data-tfi="bold" class="${fmtOn(el, 'bold') ? 'on' : ''}" title="굵게 (Ctrl+B)"><b>B</b></button><button type="button" data-tfi="italic" class="${el.italic ? 'on' : ''}" title="기울임 (Ctrl+I)"><i>I</i></button><button type="button" data-tfi="underline" class="${el.underline ? 'on' : ''}" title="밑줄 (Ctrl+U)"><u>U</u></button><button type="button" data-tfi="strike" class="${el.strike ? 'on' : ''}" title="취소선"><s>S</s></button><button type="button" data-tfi2="upper" class="${el.upper ? 'on' : ''}" title="영문 대문자">AA</button><button type="button" data-tfi2="vertical" class="${el.vertical ? 'on' : ''}" title="세로쓰기">세로</button>
-    </div><div class="tfsel"><span title="블럭 씌운 글자에만 쓰는 서식">고른 글자</span><button type="button" data-tfs="sup" title="위 첨자 (예: m², 1ˢᵗ)">x²</button><button type="button" data-tfs="sub" title="아래 첨자 (예: H₂O)">x₂</button><button type="button" data-tfs="emph" class="tfem" title="강조점 (드러냄표) — 고른 글자 위에 점">강조점</button><span class="tfhl" title="형광펜 — 고른 글자 뒤에 색 칠하기">${HL_COLORS.map(([c, t]) => `<button type="button" data-hl="${c}" style="background:${c}" title="형광펜 ${t}"></button>`).join('')}<button type="button" data-hl="" class="hlx" title="형광펜 지우기">✕</button></span></div><div class="pk-lb">굵기 <small>이 글꼴에 있는 굵기만</small></div>${(() => { const have = fontWeights(el.font), NM = { 100: '아주 가늘게', 200: '더 가늘게', 300: '가늘게', 400: '보통', 500: '중간', 600: '약간 굵게', 700: '굵게', 800: '아주 굵게', 900: '최대' }; return vpick('weight', Number(el.weight) || 400, [100, 200, 300, 400, 500, 600, 700, 800, 900].filter(a => have.includes(a) || String(a) === String(el.weight)).map(a => [a, `<b class="pk-wt${have.includes(a) ? '' : ' fake'}" style="font-family:'${esc(el.font)}';font-weight:${a}">가</b>`, '', NM[a] + (have.includes(a) ? '' : ' (가짜 굵게 — 이 글꼴엔 없는 굵기)')]), 'sm'); })()}
+    </div>${txColorHTML(el)}<div class="tfsel"><span title="블럭 씌운 글자에만 쓰는 서식">고른 글자</span><button type="button" data-tfs="sup" title="위 첨자 (예: m², 1ˢᵗ)">x²</button><button type="button" data-tfs="sub" title="아래 첨자 (예: H₂O)">x₂</button><button type="button" data-tfs="emph" class="tfem" title="강조점 (드러냄표) — 고른 글자 위에 점">강조점</button><span class="tfhl" title="형광펜 — 고른 글자 뒤에 색 칠하기">${HL_COLORS.map(([c, t]) => `<button type="button" data-hl="${c}" style="background:${c}" title="형광펜 ${t}"></button>`).join('')}<button type="button" data-hl="" class="hlx" title="형광펜 지우기">✕</button></span></div><div class="pk-lb">굵기 <small>이 글꼴에 있는 굵기만</small></div>${(() => { const have = fontWeights(el.font), NM = { 100: '아주 가늘게', 200: '더 가늘게', 300: '가늘게', 400: '보통', 500: '중간', 600: '약간 굵게', 700: '굵게', 800: '아주 굵게', 900: '최대' }; return vpick('weight', Number(el.weight) || 400, [100, 200, 300, 400, 500, 600, 700, 800, 900].filter(a => have.includes(a) || String(a) === String(el.weight)).map(a => [a, `<b class="pk-wt${have.includes(a) ? '' : ' fake'}" style="font-family:'${esc(el.font)}';font-weight:${a}">가</b>`, '', NM[a] + (have.includes(a) ? '' : ' (가짜 굵게 — 이 글꼴엔 없는 굵기)')]), 'sm'); })()}
     <p class="hint" style="margin:2px 0 8px">글자를 두 번 눌러 고치면서 일부만 끌어 고르면 <b>고른 글자에만</b> 적용됩니다(떠 있는 글자 막대와 여기 모두 같음).</p>
     <div class="grid2">${F('자간', 'ls', el.ls, { type: 'slider', min: -0.2, max: 1, step: 0.01, unit: 'em', def: 0 })}${F('장평', 'sx', el.sx || 100, { type: 'slider', min: 50, max: 200, step: 1, unit: '%', def: 100 })}</div>
     <div class="tfq"><span>장평</span>${[[80, '80%'], [90, '90%'], [95, '95%'], [100, '100%'], [110, '110%']].map(([v, t]) => `<button type="button" data-set="sx:${v}" class="${Math.round(el.sx || 100) === v ? 'on' : ''}" title="글자 폭 ${t}${v < 100 ? ' — 좁게 (제목·표에 많이 씀)' : v > 100 ? ' — 넓게' : ' — 원래대로'}">${t}</button>`).join('')}</div>
@@ -8718,9 +8745,7 @@ function renderInspector0() {
     <p class="hint" style="margin:2px 0 8px"><b>문단마다 다르게</b>: 글자를 두 번 눌러 고치면서 바꿀 문단에 커서를 두고(여러 문단은 드래그) 위 설정을 누르면 그 문단에만 적용됩니다. 글 상자만 고른 채 바꾸면 모든 문단에. Enter로 만든 새 문단은 앞 문단 설정을 이어받습니다. 첫 글자 크게는 상자 전체 설정이고 고치는 동안 잠시 숨습니다.</p>
     ${tboxHTML(el)}
     ${F('혼합 모드', 'blend', el.blend || 'normal', { type: 'select', options: [['normal', '보통'], ['multiply', '곱하기'], ['screen', '스크린'], ['overlay', '오버레이'], ['difference', '차이']] })}
-    <h3>채우기</h3>${fillBlock}${(el.fillType || 'solid') === 'solid' ? `${F('글자 색', 'color', el.color, { type: 'color' })}${sw('color', el.color)}` : ''}
     <h3>효과 <small>포토샵 레이어 스타일</small></h3>
-    <details class="fx" ${el.strokeW > 0 ? 'open' : ''}><summary><span class="chk">외곽선</span></summary>${F('두께', 'strokeW', el.strokeW, { type: 'slider', min: 0, max: 12, step: 0.25, unit: 'pt', def: 0 })}${F('색', 'strokeC', el.strokeC, { type: 'color' })}${sw('strokeC', el.strokeC)}</details>
     ${shadowBlock()}
     <details class="fx" ${el.glow ? 'open' : ''}><summary>${F('광선 (글로우)', 'glow', el.glow, { type: 'check' })}</summary>${F('번짐', 'glowB', el.glowB == null ? 1.2 : el.glowB, { type: 'slider', min: 0, max: 10, step: 0.1, unit: 'mm', def: 1.2 })}${F('색', 'glowC', el.glowC || '#ffd34d', { type: 'color' })}</details>
     <details class="fx" ${el.d3 > 0 ? 'open' : ''}><summary><span class="chk">3D 입체·긴 그림자</span></summary>${F('깊이 (단수)', 'd3', el.d3 || 0, { type: 'slider', min: 0, max: 30, step: 1, def: 0 })}${F('방향 — 점을 끌어 조정', 'd3X,d3Y', [el.d3X == null ? 0.3 : el.d3X, el.d3Y == null ? 0.3 : el.d3Y], { type: 'xy', range: 1, step: 0.05, presets: [['오른쪽 아래', 0.3, 0.3], ['아래', 0, 0.4], ['왼쪽 아래', -0.3, 0.3], ['오른쪽', 0.4, 0]] })}${F('색', 'd3C', el.d3C || '#1e2b5a', { type: 'color' })}</details>
@@ -8754,7 +8779,7 @@ function renderInspector0() {
     ${el.kind === 'arrow' ? `<div class="grid2">${F('머리 길이', 'headL', el.headL == null ? 0.4 : el.headL, { type: 'slider', min: 0.1, max: 0.9, step: 0.01, pct: true, def: 0.4 })}${F('몸통 굵기', 'headW', el.headW == null ? 0.5 : el.headW, { type: 'slider', min: 0.1, max: 1, step: 0.01, pct: true, def: 0.5 })}</div>` : ''}
     ${el.kind === 'rect' ? F('모서리', 'radius', el.radius, { type: 'slider', min: 0, max: Math.max(5, Math.round(Math.min(el.w, el.h) / 2)), step: 0.5, unit: 'mm', def: 0 }) : ''}
     ${el.kind === 'line' ? `<div class="pk-lb">화살표</div><div class="pk sm">${[[0, 0, '화살표 없음'], [0, 1, '끝에 화살표'], [1, 0, '시작에 화살표'], [1, 1, '양쪽 화살표']].map(([a0, e0, t]) => { const on = !!el.arrowStart === !!a0 && !!el.arrowEnd === !!e0; return `<button type="button" class="pk-b${on ? ' on' : ''}" data-arw="${a0}${e0}" title="${t}" aria-pressed="${on}"><span class="pk-ic">${VIC.arrow(a0, e0)}</span></button>`; }).join('')}</div>` : `<h3>채우기</h3>${fillBlock}${(el.fillType || 'solid') === 'solid' ? `${F('채우기 색', 'fill', el.fill || '#000000', { type: 'color' })}${sw('fill', el.fill)}<button class="btn sm" data-set="fill:">채우기 없음</button>` : ''}`}
-    <h3>선</h3>${F('두께', 'strokeW', el.strokeW || 0, { type: 'slider', min: 0, max: 8, step: 0.1, unit: 'mm', def: 0 })}<div class="grid2">${F('선 색', 'stroke', el.stroke || (el.kind === 'line' ? el.fill : '#000000'), { type: 'color' })}</div><div class="pk-lb">선 무늬</div>${vpick('dash', el.dash || '', [['', VIC.dash(''), '', '실선'], ['3 2', VIC.dash('3 2'), '', '긴 점선'], ['1.5 1.5', VIC.dash('1.5 1.5'), '', '점선'], ['0.1 2', VIC.dash('0.1 2'), '', '점점선 (둥근 끝이면 동그란 점)'], ['6 2 1.5 2', VIC.dash('6 2 1.5 2'), '', '쇄선']], 'sm')}<div class="pk-lb">선 끝</div>${vpick('cap', el.cap || 'butt', [['butt', VIC.cap('butt'), '', '각지게 — 선이 끝점에서 딱 끝남'], ['round', VIC.cap('round'), '', '둥글게'], ['square', VIC.cap('square'), '', '네모 — 끝점보다 조금 더 나감']], 'sm')}${el.kind !== 'line' ? '<button class="btn sm" data-set="stroke:">선 없음</button>' : ''}
+    <h3>선</h3>${F('굵기', 'strokeW', el.strokeW || 0, { type: 'slider', min: 0, max: 8, step: 0.1, unit: 'mm', def: 0 })}<div class="grid2">${F('선 색', 'stroke', el.stroke || (el.kind === 'line' ? el.fill : '#000000'), { type: 'color' })}</div><div class="pk-lb">선 무늬</div>${vpick('dash', el.dash || '', [['', VIC.dash(''), '', '실선'], ['3 2', VIC.dash('3 2'), '', '긴 점선'], ['1.5 1.5', VIC.dash('1.5 1.5'), '', '점선'], ['0.1 2', VIC.dash('0.1 2'), '', '점점선 (둥근 끝이면 동그란 점)'], ['6 2 1.5 2', VIC.dash('6 2 1.5 2'), '', '쇄선']], 'sm')}<div class="pk-lb">선 끝</div>${vpick('cap', el.cap || 'butt', [['butt', VIC.cap('butt'), '', '각지게 — 선이 끝점에서 딱 끝남'], ['round', VIC.cap('round'), '', '둥글게'], ['square', VIC.cap('square'), '', '네모 — 끝점보다 조금 더 나감']], 'sm')}${el.kind !== 'line' ? '<button class="btn sm" data-set="stroke:">선 없음</button>' : ''}
     ${shadowBlock()}${canWrap(el) ? `<h3>글 배치 <small>글 상자와 겹칠 때</small></h3>${vpick('wrap', el.wrap || 'none', WRAP_OPTS.map(([k, t, tip]) => [k, wrapPic(k), t, k === 'tight' ? (el.kind === 'ellipse' ? '빽빽하게 — 원 모양을 따라 글이 둥글게 비킴' : '빽빽하게 — 이 도형은 상자 둘레로 비킴 (원·타원은 둥글게)') : tip]), 'sm wraps')}${WRAPS.includes(el.wrap) ? F('글과 간격', 'wrapGap', el.wrapGap == null ? 2 : el.wrapGap, { type: 'slider', min: 0, max: 10, step: 0.5, unit: 'mm', def: 2 }) : ''}` : ''}` + geo;
   } else if (el.type === 'video') {
     const full = Number(el.dur || el.tout || 0), m = (doc.media || {})[String(el.src).slice(2)];
@@ -8768,10 +8793,10 @@ function renderInspector0() {
     <details class="fx" ${el.fx && Object.keys(el.fx).length ? 'open' : ''}><summary><span class="chk">색 보정 (밝기·대비·채도)</span></summary><div class="tstyles sm">${FX.IMG_PRESETS.map(([id, n]) => `<button class="tsb" data-imgpreset="${id}"><span>${n}</span></button>`).join('')}</div><div class="grid2 sls">${F('밝기', 'fx.bri', (el.fx || {}).bri == null ? 100 : el.fx.bri, { type: 'slider', min: 20, max: 200, step: 1, unit: '%', def: 100 })}${F('대비', 'fx.con', (el.fx || {}).con == null ? 100 : el.fx.con, { type: 'slider', min: 20, max: 200, step: 1, unit: '%', def: 100 })}${F('채도', 'fx.sat', (el.fx || {}).sat == null ? 100 : el.fx.sat, { type: 'slider', min: 0, max: 250, step: 1, unit: '%', def: 100 })}${F('색조', 'fx.hue', (el.fx || {}).hue || 0, { type: 'slider', min: 0, max: 360, step: 1, unit: '°', def: 0 })}</div></details>` + geo;
   } else if (el.type === 'path' && el.d) {
     h += `<h3>벡터 모양</h3>${fillBlock}${(el.fillType || 'solid') === 'solid' ? `${F('채우기 색', 'fill', el.fill || '#FFE89A', { type: 'color' })}<button class="btn sm" data-set="fill:">채우기 없음</button>` : el.fillType === 'raw' ? '<p class="hint" style="margin:2px 0 8px">원래 그라데이션을 쓰고 있습니다. 단색·그라데이션을 고르면 바뀝니다.</p>' : ''}
-    <div class="grid2">${F('선 색', 'stroke', el.stroke || '#000000', { type: 'color' })}${F('선 두께', 'strokeW', el.strokeW || 0, { type: 'slider', min: 0, max: 8, step: 0.1, unit: 'mm', def: 0 })}</div>
+    <div class="grid2">${F('선 색', 'stroke', el.stroke || '#000000', { type: 'color' })}${F('선 굵기', 'strokeW', el.strokeW || 0, { type: 'slider', min: 0, max: 8, step: 0.1, unit: 'mm', def: 0 })}</div>
     ${shadowBlock()}<p class="hint">소식지 등에서 가져온 벡터 모양입니다. 크게 인쇄해도 선명하며, 크기를 바꾸면 모양이 함께 늘어납니다.</p>` + geo;
   } else if (el.type === 'path') {
-    h += `<h3>펜 선</h3>${F('두께', 'strokeW', el.strokeW == null ? 0.8 : el.strokeW, { type: 'slider', min: 0.1, max: 8, step: 0.1, unit: 'mm', def: 0.8 })}<div class="grid2">${F('선 색', 'stroke', el.stroke || '#000000', { type: 'color' })}${F('점선', 'dash', el.dash || '', { type: 'select', options: [['', '실선'], ['3 2', '긴 점선'], ['1.5 1.5', '점선'], ['0.1 2', '점점선']] })}</div>
+    h += `<h3>펜 선</h3>${F('굵기', 'strokeW', el.strokeW == null ? 0.8 : el.strokeW, { type: 'slider', min: 0.1, max: 8, step: 0.1, unit: 'mm', def: 0.8 })}<div class="grid2">${F('선 색', 'stroke', el.stroke || '#000000', { type: 'color' })}${F('점선', 'dash', el.dash || '', { type: 'select', options: [['', '실선'], ['3 2', '긴 점선'], ['1.5 1.5', '점선'], ['0.1 2', '점점선']] })}</div>
     <div class="grid3">${F('부드럽게', 'smooth', el.smooth !== false, { type: 'check' })}${F('닫힌 모양', 'closed', el.closed, { type: 'check' })}${F('선 끝', 'cap', el.cap || 'round', { type: 'select', options: [['round', '둥글게'], ['butt', '각지게'], ['square', '네모']] })}</div>
     ${el.closed ? `<h3>채우기</h3>${fillBlock}${(el.fillType || 'solid') === 'solid' ? `${F('채우기 색', 'fill', el.fill || '#FFE89A', { type: 'color' })}<button class="btn sm" data-set="fill:">채우기 없음</button>` : ''}` : ''}
     ${shadowBlock()}<p class="hint">점 ${(el.pts || []).length}개. 크기를 바꾸면 선도 함께 늘어납니다. 다시 그리려면 P 키로 펜을 켜세요.</p>` + geo;
@@ -8862,7 +8887,8 @@ function renderInspector0() {
     if (b.dataset.setv != null && editing && /^align:/.test(b.dataset.setv)) { const s0 = getSelection(); if (s0.rangeCount && !s0.isCollapsed && editing.contains(s0.anchorNode)) { let v = 'left'; try { v = JSON.parse(b.dataset.setv.slice(6)); } catch (er) {} alignSel(v); toast('고른 줄만 정렬했습니다 — 상자 전체는 글자를 고르지 않고 누르세요'); return; } }  /* 12/3 팀장님: 블럭 씌운 줄만 */
     if (b.dataset.setv != null) { const i = b.dataset.setv.indexOf(':'), k = b.dataset.setv.slice(0, i); let v; try { v = JSON.parse(b.dataset.setv.slice(i + 1)); } catch (er) { v = b.dataset.setv.slice(i + 1); } if (k === 'wrap') { setImgWrap(selEls().filter(x => canWrap(x) && !x.locked), v); return; } selEls().filter(x => x.type === el.type).forEach(x => { if (k === 'speed') delete x.spc; setK(x, k, v); }); if (k === 'speed' && el.type === 'video' && page() && page().vdur) { const was = page().vdur, nd = Math.max(0.5, Math.round(((Number(el.tout || el.dur || 0) - Number(el.tin || 0)) / Math.max(0.1, Number(v) || 1) + (el.anim ? Number(el.anim.d || 0) : 0)) * 10) / 10); if (Math.abs(nd - was) > 0.05) { page().vdur = nd; toast(`속도 ${v}배 — 장면 길이를 ${was}초 → ${nd}초로 맞췄습니다 (파이널컷처럼)${Number(v) !== 1 ? ' · 속도를 바꾼 동영상의 원래 소리는 빠집니다' : ''}`); } }  /* 11/26 영상 조: 속도만 바뀌고 장면 길이는 그대로라 뒤가 멈춘 화면이 되던 것 */ commit(); rerender(); return; } /* 그림 고르기 단추 — 같은 종류를 여럿 골랐으면 모두 */
     if (b.dataset.tb) { tblAct(el, b.dataset.tb); return; }
-    if (b.dataset.set != null) { const i = b.dataset.set.indexOf(':'); const k = b.dataset.set.slice(0, i), v = b.dataset.set.slice(i + 1); if (k === 'chartColors') el.colors = v.split(',').map(s => s.trim()); else setK(el, k, v); commit(); rerender(); return; }
+    if (b.dataset.set != null) { if (lockNo(el)) return; const i = b.dataset.set.indexOf(':'); const k = b.dataset.set.slice(0, i), v = b.dataset.set.slice(i + 1); if (k === 'chartColors') el.colors = v.split(',').map(s => s.trim()); else { if (k === 'color' && el.type === 'text') { txColor([el], v); commit(); rerender(); return; } setK(el, k, v); if ((k === 'stroke' || k === 'border') && !v) el[k === 'stroke' ? 'strokeW' : 'borderW'] = 0; else lineAuto(el, k); } commit(); rerender(); return; }
+    if (b.dataset.stw != null) { if (lockNo(el)) return; stSet(el, b.dataset.stw); commit(); rerender(); return; }
     if (b.dataset.preset) { const p = FX.TEXT_PRESETS.find(x => x.id === b.dataset.preset); Object.assign(el, p.st); if (p.id === 'plain') { el.warp = 'none'; el.vertical = false; } commit(); rerender(); return; }
     if (b.dataset.imgpreset) { const p = FX.IMG_PRESETS.find(x => x[0] === b.dataset.imgpreset); el.fx = Object.assign({}, p[2]); commit(); rerender(); return; }
     if (b.id === 'iDup') duplicate(); if (b.id === 'iDel') removeSel(); if (b.id === 'iFront') reorder('front'); if (b.id === 'iBack') reorder('back');
@@ -8958,7 +8984,11 @@ function tblAct(el, a) {
 function tblCellSet(el, k, v) { if (el.locked) return; tblNorm(el); const rg = tblRange(el); if (!rg) return; for (let i = rg.r0; i <= rg.r1; i++) for (let j = rg.c0; j <= rg.c1; j++) { const key = i + ',' + j, o = Object.assign({}, el.cs[key]); if (k === 'fs') { const f = Number(v); if (isFinite(f) && f >= 3 && f <= 200 && Math.abs(f - Number(el.size)) > 0.01) o.fs = f; else delete o.fs; } else if (v && TBL_HEX(v)) o[k] = v; else delete o[k]; if (Object.keys(o).length) el.cs[key] = o; else delete el.cs[key]; } }
 /* 지금 고른 칸들을 화면에서 표시만 (다시 그리지 않음 — 누르는 중에 화면을 바꾸면 끌기가 끊김) */
 function tblPaintSel(id) { const el = find(id), dom = $('#canvas') && $('#canvas').querySelector(`[data-id="${id}"]`); if (!el || !dom) return; const rg = tblSel && tblSel.id === id ? tblRange(el) : null; dom.querySelectorAll('td').forEach(td => { const r = +td.dataset.r, c = +td.dataset.c; td.classList.toggle('tsel', !!rg && r >= rg.r0 && r <= rg.r1 && c >= rg.c0 && c <= rg.c1); }); }
-function setK(obj, k, v) { if (obj && obj.type === 'text' && PARA_ATTR[k] && !editing) paraStrip(obj, PARA_ATTR[k]); if (obj && obj.type === 'tbl' && (k === 'tc.color' || k === 'tc.bg' || k === 'tc.fs')) { tblCellSet(obj, k.slice(3), v); return; } if (obj && obj.type === 'tbl' && (k === 'head' || k === 'tblZebra')) { if (k === 'head') obj.head = v === true || v === 'true' || v === 'on' || v === 1 ? 1 : 0; else obj.zebra = v === true || v === 'true' || v === 'on' ? (obj.zebraC || '#F3F4F7') : ''; return; } if (obj && obj.type === 'tbl' && k === 'zebra') obj.zebraC = v; if (obj && (obj.type === 'cal' || obj.type === 'mini') && /^s\./.test(k)) obj.sUser = Object.assign({}, obj.sUser, { [k.slice(2)]: 1 });  /* 달력 모양 중 사용자가 바꾼 것 — 테마·달을 바꿔도 남김 */ if (k === 'size' && obj && obj.fitText && Number(v) > 0) { obj.fitMax = Number(v); fitCache.delete(obj.id); } /* 자동 맞춤 글자: 고른 크기가 새 최대 */ const ks = k.split('.'); let a = obj; for (let i = 0; i < ks.length - 1; i++) { if (a[ks[i]] == null) a[ks[i]] = ks[i + 1].match(/^\d+$/) ? [] : {}; a = a[ks[i]]; } a[ks[ks.length - 1]] = v; }
+/* 12/21 도형 그라데이션은 그릴 때 90이 아래쪽(글자는 90이 오른쪽) — 저장 값은 그대로 두고 화면의 방향만 맞춤 */
+const gDirOf = el => ((el.gAngle == null ? 90 : Number(el.gAngle)) + (el.type === 'text' ? 0 : 90)) % 360, gDirSet = (el, a) => { el.gAngle = ((Number(a) || 0) + (el.type === 'text' ? 0 : 270)) % 360; };
+const gCss = el => `linear-gradient(${gDirOf(el)}deg,${el.g1 || '#2f5bea'},${el.g2 || '#e0564b'})`;
+const lockNo = el => { if (!el || !el.locked) return false; toast('잠긴 요소입니다 — 자물쇠를 푼 뒤 바꾸세요'); return true; };
+function setK(obj, k, v) { if (k === 'gDir') { gDirSet(obj, v); return; } if (k === 'strokeW' && obj && obj.type === 'text') { stSet(obj, v); return; } if (obj && obj.type === 'text' && PARA_ATTR[k] && !editing) paraStrip(obj, PARA_ATTR[k]); if (obj && obj.type === 'tbl' && (k === 'tc.color' || k === 'tc.bg' || k === 'tc.fs')) { tblCellSet(obj, k.slice(3), v); return; } if (obj && obj.type === 'tbl' && (k === 'head' || k === 'tblZebra')) { if (k === 'head') obj.head = v === true || v === 'true' || v === 'on' || v === 1 ? 1 : 0; else obj.zebra = v === true || v === 'true' || v === 'on' ? (obj.zebraC || '#F3F4F7') : ''; return; } if (obj && obj.type === 'tbl' && k === 'zebra') obj.zebraC = v; if (obj && (obj.type === 'cal' || obj.type === 'mini') && /^s\./.test(k)) obj.sUser = Object.assign({}, obj.sUser, { [k.slice(2)]: 1 });  /* 달력 모양 중 사용자가 바꾼 것 — 테마·달을 바꿔도 남김 */ if (k === 'size' && obj && obj.fitText && Number(v) > 0) { obj.fitMax = Number(v); fitCache.delete(obj.id); } /* 자동 맞춤 글자: 고른 크기가 새 최대 */ const ks = k.split('.'); let a = obj; for (let i = 0; i < ks.length - 1; i++) { if (a[ks[i]] == null) a[ks[i]] = ks[i + 1].match(/^\d+$/) ? [] : {}; a = a[ks[i]]; } a[ks[ks.length - 1]] = v; }
 $('#inspector').addEventListener('change', e => { const k = e.target.dataset.k; if (k === 'grp.w' || k === 'grp.h') { const ev = new Event('input', { bubbles: true }); ev.__apply = true; e.target.dispatchEvent(ev); } }, true);
 $('#inspector').addEventListener('input', e => {
   const t = e.target, k = t.dataset.k; if (!k) return;
@@ -8977,19 +9007,19 @@ $('#inspector').addEventListener('input', e => {
   }
   if (k.startsWith('multi.')) { /* 여러 글자 한꺼번에: 잠긴 요소는 건너뜀, 크기는 부분 서식 글자까지 같은 비율로, 색은 부분 색을 지우고 하나로 */
     const kk = k.slice(6); let skip = 0;
-    selEls().forEach(el => { if (el.locked) { skip++; return; } if (kk === 'opacity') { el.opacity = v; return; } if (el.type !== 'text') return;
+    selEls().forEach(el => { if (el.locked) { skip++; return; } if (mSet(el, kk, v)) return; if (el.type !== 'text') return;
       if (kk === 'size') { const n = Number(v); if (n > 0 && el.size) scaleTextBy(el, clone(el), n / el.size); }
-      else if (kk === 'color') { el.color = v; if (el.html) el.html = stripStyle(el.html, 'color'); }
       else el[kk] = v; });
     const nk = sel.join(','); if (skip && multiLockNote !== nk) { multiLockNote = nk; toast(`잠긴 요소 ${skip}개는 바꾸지 않았습니다`); }
-    renderCanvas(); return; }
+    if (kk === 'stroke' || kk === 'strokeC' || kk === 'border') mSyncW(kk); renderCanvas(); return; }
   const el = selEls()[0]; if (!el) return;
   if (['year', 'month', 'weight', 's.weekStart'].includes(k)) v = Number(v);
   if (t.dataset.ev != null) return;
   if (k === 'chartData') { el.data = v.split('\n').map(l => l.split(/[,\t]/)).filter(a => a[0] && a[0].trim()).map(a => ({ l: a[0].trim(), v: Number((a[1] || '0').trim()) || 0 })); renderCanvas(); return; }
   if (k === 'chartColors') { el.colors = v.split(',').map(s => s.trim()).filter(Boolean); renderCanvas(); return; }
   const ow = el.w, oh = el.h;
-  setK(el, k, v);
+  if (el.locked && /^(fill|stroke|strokeW|strokeC|color|border|borderW|g1|g2|gDir|gAngle)$/.test(k)) { multiLockNote = multiLockNote === sel.join(',') ? multiLockNote : ''; lockSay([el]); return; }
+  setK(el, k, v); lineAuto(el, k);
   // 너비·높이를 숫자로 바꿀 때: 비율 고정이면 다른 쪽도 함께 (그림은 기본으로 고정), 자유 곡선은 점도 함께 늘림
   if ((k === 'w' || k === 'h') && ow > 0 && oh > 0) { const lock = el.ratioLock == null ? el.type === 'image' : el.ratioLock; if (lock) { if (k === 'w') el.h = Math.round(v * oh / ow * 1000) / 1000; else el.w = Math.round(v * ow / oh * 1000) / 1000; } if (el.pts) { const fx = el.w / ow, fy = el.h / oh; el.pts = el.pts.map(q => [q[0] * fx, q[1] * fy]); } if (lock) setTimeout(() => { const o = $(`#inspector input[data-k="${k === 'w' ? 'h' : 'w'}"]`); if (o && document.activeElement !== o) o.value = r1(k === 'w' ? el.h : el.w); }, 0); }
   if (el.type === 'text' && el.html && (k === 'color' || k === 'size')) stripRich(el, k === 'color' ? 'color' : 'size');
@@ -9037,6 +9067,7 @@ $('#inspector').addEventListener('change', e => {
     if (np) { const old = page(); const oc = old.els.find(x => x.type === 'cal'), nc = np.els.find(x => x.type === 'cal'); if (oc && nc) { ['colW', 'merges'].forEach(k2 => { if (oc[k2] != null) nc[k2] = clone(oc[k2]); }); CAL.carryS(oc, nc); }
       if (old.els.some(x => x.gen)) np.els.push(...old.els.filter(x => !x.gen)); ['vdur', 'vtrans', 'vturn', 'vdir'].forEach(k2 => { if (old[k2] != null) np[k2] = old[k2]; });
       doc.pages[cur] = np; sel = []; cellSel = null; commit(); renderAll(); toastUndo(`이 쪽을 ${y}년 ${m}월 달력으로 바꿨습니다 — 달 이름·문구·일정도 ${m}월 것으로 (앞 달 일정은 되돌리기로 복구)`); return; } }
+  if (t.dataset.k && t.dataset.k.startsWith('multi.')) { commit(); mRefresh(); return; }
   if (t.dataset.k) { if (t.dataset.k === 'year' && el && (el.type === 'cal' || el.type === 'mini')) ensureHolidays(el.year); commit(); if (t.tagName === 'SELECT' || t.type === 'checkbox' || ['year', 'month', 'kind', 'warp', 'fillType'].includes(t.dataset.k)) { renderCanvas(); renderInspector(); } }
 });
 
@@ -13172,12 +13203,12 @@ document.addEventListener('click', e => { if (!e.target.closest) return; if (e.t
 /* ---- 글자 빠른 도구 막대: 글자를 고르면 캔버스 위 도구 막대에 글꼴·크기·색·굵게·정렬 (캔바·Adobe Express처럼). 속성 패널이 다시 그려질 때 함께 갱신 ---- */
 function renderQbar() {
   const q = $('#qbar'); if (!q) return; const els = selEls(), el = els.length === 1 ? els[0] : null;
-  if (!el || el.type !== 'text' || el.locked) { q.hidden = true; q.innerHTML = ''; return; }
+  if (!el || el.type !== 'text' || el.locked) { const h9 = qColsHTML(els); q.hidden = !h9; q.classList.toggle('qcols', !!h9); q.innerHTML = h9; return; } q.classList.remove('qcols');
   if (document.activeElement && document.activeElement.id === 'qSize' && !q.hidden) return; /* 크기를 입력하는 중에는 그대로 */
   const al = el.align || 'left', ic = a => `<svg class="ic" viewBox="0 0 24 24"><path d="${{ left: 'M4 6h16M4 10h10M4 14h16M4 18h10', center: 'M4 6h16M7 10h10M4 14h16M7 18h10', right: 'M4 6h16M10 10h10M4 14h16M10 18h10', justify: 'M4 6h16M4 10h16M4 14h16M4 18h16' }[a]}"/></svg>`;
   q.hidden = false;
   q.innerHTML = `${fontPicker('font', el.font)}<div class="qsz"><button type="button" class="btn icon" data-fsz="-1" title="작게">−</button><input class="num" id="qSize" type="number" step="0.5" min="1" value="${el.size}" title="글자 크기(pt)"><button type="button" class="btn icon" data-fsz="1" title="크게">+</button></div>`
-    + `<label class="qcol" title="글자 색"><span style="background:${esc(el.color || '#000')}">A</span><input type="color" id="qColor" value="${/^#[0-9a-f]{6}$/i.test(el.color) ? el.color : '#000000'}"></label>`
+    + qColBtn('text', els)
     + [['bold', '<b>B</b>', '굵게 (Ctrl+B)'], ['italic', '<i>I</i>', '기울임 (Ctrl+I)'], ['underline', '<u>U</u>', '밑줄 (Ctrl+U)']].map(([k, t, ti]) => `<button type="button" class="btn icon ${fmtOn(el, k) ? 'on' : ''}" data-qf="${k}" title="${ti}">${t}</button>`).join('')
     + `<button type="button" class="btn icon" data-qa="${{ left: 'center', center: 'right', right: 'justify', justify: 'left' }[al]}" title="글자 정렬: ${{ left: '왼쪽', center: '가운데', right: '오른쪽', justify: '양쪽' }[al]} (누르면 바뀜)">${ic(al)}</button>`
     + `<button type="button" class="btn sm" data-qp title="스타일 프리셋·효과는 오른쪽 패널에서">스타일 ▸</button>`
@@ -13189,6 +13220,7 @@ function renderQbar() {
   q.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const el = selEls()[0]; if (!el) return;
     if (b.dataset.fp) { openFontPop(b); return; }
+    if (b.dataset.qc) { openCP(b.dataset.qc === 'text' ? cpText('box') : b.dataset.qc === 'border' ? cpBorder() : cpShape(b.dataset.qc), b); return; }
     if (b.dataset.qai != null && NC.aiStudio) { NC.aiStudio.rewriteMenu(b, selEls().filter(x => x.type === 'text')); return; }
     if (b.dataset.qf) { toggleFmt(b.dataset.qf); return; }
     if (b.dataset.qa) { setK(el, 'align', b.dataset.qa); commit(); rerender(); return; }
@@ -13196,10 +13228,9 @@ function renderQbar() {
   });
   q.addEventListener('input', e => {
     const el = selEls()[0]; if (!el) return;
-    if (e.target.id === 'qColor') { setK(el, 'color', e.target.value); if (el.fillType === 'gradient') el.fillType = 'solid'; const sp = q.querySelector('.qcol span'); if (sp) sp.style.background = e.target.value; renderCanvas(); commitSoon(); }
     if (e.target.id === 'qSize') { const v = Number(e.target.value); if (v >= 1) { setK(el, 'size', v); renderCanvas(); renderOverlay(); commitSoon(); } }
   });
-  q.addEventListener('change', e => { if (e.target.id === 'qColor' || e.target.id === 'qSize') { commit(); e.target.blur(); renderInspector(); } });
+  q.addEventListener('change', e => { if (e.target.id === 'qSize') { commit(); e.target.blur(); renderInspector(); } });
   q.addEventListener('keydown', e => { if (e.target.id === 'qSize' && e.key === 'Enter') e.target.blur(); e.stopPropagation(); });
 })();
 
@@ -13214,7 +13245,7 @@ function textCtx(e) {
   const st = c => { try { return document.queryCommandState(c); } catch (x) { return false; } };
   const AL = (a, t) => `<button class="ct" data-ctx="tx-al:${a}" title="${has ? '고른 줄만' : '커서가 있는 줄만'} ${t} 정렬"><span class="wpic">${VIC.al(a)}</span><span>${t}</span></button>`;
   openCtx(e, [{ html: `<div class="ctx-h">${has ? '고른 글자' : '커서가 있는 줄'}</div>` },
-    ['tx-font', '글꼴 바꾸기…', '', !has], ['tx-color', '글자 색 · 그라데이션…', '', !has], ['tx-bold', st('bold') ? '굵게 끄기' : '굵게', 'Ctrl+B', !has], ['tx-italic', '기울임', 'Ctrl+I', !has], ['tx-underline', '밑줄', 'Ctrl+U', !has], ['tx-bigger', '글자 크게', '', !has], ['tx-smaller', '글자 작게', '', !has], ['tx-clear', '서식 지우기', '', !has],
+    ...(has ? [{ html: ctxSw('글자 색', 'tx-c', 'tx-color', '', false, cpText('sel').value()) }] : []), ['tx-font', '글꼴 바꾸기…', '', !has], ['tx-bold', st('bold') ? '굵게 끄기' : '굵게', 'Ctrl+B', !has], ['tx-italic', '기울임', 'Ctrl+I', !has], ['tx-underline', '밑줄', 'Ctrl+U', !has], ['tx-bigger', '글자 크게', '', !has], ['tx-smaller', '글자 작게', '', !has], ['tx-clear', '서식 지우기', '', !has],
     { html: `<div class="ctx-h">${has ? '고른 줄만 정렬' : '이 줄만 정렬'}</div><div class="ctgrid wr">${AL('left', '왼쪽')}${AL('center', '가운데')}${AL('right', '오른쪽')}${AL('justify', '양쪽')}</div>` }, '-',
     ['tx-cut', '잘라내기', 'Ctrl+X', !has], ['tx-copy', '복사', 'Ctrl+C', !has], ['tx-paste', '붙여넣기', 'Ctrl+V'], ['tx-all', '모두 선택', 'Ctrl+A']]);
 }
@@ -13223,55 +13254,13 @@ async function textCtxDo(a) {
   if (FMT_CMD[a]) { toggleFmt(a); return; }
   if (a === 'font') { const an = getSelection().anchorNode, n = an && (an.nodeType === 1 ? an : an.parentElement); fontPopAt('selfont', n ? getComputedStyle(n).fontFamily.split(',')[0].replace(/["']/g, '').trim() : '', ctxXY[0], ctxXY[1]); return; }
   if (a.startsWith('al:')) { alignSel(a.slice(3)); return; }
-  if (a === 'color') { openColorPop('sel', ctxXY[0], ctxXY[1]); return; }
+  if (a.startsWith('c:')) { saveSel(); cpText('sel').set(a.slice(2)); return; }
+  if (a === 'color') { saveSel(); openCP(cpText('sel'), ctxXY); return; }
   if (a === 'bigger' || a === 'smaller') { sizeSel(a === 'bigger' ? 1.2 : 1 / 1.2); return; }
   if (a === 'clear') { document.execCommand('removeFormat', false, null); editing.dispatchEvent(new Event('input', { bubbles: true })); updTextBar(); return; }
   if (a === 'cut' || a === 'copy') { document.execCommand(a); return; }
   if (a === 'all') { const r = document.createRange(); r.selectNodeContents(editing); const s = getSelection(); s.removeAllRanges(); s.addRange(r); saveSel(); return; }
   if (a === 'paste') { try { const t = await navigator.clipboard.readText(); editing.focus({ preventScroll: true }); restoreSel(); document.execCommand('insertText', false, t); } catch (e) { toast('붙여넣기는 Ctrl+V(맥은 ⌘V)로 해 주세요 — 브라우저가 메뉴에서 붙여넣기를 막았습니다'); } }
-}
-/* 12/3 팀장님 「글자 색 바꾸기 — 그라데이션도 · 블럭 씌우면 그 글자(메일머지 칸)만」: 단색(나라차 색·직접) + 그라데이션(추천·두 색·방향)
-   mode 'sel' = 고친 중 고른 글자만(글자 조각마다 span — 여러 줄이어도 줄 구조를 깨지 않음), 'box' = 고른 글 상자 전체(fillType·g1·g2·gAngle) */
-const SC_GRADS = [['#C8102E', '#1B2A4A'], ['#F5A623', '#E0564B'], ['#2F5BEA', '#7C3AED'], ['#00B4D8', '#2F5BEA'], ['#FF6FAE', '#FFB36B'], ['#22C55E', '#0EA5E9'], ['#D4AF37', '#8B5E1A'], ['#111827', '#6B7280']];
-function openColorPop(mode, x, y) {
-  closeColorPop(); if (mode === 'sel') saveSel();
-  const els = selEls().filter(e => e.type === 'text'), e0 = els[0] || {}; let g1 = e0.g1 || '#C8102E', g2 = e0.g2 || '#1B2A4A', ang = Number(e0.gAngle) || 90;
-  const pop = document.createElement('div'); pop.id = 'scPop'; pop.className = 'fmenu scpop'; pop._mode = mode;
-  const cols = [...new Set(swList().concat(['#000000', '#FFFFFF', '#4B5563', '#9CA3AF']).map(c => c.toUpperCase()))];
-  const draw = () => { pop.innerHTML = `<div class="ctx-h">${mode === 'sel' ? '고른 글자 색' : '글 상자 전체 색'}</div>
-    <div class="sc-sw">${cols.map(c => `<button type="button" data-sc="${c}" style="background:${c}" title="${c}"></button>`).join('')}<label class="sc-pick" title="직접 고르기"><input type="color" id="scPick" value="${/^#[0-9a-f]{6}$/i.test(e0.color || '') ? e0.color : '#e0564b'}"><span>＋</span></label></div>
-    <div class="ctx-h">그라데이션</div><div class="sc-gr">${SC_GRADS.map(([a, b]) => `<button type="button" data-sg="${a},${b}" style="background:linear-gradient(90deg,${a},${b})" title="${a} → ${b}"></button>`).join('')}</div>
-    <div class="sc-cus"><input type="color" id="scG1" value="${g1}" title="시작 색"><span class="sc-prev" style="background:linear-gradient(${ang}deg,${g1},${g2})"><b style="background:linear-gradient(${ang}deg,${g1},${g2});-webkit-background-clip:text;background-clip:text;color:transparent">가나다 ABC</b></span><input type="color" id="scG2" value="${g2}" title="끝 색"></div>
-    <div class="sc-ang">${[[90, '→', '왼쪽→오른쪽'], [180, '↓', '위→아래'], [135, '↘', '대각선'], [45, '↗', '대각선 위로']].map(([v, t, tip]) => `<button type="button" data-sa="${v}" class="${ang === v ? 'on' : ''}" title="${tip}">${t}</button>`).join('')}<button type="button" class="btn sm primary" data-sgo="1">이 그라데이션 넣기</button></div>
-    <button type="button" class="sc-clear" data-sc="clear">${mode === 'sel' ? '색 되돌리기 (상자 글자 색으로)' : '그라데이션 끄기 (단색으로)'}</button>`; };
-  draw(); document.body.appendChild(pop);
-  pop.style.left = Math.max(8, Math.min(x, innerWidth - pop.offsetWidth - 8)) + 'px'; pop.style.top = Math.max(8, Math.min(y, innerHeight - pop.offsetHeight - 8)) + 'px';
-  pop.addEventListener('mousedown', e => { if (!e.target.closest('input')) e.preventDefault(); });  /* 고른 글자가 풀리지 않게 */
-  const prev = () => { const p2 = pop.querySelector('.sc-prev'); if (p2) { const gg = `linear-gradient(${ang}deg,${g1},${g2})`; p2.style.background = gg; p2.firstElementChild.style.background = gg; p2.firstElementChild.style.webkitBackgroundClip = 'text'; } };
-  pop.onclick = e => { const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.sc) { paintText(mode, b.dataset.sc === 'clear' ? null : { color: b.dataset.sc }); if (b.dataset.sc === 'clear' || mode === 'box') closeColorPop(); return; }
-    if (b.dataset.sg) { [g1, g2] = b.dataset.sg.split(','); paintText(mode, { g1, g2, ang }); closeColorPop(); return; }
-    if (b.dataset.sa) { ang = Number(b.dataset.sa); pop.querySelectorAll('[data-sa]').forEach(x => x.classList.toggle('on', x === b)); prev(); return; }
-    if (b.dataset.sgo) { paintText(mode, { g1, g2, ang }); closeColorPop(); } };
-  pop.addEventListener('input', e => { if (e.target.id === 'scG1') g1 = e.target.value; if (e.target.id === 'scG2') g2 = e.target.value; prev(); });
-  pop.addEventListener('change', e => { if (e.target.id === 'scPick') paintText(mode, { color: e.target.value }); });
-  setTimeout(() => document.addEventListener('pointerdown', colorPopOff, true), 0);
-}
-function colorPopOff(e) { const p = $('#scPop'); if (p && !p.contains(e.target) && !(e.target.closest && e.target.closest('.tb-col'))) closeColorPop(); }
-function closeColorPop() { const p = $('#scPop'); document.removeEventListener('pointerdown', colorPopOff, true); if (!p) return; const back = p._mode === 'sel' && editing && document.activeElement && p.contains(document.activeElement); p.remove(); if (back) { editing.focus({ preventScroll: true }); restoreSel(); } }
-function paintText(mode, c) {
-  if (mode === 'box') { const els = selEls().filter(x => x.type === 'text' && !x.locked); if (!els.length) return; els.forEach(x => { if (c && c.g1) { x.fillType = 'gradient'; x.g1 = c.g1; x.g2 = c.g2; x.gAngle = c.ang; } else { if (x.fillType === 'gradient') delete x.fillType; if (c && c.color) x.color = c.color; } if (x.html) { x.html = stripStyle(x.html, 'color'); x.html = stripStyle(x.html, 'background-image'); x.html = stripStyle(x.html, '-webkit-background-clip'); x.html = stripStyle(x.html, 'background-clip'); } }); commit(); rerender(); return; }
-  if (!editing) return; editing.focus({ preventScroll: true }); restoreSel(); const s = getSelection();
-  if (!s.rangeCount || s.isCollapsed || !editing.contains(s.anchorNode)) { toast('색을 바꿀 글자를 먼저 드래그해 고르세요'); return; }
-  const r = s.getRangeAt(0), el = find(editing.dataset.id), tn = [], w = document.createTreeWalker(editing, NodeFilter.SHOW_TEXT);
-  while (w.nextNode()) { const n = w.currentNode; if (n.nodeValue && r.intersectsNode(n)) tn.push(n); }
-  const spans = []; tn.forEach(n => { let a = 0, b = n.nodeValue.length; if (n === r.startContainer) a = r.startOffset; if (n === r.endContainer) b = r.endOffset; if (a >= b) return; let t = n; if (b < t.nodeValue.length) t.splitText(b); if (a > 0) t = t.splitText(a);
-    const sp = document.createElement('span'); t.parentNode.insertBefore(sp, t); sp.appendChild(t);
-    if (c && c.g1) { sp.style.backgroundImage = `linear-gradient(${c.ang}deg, ${c.g1}, ${c.g2})`; sp.style.webkitBackgroundClip = 'text'; sp.style.backgroundClip = 'text'; sp.style.color = 'transparent'; }
-    else sp.style.color = c && c.color ? c.color : (el && el.fillType !== 'gradient' ? el.color : 'inherit');
-    spans.push(sp); });
-  if (!spans.length) return; const nr = document.createRange(); nr.setStartBefore(spans[0]); nr.setEndAfter(spans[spans.length - 1]); s.removeAllRanges(); s.addRange(nr); saveSel();
-  editing.dispatchEvent(new Event('input', { bubbles: true })); updTextBar();
 }
 let ctxXY = [0, 0];
 /* 빈 항목을 빼고, 줄이 겹치거나 처음·끝에 오지 않게 */
@@ -13299,10 +13288,12 @@ function ctxDo(k) {
   if (k.startsWith('vtp-')) { tplVCtxDo(k.slice(4)); return; }
   if (k.startsWith('cap-')) { capCtxDo(k.slice(4)); return; }  /* 자막 템플릿 오른쪽 버튼 */  /* 영상 템플릿 오른쪽 버튼 */  /* 템플릿 갤러리 오른쪽 버튼 */
   if (k.startsWith('tx-')) { textCtxDo(k.slice(3)); return; }
+  if (/^c[tfs]-/.test(k)) { const o = k[1] === 't' ? cpText('box') : cpShape(k[1] === 'f' ? 'fill' : 'stroke'), v = k.slice(3); if (v === 'more') openCP(o, ctxXY); else if (v === 'none') o.clear.fn(); else o.set(v); return; }
+  if (k.startsWith('cw-')) { selEls().forEach(x => { if (!x.locked) mSet(x, 'strokeW', Number(k.slice(3))); }); commit(); rerender(); return; }
   if (k.startsWith('tbx-')) { const els = selEls().filter(x => x.type === 'text' && !x.locked), a = k.slice(4); if (!els.length) return;
     if (a.startsWith('al:')) { els.forEach(x => setK(x, 'align', a.slice(3))); commit(); rerender(); return; }
     if (a === 'font') { fontPopAt('font', els[0].font, ctxXY[0], ctxXY[1]); return; }
-    if (a === 'color') { openColorPop('box', ctxXY[0], ctxXY[1]); return; }
+
     if (a === 'bold') { toggleFmt('bold'); return; }
     if (a === 'bigger' || a === 'smaller') { const f = a === 'bigger' ? 1.15 : 1 / 1.15; els.forEach(x => { setK(x, 'size', Math.max(4, Math.round(Number(x.size) * f * 2) / 2)); if (x.html) x.html = x.html.replace(/font-size:\s*([\d.]+)pt/g, (_, v) => 'font-size:' + Math.max(4, Math.round(v * f * 2) / 2) + 'pt'); }); commit(); rerender(); return; }
     if (a === 'edit') { const d = $(`#canvas [data-id="${els[0].id}"]`); if (d) d.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: ctxXY[0], clientY: ctxXY[1] })); return; }
@@ -13564,8 +13555,9 @@ function elCtx(e) {
   const tblRows = tbl ? [{ html: `<div class="ctx-h">표 · ${trg ? (tMulti ? `${trg.r1 - trg.r0 + 1}줄 × ${trg.c1 - trg.c0 + 1}칸` : `${trg.r0 + 1}줄 ${trg.c0 + 1}칸`) : ''}</div>` }, ['tb-rowUp', '위에 줄 넣기'], ['tb-rowDn', '아래에 줄 넣기'], ['tb-rowDel', '줄 빼기'], ['tb-colL', '왼쪽에 칸 넣기'], ['tb-colR', '오른쪽에 칸 넣기'], ['tb-colDel', '칸 빼기'], ['tb-merge', '칸 합치기', tMulti ? '' : '여러 칸을 먼저 고르기', !tMulti], ...(tMerged ? [['tb-split', '합친 칸 나누기']] : []), ['tb-bold', '굵게'], '-'] : [];  /* 11/26 표 칸 오른쪽 버튼 메뉴 */
   const txtEls = els.length && els.every(x => x.type === 'text') && !locked ? els : null, t0 = txtEls && txtEls[0];
   const ALT = (a, t) => `<button class="ct${t0 && (t0.align || 'left') === a ? ' on' : ''}" data-ctx="tbx-al:${a}" title="상자 글 전체 ${t} 정렬"><span class="wpic">${VIC.al(a)}</span><span>${t}</span></button>`;
-  const txtRows = txtEls ? [{ html: `<div class="ctx-h">글자 · 상자 전체</div><div class="ctgrid wr">${ALT('left', '왼쪽')}${ALT('center', '가운데')}${ALT('right', '오른쪽')}${ALT('justify', '양쪽')}</div>` }, ['tbx-font', `글꼴 바꾸기… <small style="font-family:'${esc(t0.font)}'">${esc(fontLabel(t0.font))}</small>`], ['tbx-color', '글자 색 · 그라데이션…', ''], ['tbx-bold', fmtOn(t0, 'bold') ? '굵게 끄기' : '굵게', 'Ctrl+B'], ['tbx-bigger', '글자 크게', ''], ['tbx-smaller', '글자 작게', ''], ['tbx-edit', '글 고치기 (일부 글자 서식)', 'Enter'], '-'] : [];  /* 12/3 팀장님 「박스 오른쪽 버튼에도 글꼴·정렬」 */
-  openCtx(e, [...txtRows, ...tblRows, ...arrRows, ...pageRow, ...wrapRow, ['copy', '복사', 'Ctrl+C'], ['cut', '잘라내기', 'Ctrl+X'], ['paste', '붙여넣기', 'Ctrl+V', !clip], ['dup', '복제', 'Ctrl+D'], ['del', '삭제', 'Delete'], '-', ['cstyle', '스타일 복사', 'Ctrl+Alt+C'], ['pstyle', '스타일 붙여넣기', 'Ctrl+Alt+V', !styleClip], '-',
+  const txtRows = txtEls ? [{ html: `<div class="ctx-h">글자 · 상자 전체</div><div class="ctgrid wr">${ALT('left', '왼쪽')}${ALT('center', '가운데')}${ALT('right', '오른쪽')}${ALT('justify', '양쪽')}</div>` }, ['tbx-font', `글꼴 바꾸기… <small style="font-family:'${esc(t0.font)}'">${esc(fontLabel(t0.font))}</small>`], ['tbx-bold', fmtOn(t0, 'bold') ? '굵게 끄기' : '굵게', 'Ctrl+B'], ['tbx-bigger', '글자 크게', ''], ['tbx-smaller', '글자 작게', ''], ['tbx-edit', '글 고치기 (일부 글자 서식)', 'Enter'], '-'] : [];  /* 12/3 팀장님 「박스 오른쪽 버튼에도 글꼴·정렬」 */
+  const live9 = els.filter(x => !x.locked), one9 = live9.some(canLine), colRows = [...(live9.some(x => x.type === 'text') ? [{ html: ctxSw('글자 색', 'ct', 'ct-more', '', one9, cpText('box').value()) }] : []), ...(live9.some(canFill) ? [{ html: ctxSw('채우기 색', 'cf', 'cf-more', 'cf-none', one9, cpShape('fill').value()) }] : []), ...(live9.some(canLine) ? [{ html: ctxSw('선 색', 'cs', 'cs-more', live9.some(x => canLine(x) && !lineOnly(x)) ? 'cs-none' : '', one9, cpShape('stroke').value()) + ctxW(live9) }] : [])]; if (colRows.length) colRows.push('-');  /* 12/21 팀장님: 색을 누르면 창 없이 바로 */
+  openCtx(e, [...colRows, ...txtRows, ...tblRows, ...arrRows, ...pageRow, ...wrapRow, ['copy', '복사', 'Ctrl+C'], ['cut', '잘라내기', 'Ctrl+X'], ['paste', '붙여넣기', 'Ctrl+V', !clip], ['dup', '복제', 'Ctrl+D'], ['del', '삭제', 'Delete'], '-', ['cstyle', '스타일 복사', 'Ctrl+Alt+C'], ['pstyle', '스타일 붙여넣기', 'Ctrl+Alt+V', !styleClip], '-',
     ['front', '맨 앞으로', 'Ctrl+Shift+]'], ['up', '앞으로', 'Ctrl+]'], ['down', '뒤로', 'Ctrl+['], ['back', '맨 뒤로', 'Ctrl+Shift+['], '-',
     ...(selUnitCount() >= 2 ? [['group', '그룹으로 묶기', 'Ctrl+G']] : []), ...(els.some(x => x.group) ? [['ungroup', '그룹 해제', 'Ctrl+Shift+G']] : []), ['lock', locked ? '잠금 풀기' : '잠그기', 'Ctrl+L'],
     ...(locked ? [] : [['fitpage', '쪽에 맞추기 (비율 유지)', ''], ['fillpage', img ? '쪽 꽉 채우기' : '쪽 꽉 채우기 (넘치는 곳 잘림)', '']]),
@@ -13810,17 +13802,18 @@ function docColors(pages) {
 function replaceColor(from, to, pages) {
   let n = 0; from = from.toUpperCase();
   const walk = o => { for (const k in o) { const v = o[k]; if (typeof v === 'string') { if (isHex(v) && v.toUpperCase() === from) { o[k] = to; n++; } } else if (v && typeof v === 'object') walk(v); } };
-  pages.forEach(p => { if (typeof p.bg === 'string' && isHex(p.bg) && p.bg.toUpperCase() === from) { p.bg = to; n++; } p.els.forEach(el => { if (!el.locked) walk(el); }); });
+  pages.forEach(p => { if (typeof p.bg === 'string' && isHex(p.bg) && p.bg.toUpperCase() === from) { p.bg = to; n++; } p.els.forEach(el => { if (el.locked) return; walk(el); if (typeof el.html === 'string' && el.html) el.html = el.html.replace(HTML_COL, (q, a, c) => (c[0] === '#' ? c : rgbHex(c)).toUpperCase() === from ? (n++, a + to) : q); }); });
   return n;
 }
 function decorateColors(root) {
   root.querySelectorAll('input[type=color]:not([data-cdeco])').forEach(inp => {
     inp.dataset.cdeco = '1';
+    if (inp.closest('.swonly')) return;
     if (inp.closest('.textbar')) { const b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'cpal'; b2.title = '브랜드 색 · 문서 색 · 스포이트'; b2.textContent = '▾'; (inp.closest('label') || inp).after(b2); b2.addEventListener('mousedown', () => { try { saveSel(); } catch (err) {} }); b2.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); openPalette(inp, b2); }); return; }
     const hex = document.createElement('input'); hex.className = 'hexin'; hex.value = inp.value.toUpperCase(); hex.maxLength = 7; hex.spellcheck = false; hex.title = 'HEX 색 코드 (예: #002559)';
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'cpal'; btn.title = '브랜드 색 · 문서 색 · 스포이트'; btn.textContent = '▾';
     const wrap = document.createElement('span'); wrap.className = 'cfield'; inp.replaceWith(wrap); wrap.append(inp, hex, btn);
-    inp.addEventListener('input', () => { hex.value = inp.value.toUpperCase(); });
+    if (inp.dataset.mixed) { hex.value = ''; hex.placeholder = { none: '없음', grad: '그라데이션' }[inp.dataset.mixed] || '여러 색'; } inp.addEventListener('input', () => { hex.value = inp.value.toUpperCase(); delete inp.dataset.mixed; });
     hex.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); hex.blur(); } e.stopPropagation(); });
     hex.addEventListener('change', () => { let v = hex.value.trim(); if (!v.startsWith('#')) v = '#' + v; if (/^#[0-9a-f]{3}$/i.test(v)) v = '#' + v.slice(1).split('').map(c => c + c).join(''); if (!isHex(v)) { hex.value = inp.value.toUpperCase(); toast('색 코드는 #RRGGBB 꼴로 넣으세요', true); return; } applyColor(inp, v); });
     btn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); openPalette(inp, btn); });
@@ -13831,32 +13824,220 @@ function applyColor(inp, c, opt) {
   const old = inp.value; inp.value = c; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); noteColor(c);
   if (opt && opt.all && isHex(old) && old.toUpperCase() !== c.toUpperCase()) { const n = replaceColor(old, c, opt.all === 'page' ? [page()] : doc.pages); amendCommit(); renderAll(); toast(`같은 색 ${n}곳을 바꿨습니다`); }
 }
-let palAll = '';
-function openPalette(inp, anchor) {
-  // 속성 패널이 다시 그려지면 같은 항목의 새 색 칸을 찾아 씀
-  const T = () => document.body.contains(inp) ? inp : (inp.dataset.k && $(`#inspector input[type=color][data-k="${inp.dataset.k}"]`)) || (inp.dataset.inc && $(`#inspector input[type=color][data-inc="${inp.dataset.inc}"]`)) || inp;
-  $('#cpalPop') && $('#cpalPop').remove();
-  const m = document.createElement('div'); m.id = 'cpalPop'; m.className = 'cpalpop';
-  const inBar = !!anchor.closest('.textbar'); const sw = (list, cls) => list.map(c => `<button class="csw ${cls || ''}" data-c="${c}" style="background:${c}" title="${c}"></button>`).join('');
-  const draw = () => {
-    const cur_ = T().value.toUpperCase(), brand = brandColors(), inBrand = brand.some(c => c.toUpperCase() === cur_);
-    m.innerHTML = `<div class="cph"><span class="csw big" style="background:${cur_}"></span><b>${cur_}</b>${window.EyeDropper ? '<button class="btn sm" data-eye title="화면에서 색 집기">스포이트</button>' : ''}</div>
-      <h4>나라차 브랜드 색 <button class="lnk" data-brand="${inBrand ? 'del' : 'add'}">${inBrand ? '이 색 빼기' : '+ 이 색 넣기'}</button></h4><div class="cgrid">${sw(brand)}</div>
-      ${recentColors().length ? `<h4>최근 쓴 색</h4><div class="cgrid">${sw(recentColors())}</div>` : ''}
-      <h4>이 문서에 쓰인 색</h4><div class="cgrid">${sw(docColors().slice(0, 24))}</div>
-      <h4>기본 색</h4><div class="cgrid">${sw(['#000000', '#3F3F46', '#71717A', '#D4D4D8', '#FFFFFF', '#E11D48', '#F97316', '#FACC15', '#22C55E', '#14B8A6', '#0EA5E9', '#2563EB', '#7C3AED', '#DB2777', '#8B5A2B', '#FDE68A'])}</div>
-      ${inBar ? '' : `<div class="cpall"><label class="chk"><input type="checkbox" data-all ${palAll ? 'checked' : ''}> 같은 색 모두 바꾸기</label><select data-allsc ${palAll ? '' : 'disabled'}><option value="page" ${palAll === 'page' ? 'selected' : ''}>이 쪽만</option><option value="doc" ${palAll === 'doc' ? 'selected' : ''}>모든 쪽</option></select></div>
-      <p class="hint" style="margin:4px 0 0">켜 두면 지금 색(${cur_})을 쓴 다른 요소도 함께 바뀝니다.</p>`}`;
-  };
-  draw(); (anchor.closest('#textBar, #cellBar') || document.body).appendChild(m);
-  const r = anchor.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(r.right - m.offsetWidth, innerWidth - m.offsetWidth - 8)) + 'px'; m.style.top = (r.bottom + m.offsetHeight + 8 > innerHeight ? Math.max(8, r.top - m.offsetHeight - 4) : r.bottom + 4) + 'px';
-  m.addEventListener('click', async e => {
-    const c = e.target.closest('[data-c]'); if (c) { applyColor(T(), c.dataset.c, { all: inBar ? '' : palAll === 'doc' ? 'doc' : palAll ? 'page' : '' }); draw(); return; }
-    if (e.target.closest('[data-eye]')) { try { const r_ = await new window.EyeDropper().open(); applyColor(T(), r_.sRGBHex.length === 7 ? r_.sRGBHex : rgbHex(r_.sRGBHex), { all: inBar ? '' : palAll }); draw(); } catch (err) {} return; }
-    const b = e.target.closest('[data-brand]'); if (b) { const cur_ = T().value.toUpperCase(); lsSet('naracal-brand-colors', b.dataset.brand === 'add' ? brandColors().concat(cur_) : brandColors().filter(x => x.toUpperCase() !== cur_)); draw(); }
-  });
-  m.addEventListener('change', e => { if (e.target.matches('[data-all]')) { palAll = e.target.checked ? 'page' : ''; draw(); } if (e.target.matches('[data-allsc]')) palAll = e.target.value; });
-  setTimeout(() => document.addEventListener('pointerdown', function off(e2) { if (!m.contains(e2.target)) { m.remove(); document.removeEventListener('pointerdown', off); } }), 0);
+/* ===== 12/21 팀장님 「글자·요소 색 바꾸기를 캔바처럼」 — 색 창 하나로 통일 =====
+   색 칸을 누르면 컴퓨터의 색 고르는 창 대신 이 창이 뜨고, 색을 누르는 즉시 적용(창은 열린 채 — 여러 색을 눌러 비교). 직접 고르기도 이 창 안에서(끌면 실시간).
+   대상(o): { title, note, value(), set(색, 끄는중), grad?, clear?, same? } — cpText('sel'|'box') 글자 · cpShape('fill'|'stroke') 도형 · cpInput(칸) 나머지 모든 색 칸 · cpSelCol(색) 고른 것에 쓰인 색 */
+const isHex6 = c => /^#[0-9a-f]{6}$/i.test(String(c || ''));
+let palAll = '', cpOpenPick = false, txLastC = '';
+const txLast = () => { if (!txLastC) { try { txLastC = localStorage.getItem('naracal-last-text-color') || ''; } catch (e) {} if (!isHex6(txLastC)) txLastC = '#E0564B'; } return txLastC; };
+function txLastSet(c) { if (!isHex6(c)) return; txLastC = c.toUpperCase(); try { localStorage.setItem('naracal-last-text-color', txLastC); } catch (e) {} const i = $('#textBar .tb-now i'); if (i) i.style.background = txLastC; }
+const SC_GRADS = [['#C8102E', '#1B2A4A'], ['#F5A623', '#E0564B'], ['#2F5BEA', '#7C3AED'], ['#00B4D8', '#2F5BEA'], ['#FF6FAE', '#FFB36B'], ['#22C55E', '#0EA5E9'], ['#D4AF37', '#8B5E1A'], ['#111827', '#6B7280']];
+/* 기본 색: 회색 8 + 여덟 색깔 × 연한·보통·진한 (캔바 기본 색처럼 색깔 차례) */
+const CP_BASE = ['#000000', '#3F3F46', '#71717A', '#A1A1AA', '#D4D4D8', '#E4E4E7', '#F4F4F5', '#FFFFFF', '#FECDD3', '#FED7AA', '#FEF08A', '#BBF7D0', '#99F6E4', '#BAE6FD', '#DDD6FE', '#FBCFE8', '#E11D48', '#F97316', '#FACC15', '#22C55E', '#14B8A6', '#0EA5E9', '#7C3AED', '#DB2777', '#881337', '#8B5A2B', '#A16207', '#166534', '#115E59', '#1E40AF', '#4C1D95', '#831843'];
+/* 눈에 보이는 선 색 (선이 없으면 '') */
+const lineCol = x => lineOnly(x) ? (x.stroke || x.fill || '#333333') : (x.type === 'path' && !x.d) ? (x.stroke || '#333333') : Number(x.strokeW) > 0 ? (x.stroke || (x.type === 'path' ? '' : '#333333')) : '';
+const mixBg = L => { const a = [...new Set(L.filter(isHex6).map(c => c.toUpperCase()))].slice(0, 4), n = Math.max(1, a.length); if (a.length < 2) a.push('#FFFFFF'); const m = a.length; void n; return `linear-gradient(90deg,${a.map((c, i) => `${c} ${Math.round(i / m * 100)}% ${Math.round((i + 1) / m * 100)}%`).join(',')})`; };
+const lineOnly = el => el.type === 'shape' && el.kind === 'line';
+const canFill = el => (el.type === 'shape' && el.kind !== 'line') || (el.type === 'path' && !!(el.d || el.closed));
+const canLine = el => el.type === 'shape' || el.type === 'path';
+/* 선 색만 골랐는데 두께가 0이면 안 보임 → 얇은 선을 함께 (캔바의 테두리처럼 바로 보이게) */
+function lineAuto(el, k) { const P = { stroke: ['strokeW', 0.5], border: ['borderW', 0.5], strokeC: ['strokeW', 1] }[k]; if (!P || (k === 'stroke' && !(el.type === 'shape' && el.kind !== 'line') && !(el.type === 'path' && el.d)) || (k === 'strokeC' && el.type !== 'text') || (k === 'border' && el.type !== 'image') || Number(el[P[0]]) > 0) return false; if (k === 'strokeC') P[1] = Number(el.size) >= 24 ? 2 : 1; el[P[0]] = P[1];
+  document.querySelectorAll(`#inspector input[data-k="${P[0]}"]`).forEach(x => { x.value = P[1]; if (x.type === 'range') syncCtl(x); }); return true; }
+/* 색 칸(동그란 견본 + 색 코드)에 값만 맞춰 보여 줌 */
+function cfSet(inp, c) { if (!inp || !isHex6(c)) return; inp.value = c; delete inp.dataset.mixed; const w = inp.closest('.cfield'), hx = w && w.querySelector('.hexin'); if (hx && document.activeElement !== hx) hx.value = c.toUpperCase(); }
+/* 글자 색 (상자 전체): 그라데이션은 끄고, 일부 글자에 넣었던 색도 모두 이 색으로 */
+function txColor(els, c, g) { els.forEach(x => { if (g) { x.fillType = 'gradient'; x.g1 = g.g1; x.g2 = g.g2; x.gAngle = g.ang; } else { if (x.fillType === 'gradient') x.fillType = 'solid'; if (c) x.color = c; }
+  if (x.html) ['color', 'background-image', '-webkit-background-clip', 'background-clip'].forEach(p => { x.html = stripStyle(x.html, p); }); lastTextStyle = { font: x.font, size: x.size, weight: x.weight, color: x.color }; }); }
+const cpDone = live => { if (live) { renderCanvas(); return; } commit(); rerender(); };
+const lockSay = all => { const n = all.filter(x => x.locked).length, k = sel.join(','); if (n && multiLockNote !== k) { multiLockNote = k; toast(`잠긴 요소 ${n}개는 바꾸지 않았습니다`); } };
+const sameOf = (L, f) => { const a = [...new Set(L.map(f).map(x => String(x == null ? '' : x).toUpperCase()))]; return a.length === 1 ? a[0] : null; };
+function cpText(mode) {
+  if (mode === 'sel') { const n = savedRange ? savedRange.toString().replace(/\s/g, '').length : 0;
+    return { title: '글자 색', note: `블럭 씌운 ${n}자에만`, sel: true, value: () => { const f = selActive() && selFirstEl(); return f && f.nodeType ? rgbHex(getComputedStyle(f).color) : txLast(); },
+      set(c, live) { if (!selActive()) { toast('글자를 드래그해 블럭을 씌운 뒤 색을 누르세요'); return; } selWrapLive(selColor(c), live); txLastSet(c); updTextBar(); },
+      grad: { get: () => [], set(g, live) { if (selActive()) { selWrapLive({ 'background-image': `linear-gradient(${g.ang}deg, ${g.g1}, ${g.g2})`, '-webkit-background-clip': 'text', 'background-clip': 'text', color: 'transparent' }, live); updTextBar(); } } },
+      clear: { t: '상자 글자 색으로 되돌리기', fn() { const el = editing && find(editing.dataset.id); if (el && selActive()) selWrap(el.fillType === 'gradient' ? { color: '', 'background-image': '', '-webkit-background-clip': '', 'background-clip': '' } : selColor(isHex6(el.color) ? el.color : '')); } } }; }
+  const all = selEls().filter(x => x.type === 'text'), L = () => selEls().filter(x => x.type === 'text' && !x.locked);
+  return { title: '글자 색', note: all.length > 1 ? `글 상자 ${all.length}개 한꺼번에` : '글 상자 전체', avoid: true, same: all.length === 1, value: () => sameOf(L(), x => x.fillType === 'gradient' ? 'g' : x.color) || '',
+    set(c, live) { txColor(L(), c); txLastSet(c); if (!live) lockSay(all); cpDone(live); },
+    grad: { get: () => { const e = L()[0] || {}; return e.fillType === 'gradient' ? [e.g1, e.g2, e.gAngle] : []; }, set(g, live) { txColor(L(), '', g); cpDone(live); } } };
+}
+const imgLine = x => x.border && !(x.borderW != null && !(Number(x.borderW) > 0)) ? x.border : '';
+function cpBorder() { const all = selEls().filter(x => x.type === 'image'), L = () => selEls().filter(x => x.type === 'image' && !x.locked);
+  return { title: '사진 테두리 색', note: all.length > 1 ? `사진 ${all.length}장 한꺼번에` : '', avoid: true, none: true, value: () => sameOf(L(), imgLine) || '', set(c, live) { L().forEach(x => { x.border = c; lineAuto(x, 'border'); }); if (!live) lockSay(all); cpDone(live); }, clear: { t: '테두리 없음', fn() { L().forEach(x => { x.border = ''; x.borderW = 0; }); cpDone(); } } }; }
+function cpShape(kind) {
+  const ok = kind === 'fill' ? canFill : canLine, all = selEls().filter(ok), L = () => selEls().filter(x => ok(x) && !x.locked), n = all.length > 1 ? `도형 ${all.length}개 한꺼번에` : '';
+  if (kind === 'fill') return { title: '채우기 색', note: n, avoid: true, same: all.length === 1, value: () => sameOf(L(), x => (x.fillType || 'solid') === 'solid' ? x.fill : 'g') || '',
+    set(c, live) { L().forEach(x => { x.fill = c; if (x.fillType && x.fillType !== 'solid') x.fillType = 'solid'; }); if (!live) lockSay(all); cpDone(live); },
+    grad: { get: () => { const e = L()[0] || {}; return e.fillType === 'gradient' ? [e.g1, e.g2, gDirOf(e)] : []; }, set(g, live) { L().forEach(x => { x.fillType = 'gradient'; x.g1 = g.g1; x.g2 = g.g2; gDirSet(x, g.ang); }); cpDone(live); } },
+    none: true, clear: { t: '채우기 없음 (투명)', fn() { L().forEach(x => { x.fill = ''; if (x.fillType && x.fillType !== 'solid') x.fillType = 'solid'; }); cpDone(); } } };
+  const line = L().length && L().every(x => lineOnly(x) || (x.type === 'path' && !x.d));
+  return { title: '선 색', note: n, avoid: true, same: all.length === 1, value: () => sameOf(L(), lineCol) || '',
+    set(c, live) { L().forEach(x => { x.stroke = c; lineAuto(x, 'stroke'); }); if (!live) lockSay(all); cpDone(live); },
+    none: !line, clear: line ? null : { t: '선 없음', fn() { L().forEach(x => { if (lineOnly(x) || (x.type === 'path' && !x.d)) return; x.stroke = ''; x.strokeW = 0; }); cpDone(); } } };
+}
+/* 다른 모든 색 칸(그림자·표·배경·달력·QR…): 예전처럼 칸에 값을 넣고 알려 줌 */
+function cpInput(inp) {
+  const k = inp.dataset.k || '', one = selEls()[0];
+  if (inp.closest('#inspector')) { if (k === 'color' && selActive()) return cpText('sel'); if ((k === 'color' && one && one.type === 'text') || k === 'multi.color') return cpText('box'); if ((k === 'fill' && one && canFill(one)) || k === 'multi.fill') return cpShape('fill'); if (k === 'multi.stroke') return cpShape('stroke'); }
+  const T = () => document.body.contains(inp) ? inp : (k && $(`#inspector input[type=color][data-k="${k}"]`)) || (inp.dataset.inc && $(`#inspector input[type=color][data-inc="${inp.dataset.inc}"]`)) || (inp.id && document.getElementById(inp.id)) || inp;
+  const lb = inp.closest('label'), nm = lb ? (lb.querySelector('span:not(.cfield):not(.sw)') || {}).textContent || lb.title : inp.title;
+  return { title: String(nm || '색').trim().slice(0, 24) || '색', same: !!inp.closest('#inspector') && !k.startsWith('multi.') && !selActive(), none: inp.dataset.mixed === 'none', value: () => T().dataset.mixed ? '' : T().value,
+    set(c, live) { const t = T(); if (live) { t.value = c; t.dispatchEvent(new Event('input', { bubbles: true })); return; } applyColor(t, c); } };
+}
+const hsv2hex = (h, s, v) => { const f = n => { const k = (n + h / 60) % 6; return Math.round((v - v * s * Math.max(0, Math.min(k, 4 - k, 1))) * 255).toString(16).padStart(2, '0'); }; return ('#' + f(5) + f(3) + f(1)).toUpperCase(); };
+const hex2hsv = c => { const n = parseInt(c.slice(1), 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), d = mx - Math.min(r, g, b); let h = 0; if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [(h * 60 + 360) % 360, mx ? d / mx : 0, mx]; };
+let cpClose = () => {};
+function openPalette(inp, anchor, kbd) { openCP(cpInput(inp), anchor || inp, kbd); }
+function openCP(o, anchor, kbd) {
+  cpClose(); palAll = ''; let dead = false, dragOff = null; const ids = o.avoid && sel.length ? sel.slice() : null; const m = document.createElement('div'); m.id = 'cpalPop'; m.className = 'cpalpop'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', o.title);
+  let v0 = String(o.value() || ''), cur_ = isHex6(v0) ? v0.toUpperCase() : '', hsv = hex2hsv(cur_ || txLast()), gz = o.grad ? o.grad.get() : [], G = { g1: gz[0] || '#2F5BEA', g2: gz[1] || '#E0564B', ang: gz[2] == null ? 90 : Number(gz[2]) }, part = 'c', raf = 0, last = cur_;
+  const csw = L => L.map(c => `<button type="button" class="csw${c.toUpperCase() === cur_ ? ' on' : ''}" data-c="${c}" style="background:${c}" title="${c}" aria-label="색 ${c}"></button>`).join('');
+  const gbg = () => `linear-gradient(${G.ang}deg,${G.g1},${G.g2})`;
+  const draw = () => { const brand = brandColors(), inB = cur_ && brand.some(c => c.toUpperCase() === cur_), rc = recentColors().slice(0, 8), dc = docColors().slice(0, 16), y = m.scrollTop;
+    m.innerHTML = `<div class="cpt"><b>${esc(o.title)}</b>${o.note ? `<small>${esc(o.note)}</small>` : ''}<button type="button" class="cpx" data-x title="닫기 (Esc)" aria-label="닫기">✕</button></div>
+      <div class="cph"><button type="button" class="cpnow${cur_ ? '' : v0 === '' && o.none ? ' cx-no' : ' mix'}" data-pick title="직접 고르기" style="${cur_ ? `background:${cur_}` : ''}"></button><input class="hexin" value="${cur_}" placeholder="${v0 && !cur_ ? '그라데이션' : o.none ? '없음' : '여러 색'}" maxlength="7" spellcheck="false" title="색 코드 (예: #002559)" aria-label="색 코드"><button type="button" class="btn sm${cpOpenPick ? ' on' : ''}" data-pick>직접 고르기</button>${window.EyeDropper ? '<button type="button" class="btn sm" data-eye title="스포이트 — 화면에 보이는 색 집기" aria-label="스포이트"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 6.5l4 4M11.5 8.5l4 4-7.8 7.8a2 2 0 0 1-1.2.6l-2.6.3.3-2.6a2 2 0 0 1 .6-1.2z"/><path d="M14.5 5.5l1.7-1.7a2.8 2.8 0 0 1 4 4l-1.7 1.7"/></svg></button>' : ''}</div>
+      ${cpOpenPick ? `<div class="cpsv" data-sv style="--h:${hsv[0]}"><i style="left:${hsv[1] * 100}%;top:${(1 - hsv[2]) * 100}%"></i></div><div class="cphue" data-hue><i style="left:${hsv[0] / 3.6}%"></i></div>${part !== 'c' ? `<p class="hint cpg-n">그라데이션 ${part === 'g1' ? '시작' : '끝'} 색을 고르는 중</p>` : ''}` : ''}
+      <h4>나라차 색${cur_ ? ` <button type="button" class="lnk" data-brand="${inB ? 'del' : 'add'}">${inB ? '지금 색 빼기' : '＋ 지금 색 넣기'}</button>` : ''}</h4><div class="cgrid">${csw(brand)}</div>
+      ${dc.length ? `<h4>이 문서에 쓰인 색</h4><div class="cgrid">${csw(dc)}</div>` : ''}${rc.length ? `<h4>최근 쓴 색</h4><div class="cgrid">${csw(rc)}</div>` : ''}
+      <h4>기본 색</h4><div class="cgrid">${csw(CP_BASE)}</div>
+      ${o.grad ? `<h4>그라데이션</h4><div class="cpgr">${SC_GRADS.map(([a, b]) => `<button type="button" data-g="${a},${b}" style="background:linear-gradient(90deg,${a},${b})" title="${a} → ${b}" aria-label="그라데이션 ${a}에서 ${b}"></button>`).join('')}</div><div class="cpgc"><button type="button" class="cpg-e${part === 'g1' ? ' on' : ''}" data-part="g1" style="background:${G.g1}" title="시작 색 바꾸기"></button><button type="button" class="cpg-p" data-gset style="background:${gbg()}" title="이 그라데이션 넣기">넣기</button><button type="button" class="cpg-e${part === 'g2' ? ' on' : ''}" data-part="g2" style="background:${G.g2}" title="끝 색 바꾸기"></button>${[[90, '→', '왼쪽에서 오른쪽'], [180, '↓', '위에서 아래'], [135, '↘', '대각선 아래'], [45, '↗', '대각선 위']].map(([v, t, tip]) => `<button type="button" class="cpg-a${G.ang === v ? ' on' : ''}" data-ang="${v}" title="${tip}">${t}</button>`).join('')}</div>` : ''}
+      ${o.clear ? `<button type="button" class="cpclr" data-clr>${esc(o.clear.t)}</button>` : ''}
+      ${o.same ? `<div class="cpall"><label class="chk"><input type="checkbox" data-all ${palAll ? 'checked' : ''}> 같은 색 모두 바꾸기</label><select data-allsc ${palAll ? '' : 'disabled'}><option value="page" ${palAll === 'page' ? 'selected' : ''}>이 쪽만</option><option value="doc" ${palAll === 'doc' ? 'selected' : ''}>모든 쪽</option></select></div>` : ''}`; m.scrollTop = y; };
+  const put = (c, live) => { c = c.toUpperCase(); if (part !== 'c') { G[part] = c; o.grad.set(G, live); if (!live) noteColor(c); return; } cur_ = v0 = c; o.set(c, live); if (live) return; noteColor(c);
+    if (o.same && palAll && isHex6(last) && last !== c) { const n = replaceColor(last, c, palAll === 'page' ? [page()] : doc.pages); if (n) { amendCommit(); renderAll(); toast(`같은 색 ${n}곳을 함께 바꿨습니다`); } } last = c; };
+  /* 되돌리기로 색이 바뀌면 창도 지금 색으로, 고른 것이 없어지면 닫음 */
+  const sync = () => { if (!m.isConnected) return; if (ids && (ids.join() !== sel.join() || !ids.some(find))) { cpClose(); return; } v0 = String(o.value() || ''); cur_ = isHex6(v0) ? v0.toUpperCase() : ''; if (cur_) hsv = hex2hsv(cur_); last = cur_; part = 'c'; draw(); };
+  const foc = c => { const b = (c && m.querySelector(`.csw[data-c="${c}"]`)) || m.querySelector('.csw.on') || m.querySelector('.csw'); if (b) b.focus({ preventScroll: true }); };
+  draw(); { const dg = [...document.querySelectorAll('dialog[open]')].pop(); (dg || document.body).appendChild(m); } cpPlace(m, anchor, o); if (kbd) foc();
+  const paint = () => { const i = m.querySelector('.cpsv'), h = m.querySelector('.cphue i'), c = hsv2hex(...hsv); if (i) { i.style.setProperty('--h', hsv[0]); i.firstElementChild.style.cssText = `left:${hsv[1] * 100}%;top:${(1 - hsv[2]) * 100}%`; } if (h) h.style.left = hsv[0] / 3.6 + '%'; if (part === 'c') { const n = m.querySelector('.cpnow'), x = m.querySelector('.hexin'); n.style.background = c; n.classList.remove('mix', 'cx-no'); x.value = c; } return c; };
+  m.addEventListener('mousedown', e => { if (!e.target.closest('input, select')) e.preventDefault(); });  /* 블럭 씌운 글자가 풀리지 않게 */
+  m.addEventListener('pointerdown', e => { const s = e.target.closest('[data-sv], [data-hue]');
+    if (!s) { const t = e.target.closest('.cpt'); if (!t || e.target.closest('button')) return; const x0 = e.clientX - m.offsetLeft, y0 = e.clientY - m.offsetTop, mv = q => { m.style.left = clamp(q.clientX - x0, 0, innerWidth - 60) + 'px'; m.style.top = clamp(q.clientY - y0, 0, innerHeight - 40) + 'px'; }; t.setPointerCapture(e.pointerId); t.addEventListener('pointermove', mv); t.addEventListener('pointerup', () => t.removeEventListener('pointermove', mv), { once: true }); return; }
+    s.setPointerCapture(e.pointerId); const go = q => { const r = s.getBoundingClientRect(), x = clamp((q.clientX - r.left) / r.width, 0, 1); if (s.dataset.hue != null) hsv[0] = Math.min(359.9, x * 360); else { hsv[1] = x; hsv[2] = 1 - clamp((q.clientY - r.top) / r.height, 0, 1); } const c = paint(); cancelAnimationFrame(raf); raf = requestAnimationFrame(() => put(c, true)); };
+    go(e); s.addEventListener('pointermove', go); const c0 = cur_, end = () => { dragOff = null; s.removeEventListener('pointermove', go); s.removeEventListener('pointerup', up); s.removeEventListener('pointercancel', up); cancelAnimationFrame(raf); }, up = () => { end(); put(hsv2hex(...hsv)); draw(); }; dragOff = () => { end(); if (o.sel && editing) { if (edU && edU.L[edU.i].k === 'live') edStep(-1); } else if (m.closest('dialog')) { if (c0) o.set(c0, true); } else restore(hist[hptr], Object.assign({}, histMeta[hptr], { cur, sel })); sync(); }; s.addEventListener('pointerup', up); s.addEventListener('pointercancel', up); });
+  m.addEventListener('click', async e => { const t = e.target.closest('button'); if (!t) return; e.stopPropagation(); const d = t.dataset;
+    if (d.x != null) { cpClose(true); return; }
+    if (d.c) { const kb = e.detail === 0; hsv = hex2hsv(d.c); put(d.c); draw(); if (kb) foc(d.c); return; }
+    if (d.pick != null) { cpOpenPick = t.classList.contains('cpnow') ? true : !cpOpenPick; part = 'c'; draw(); cpFit(m); return; }
+    if (d.part) { part = part === d.part ? 'c' : d.part; if (part !== 'c') { cpOpenPick = true; hsv = hex2hsv(G[part]); } draw(); m.scrollTop = 0; cpFit(m); return; }
+    if (d.g) { [G.g1, G.g2] = d.g.split(','); cur_ = ''; part = 'c'; o.grad.set(G); draw(); return; }
+    if (d.gset != null) { cur_ = ''; o.grad.set(G); draw(); return; }
+    if (d.ang) { G.ang = Number(d.ang); cur_ = ''; o.grad.set(G); draw(); return; }
+    if (d.clr != null) { o.clear.fn(); cpClose(true); return; }
+    if (d.brand) { lsSet('naracal-brand-colors', d.brand === 'add' ? brandColors().concat(cur_) : brandColors().filter(x => x.toUpperCase() !== cur_)); draw(); return; }
+    if (d.eye != null) { try { const r = await new window.EyeDropper().open(), c = r.sRGBHex.length === 7 ? r.sRGBHex : rgbHex(r.sRGBHex); hsv = hex2hsv(c); put(c); draw(); } catch (er) {} } });
+  m.addEventListener('change', e => { const t = e.target; if (t.matches('[data-all]')) { palAll = t.checked ? 'page' : ''; draw(); } else if (t.matches('[data-allsc]')) palAll = t.value;
+    else if (t.matches('.hexin')) { if (dead) return; let v = t.value.trim(); if (!v) return; if (!v.startsWith('#')) v = '#' + v; if (/^#[0-9a-f]{3}$/i.test(v)) v = '#' + v.slice(1).split('').map(c => c + c).join(''); if (!isHex6(v)) { t.value = cur_; toast('색 코드는 #RRGGBB 꼴로 넣으세요', true); return; } hsv = hex2hsv(v); part = 'c'; put(v); draw(); } });
+  m.addEventListener('keydown', e => { if (e.target.matches('.hexin') && e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+    const sw9 = e.target.closest && e.target.closest('.csw'), st = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 8, ArrowUp: -8 }[e.key]; if (sw9 && st) { e.preventDefault(); const L = [...m.querySelectorAll('.csw')], i = clamp(L.indexOf(sw9) + st, 0, L.length - 1); L[i].focus(); }
+    if (e.key !== 'Escape' && !((e.metaKey || e.ctrlKey) && (e.code === 'KeyZ' || e.code === 'KeyY') && !e.target.matches('.hexin'))) e.stopPropagation(); });
+  const off = e => { if (m.contains(e.target)) return; cpClose(); }, key = e => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (dragOff) { dragOff(); return; } dead = true; cpClose(true); return; }
+    const tx = e.target.matches && e.target.matches('input:not([type=range]):not([type=checkbox]),textarea');
+    if ((e.key === 'Delete' || e.key === 'Backspace') && !editing && !tx) { e.preventDefault(); e.stopImmediatePropagation(); cpClose(true); toast('색 창을 닫았습니다 — 지우려면 한 번 더 누르세요'); return; }
+    if ((e.metaKey || e.ctrlKey) && (e.code === 'KeyZ' || e.code === 'KeyY') && !tx) setTimeout(sync, 0); };
+  setTimeout(() => { if (m.isConnected) document.addEventListener('pointerdown', off, true); }, 0); document.addEventListener('keydown', key, true);
+  cpClose = back => { cpClose = () => {}; document.removeEventListener('pointerdown', off, true); document.removeEventListener('keydown', key, true); m.remove(); if (back && o.sel && editing) { editing.focus({ preventScroll: true }); restoreSel(); } else if (back && kbd && anchor.focus) { const a = anchor.isConnected ? anchor : anchor.dataset && anchor.dataset.k && $(`#inspector [data-k="${anchor.dataset.k}"]`); if (a) a.focus(); } };
+}
+/* 색 창 자리: 고른 글자·도형을 가리지 않게 (누른 곳에서 가장 가까운 빈자리) */
+function cpPlace(m, anchor, o) {
+  const xy = Array.isArray(anchor), r = xy ? { left: anchor[0], right: anchor[0], top: anchor[1], bottom: anchor[1] } : anchor.getBoundingClientRect(), W = m.offsetWidth, H = m.offsetHeight, cx = v => clamp(v, 8, Math.max(8, innerWidth - W - 8)), cy = v => clamp(v, 8, Math.max(8, innerHeight - H - 8));
+  let P = [cx(r.left + W > innerWidth ? r.right - W : r.left), r.bottom + H + 8 > innerHeight ? (r.top - H - 6 >= 8 ? r.top - H - 6 : cy(r.bottom + 6)) : r.bottom + 6];
+  const sb = $('.side'), sr = sb && sb.getBoundingClientRect(), onBar = !(anchor.closest && anchor.closest('#inspector, dialog, #sidebody'));
+  if (onBar && !document.querySelector('dialog[open]') && sr && sr.width >= W + 8 && sr.height > 200 && getComputedStyle(sb).visibility !== 'hidden') { m.style.left = Math.round(sr.left + (sr.width - W) / 2) + 'px'; m.style.top = cy(Math.max(sr.top + 8, 8)) + 'px'; return; }
+  const bx = [...(editing ? [editing] : selEls().map(x => $(`#canvas [data-id="${x.id}"]`)))].filter(Boolean).map(n => n.getBoundingClientRect());
+  if (bx.length && !(anchor.closest && anchor.closest('#inspector'))) { const B = { l: Math.min(...bx.map(b => b.left)) - 10, t: Math.min(...bx.map(b => b.top)) - 10, r: Math.max(...bx.map(b => b.right)) + 10, b: Math.max(...bx.map(b => b.bottom)) + 10 }, hit = (x, y) => x < B.r && x + W > B.l && y < B.b && y + H > B.t;
+    if (hit(P[0], P[1])) { const C = [[cx(P[0]), B.b], [cx(P[0]), B.t - H], [B.r, cy(P[1])], [B.l - W, cy(P[1])]].filter(([x, y]) => x >= 4 && y >= 4 && x + W <= innerWidth - 4 && y + H <= innerHeight - 4 && !hit(x, y)); if (C.length) P = C.sort((a, b) => Math.hypot(a[0] - r.left, a[1] - r.top) - Math.hypot(b[0] - r.left, b[1] - r.top))[0]; else P[0] = (B.l + B.r) / 2 < innerWidth / 2 ? innerWidth - W - 8 : 8; } }
+  m.style.left = P[0] + 'px'; m.style.top = P[1] + 'px'; void o;
+}
+function cpFit(m) { const y = m.offsetTop, H = m.offsetHeight; if (y + H > innerHeight - 8) m.style.top = Math.max(8, innerHeight - H - 8) + 'px'; }
+/* 공방 안 모든 색 칸: 컴퓨터의 색 고르는 창 대신 공방 색 창 (소식지 편집기는 다른 화면이라 그대로) */
+document.addEventListener('click', e => { const t = e.target; if (!(t.matches && t.matches('input[type=color]')) || t.dataset.native != null) return; e.preventDefault(); e.stopPropagation(); openPalette(t, t, e.detail === 0 && document.activeElement === t); }, true);
+/* 오른쪽 「글자」 칸의 글자 색·테두리 */
+function txColorHTML(el) { const g = el.fillType === 'gradient', W = Number(el.strokeW) || 0;
+  return `<div class="tcol"><div class="pk-lb">글자 색 <small class="tc-n">상자 전체 · 블럭을 씌우면 그 글자만</small></div>${sw('color', g ? '' : el.color)}
+    <div class="tc-row">${g ? `<span class="tc-g" style="background:linear-gradient(${el.gAngle == null ? 90 : el.gAngle}deg,${el.g1 || '#2f5bea'},${el.g2 || '#e0564b'})">그라데이션</span>` : `<label class="f tc-f"><input data-k="color" type="color" value="${isHex6(el.color) ? el.color : '#000000'}"></label>`}<button type="button" class="btn sm" data-cpopen="text" title="더 많은 색 · 직접 고르기 · 그라데이션">더 많은 색 ▾</button></div>
+    ${g ? `<div class="grid2">${F('시작 색', 'g1', el.g1 || '#2f5bea', { type: 'color' })}${F('끝 색', 'g2', el.g2 || '#e0564b', { type: 'color' })}</div>${F('방향', 'gAngle', el.gAngle == null ? 90 : el.gAngle, { type: 'angle', def: 90 })}` : ''}
+    <div class="pk-lb">글자 테두리</div><div class="tfq">${[[0, '없음'], [1, '얇게'], [2, '보통'], [4, '굵게'], [7, '아주 굵게']].map(([v, t]) => `<button type="button" data-stw="${v}" class="${W === v ? 'on' : ''}" title="글자 테두리 ${v ? v + 'pt' : '없음'}">${t}</button>`).join('')}</div>
+    <div class="grid2 tc-st">${F('굵기', 'strokeW', W, { type: 'slider', min: 0, max: 12, step: 0.25, unit: 'pt', def: 0 })}${F('테두리 색', 'strokeC', el.strokeC || '#1E2B5A', { type: 'color' })}</div></div>`; }
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#inspector [data-cpopen]'); if (!b) return; e.preventDefault(); e.stopPropagation(); if (b.dataset.cpopen === 'text') openCP(cpText(selActive() ? 'sel' : 'box'), b); else openCP(cpShape(b.dataset.cpopen), b); }, true);
+document.addEventListener('mousedown', e => { if (selActive() && e.target.closest && e.target.closest('#inspector [data-cpopen]')) e.preventDefault(); }, true);
+/* 위 도구 막대의 색 칸: 도형·여러 개를 골라도 글자 색·채우기·선 색을 바로 (캔바의 위 색 칸처럼) */
+function qColBtn(kind, els) { const o = kind === 'border' ? els.filter(x => x.type === 'image') : kind === 'text' ? els.filter(x => x.type === 'text') : els.filter(kind === 'fill' ? canFill : canLine); if (!o.length) return '';
+  const g = o.length === 1 && o[0].fillType === 'gradient' && kind !== 'stroke' ? gCss(o[0]) : '', c = sameOf(o, x => kind === 'text' ? (x.fillType === 'gradient' ? 'G' + x.g1 + x.g2 : x.color) : kind === 'fill' ? (x.fillType === 'gradient' ? 'G' + x.g1 + x.g2 : x.fill) : kind === 'border' ? imgLine(x) : lineCol(x));
+  const nm = { text: '글자 색', fill: '채우기 색', stroke: '선 색', border: '사진 테두리 색' }[kind], mix = c == null, bg = g || (mix ? mixBg(o.map(x => kind === 'border' ? imgLine(x) : kind === 'stroke' ? lineCol(x) : x.fillType === 'gradient' ? x.g1 : kind === 'text' ? x.color : x.fill)) : /^G/.test(c) ? gCss(o[0]) : c);
+  return `<button type="button" class="btn icon qcb qcb-${kind === 'border' ? 'stroke' : kind}${mix ? ' mix' : ''}${!mix && !bg ? ' none' : ''}" data-qc="${kind}" title="${nm}${mix ? ' (여러 색)' : !bg ? ' (없음)' : ''}" aria-label="${nm}" style="--c:${bg || 'transparent'}">${kind === 'text' ? '<b>가</b>' : ''}<i></i></button>`; }
+function qColsHTML(els) { const L = els.filter(x => !x.locked); if (!L.length || !L.some(x => x.type === 'text' || canLine(x) || x.type === 'image')) return ''; return qColBtn('text', L) + qColBtn('fill', L) + qColBtn('stroke', L) + qColBtn('border', L); }
+/* 오른쪽 버튼 메뉴의 색 줄: 누르면 창 없이 바로 그 색 */
+function ctxSw(t, pre, more, none, one, cur_) { cur_ = String(cur_ || '').toUpperCase(); const n = (one ? 8 : 17) - (none ? 1 : 0), fix = ['#FFFFFF', '#111111', '#002559', '#B82837', '#F2C94C'], rc = [...(pre === 'cf' || pre === 'cs' ? [] : [txLast()]), ...recentColors()].map(c => c.toUpperCase()).filter(c => !fix.includes(c)), rest = ['#E0564B', '#F97316', '#FFD34D', '#4C8A2B', '#0EA5E9', '#2F5BEA', '#7C3AED', '#DB2777', '#6B7280', '#D4D4D8', '#8B5A2B', '#14B8A6'], L = [...new Set([...fix, ...rc.slice(0, n - 5 > 3 ? 4 : n - 5), ...rest])].slice(0, n), sep = pre === 'tx-c' ? ':' : '-';
+  return `<div class="ctx-h">${t}</div><div class="ctx-sw">${none ? `<button data-ctx="${none}" class="cx-no" title="${t} 없음" aria-label="${t} 없음"></button>` : ''}${L.map(c => `<button data-ctx="${pre}${sep}${c}" class="${c === cur_ ? 'on' : ''}" style="background:${c}" title="${t} ${c}${c === cur_ ? ' (지금 색)' : ''}" aria-label="${t} ${c}"></button>`).join('')}<button data-ctx="${more}" class="cx-more" title="더 많은 색${pre === 'cs' ? '' : ' · 그라데이션'}" aria-label="더 많은 색">＋</button></div>`; }
+function ctxW(els) { const L = els.filter(canLine), c = sameOf(L, x => Number(x.strokeW) || 0); return `<div class="ctx-w"><span>굵기</span>${[0.3, 0.5, 1, 2, 3].map(v => `<button data-ctx="cw-${v}" class="${c != null && Number(c) === v ? 'on' : ''}" title="선 굵기 ${v}mm"><i style="height:${Math.max(1, v * 2)}px"></i>${v}</button>`).join('')}</div>`; }
+
+/* ---- 여러 개를 골랐을 때 오른쪽 칸: 쓰인 색 · 글자 · 도형·선 · 사진을 종류별로 한꺼번에 (피그마의 Selection colors + 캔바의 위 색 칸) ---- */
+const mSame = (L, f) => { const v = L.map(f); return v.every(x => x === v[0]) ? v[0] : null; };
+function mSet(el, kk, v) {
+  if (kk === 'opacity') { el.opacity = v; return true; }
+  if (el.type === 'text') { if (kk === 'color') { txColor([el], v); return true; } if (kk === 'strokeC') { el.strokeC = v; lineAuto(el, 'strokeC'); return true; } if (kk === 'textW') { stSet(el, v); return true; } if (kk === 'bg') { el.bg = v; if (v && !(Number(el.pad) > 0)) el.pad = 1.5; return true; } }
+  if (el.type === 'tbl') { const q = { tblColor: 'color', tblLine: 'line', tblBg: 'cellBg', tblHead: 'headBg' }[kk]; if (q) { el[q] = v; if (q === 'line' && !(Number(el.lineW) > 0)) el.lineW = 0.3; return true; } if (kk === 'tblW') { el.lineW = Math.max(0, Number(v) || 0); return true; } }
+  if (canFill(el) && kk === 'fill') { el.fill = v; if (el.fillType && el.fillType !== 'solid') el.fillType = 'solid'; return true; }
+  if (canLine(el)) { if (kk === 'stroke') { el.stroke = v; lineAuto(el, 'stroke'); return true; } if (kk === 'strokeW') { v = Math.max(0, Number(v) || 0); el.strokeW = (lineOnly(el) || (el.type === 'path' && !el.d)) ? Math.max(0.1, v) : v; if (v && !el.stroke && !lineOnly(el)) el.stroke = '#333333'; return true; } if (kk === 'dash') { el.dash = v; return true; } if (kk === 'radius' && el.type === 'shape' && el.kind === 'rect') { el.radius = Math.max(0, Number(v) || 0); return true; } }
+  if (el.type === 'image') { if (kk === 'border') { el.border = v; lineAuto(el, 'border'); return true; } if (kk === 'borderW') { el.borderW = Math.max(0, Number(v) || 0); if (el.borderW && !el.border) el.border = '#ffffff'; return true; } if (kk === 'imgR') { el.radius = Math.max(0, Number(v) || 0); return true; } }
+  return /^(color|strokeC|textW|bg|fill|stroke|strokeW|dash|radius|border|borderW|imgR|opacity|tbl[A-Z]\w*)$/.test(kk);
+}
+/* 색만 골라 얇은 선이 저절로 생겼으면 두께 칸도 맞춤 */
+function mSyncW(kk) { const [k, L] = kk === 'stroke' ? ['strokeW', selEls().filter(canLine)] : kk === 'border' ? ['borderW', selEls().filter(x => x.type === 'image')] : ['textW', selEls().filter(x => x.type === 'text')], v = mSame(L, x => Number(x[k === 'textW' ? 'strokeW' : k]) || 0); if (v != null) document.querySelectorAll(`#inspector input[data-k="multi.${k}"]`).forEach(x => { x.value = v; if (x.type === 'range') syncCtl(x); }); }
+/* 고른 것에 쓰인 색: 요소마다 눈에 보이는 색만 */
+function selColKeys(el) { const g = el.fillType === 'gradient', K = [];
+  if (el.type === 'text') { K.push(...(g ? ['g1', 'g2'] : ['color'])); if (Number(el.strokeW) > 0) K.push('strokeC'); if (el.bg) K.push('bg'); if (Number(el.st2W) > 0) K.push('st2C'); }
+  else if (canLine(el)) { if (canFill(el)) K.push(...(g ? ['g1', 'g2'] : ['fill'])); if (lineOnly(el)) K.push(el.stroke ? 'stroke' : 'fill'); else if (Number(el.strokeW) > 0 || (el.type === 'path' && !el.d)) K.push('stroke'); }
+  else if (el.type === 'image') { if (el.border && el.borderW !== 0) K.push('border'); if (el.tint) K.push('tint'); }
+  else if (el.type === 'tbl') ['color', 'line', 'cellBg', 'zebra', ...(el.head ? ['headBg', 'headColor'] : [])].forEach(k => { if (el[k] && (k !== 'line' || Number(el.lineW) > 0)) K.push(k); });
+  if (el.shadow) K.push('shC'); return K; }
+const HTML_COL = /((?:^|[;"\s])(?:-webkit-text-stroke-color|background-color|color)\s*:\s*)(#[0-9a-f]{6}\b|rgb\([\d,\s]+\))/gi;
+/* 부분 서식 글: 글자마다 실제로 보이는 색 (겹친 옛 색은 빼고) */
+function htmlCols(el) { const t = document.createElement('template'); t.innerHTML = el.html; const C = new Set(); let base = false; const go = (n, c, st, g) => { if (n.nodeType === 3) { if (!n.nodeValue.trim()) return; if (!g) { if (c) C.add(c); else base = true; } if (st) C.add(st); return; } if (n.nodeType !== 1 && n.nodeType !== 11) return; const s = n.style; if (s) { const bg = s.backgroundColor; if (bg && !/transparent|rgba/.test(bg)) C.add(rgbHex(bg)); if (/gradient/.test(s.backgroundImage)) g = true; else if (s.color && s.color !== 'transparent') { c = s.color[0] === '#' ? s.color : rgbHex(s.color); g = false; } const w = parseFloat(s.getPropertyValue('-webkit-text-stroke-width')); if (w === 0) st = ''; else if (w > 0) st = rgbHex(s.getPropertyValue('-webkit-text-stroke-color')); } n.childNodes.forEach(x => go(x, c, st, g)); }; go(t.content, '', '', false); return { C, base }; }
+function selCols(els) { const n = new Map(), add = c => { if (isHex6(c)) { c = c.toUpperCase(); n.set(c, (n.get(c) || 0) + 1); } };
+  els.forEach(el => { if (el.locked) return; const R = el.type === 'text' && el.html && el.htmlFor === el.text ? htmlCols(el) : null, one = new Set(); selColKeys(el).forEach(k => { if (!(k === 'color' && R && !R.base) && isHex6(el[k])) one.add(el[k].toUpperCase()); }); if (R) R.C.forEach(c => one.add(c.toUpperCase())); one.forEach(add); });
+  return [...n].sort((a, b) => b[1] - a[1]); }
+function cpSelCol(from) { const F0 = from.toUpperCase(), base = selEls().filter(x => !x.locked).map(clone), n = (selCols(base).find(x => x[0] === F0) || [0, 0])[1]; let now = F0;
+  return { title: '쓰인 색 바꾸기', note: `이 색을 쓴 ${n}곳`, avoid: true, value: () => { for (const b of base) { const el = find(b.id), k = el && selColKeys(b).find(k => String(b[k] || '').toUpperCase() === F0); if (k) return el[k]; } return now; }, set(c, live) { now = c; base.forEach(b => { const el = find(b.id); if (!el) return; selColKeys(b).forEach(k => { if (String(b[k] || '').toUpperCase() === F0) el[k] = c; }); if (b.type === 'text' && b.html) el.html = String(b.html).replace(HTML_COL, (q, a, x) => (x[0] === '#' ? x : rgbHex(x)).toUpperCase() === F0 ? a + c : q); }); cpDone(live); } }; }
+const mColsHTML = els => { const L = selCols(els); return L.length ? `<div class="pk-lb">고른 것에 쓰인 색 <small>색을 누르면 그 색만 모두 바꿉니다</small></div><div class="scols">${L.slice(0, 24).map(([c, n]) => `<button type="button" data-selcol="${c}" title="${c} · ${n}곳"><i style="background:${c}"></i><span>${n}</span></button>`).join('')}</div>` : ''; };
+function mRefresh() { const d = $('#mCols'); if (d) d.innerHTML = mColsHTML(selEls()); renderQbar(); }
+function multiHTML(els) {
+  const grouped = els.some(e => e.group), T = els.filter(e => e.type === 'text'), FL = els.filter(canFill), LN = els.filter(canLine), IM = els.filter(e => e.type === 'image'), RC = els.filter(e => e.type === 'shape' && e.kind === 'rect'), TB = els.filter(e => e.type === 'tbl');
+  const C = (label, k, L, f, d) => { const A = L.map(f).map(x => String(x || '').toUpperCase()), v = A.every(x => x === A[0]) ? A[0] : null, hx = isHex6(v), ty = hx ? '' : v == null ? 'mixed' : v[0] === 'G' ? 'grad' : 'none', st = ty === 'mixed' ? mixBg(L.map(x => { const q = f(x); return String(q)[0] === 'G' ? x.g1 : q; })) : ty === 'grad' ? gCss(L[0]) : '';
+    return `<label class="f${label ? '' : ' tc-f'}">${label ? `<span>${label}</span>` : ''}<input data-k="multi.${k}" type="color" value="${hx ? v : d || '#000000'}"${ty ? ` data-mixed="${ty}"` : ''}${st ? ` style="--mix:${st}"` : ''}></label>`; };
+  const S = (label, k, L, f, o) => { const v = mSame(L, f), h = F(label, 'multi.' + k, v == null ? Math.max(...L.map(f)) : v, Object.assign({ type: 'slider' }, o)); return v == null ? h.replace('class="sl"', 'class="sl mxs"').replace(/(<input class="num"[^>]*?) value="[^"]*"/, '$1 value="" placeholder="여러 값"') : h; };
+  const cnt = L => L.length > 1 ? L.length + '개 한꺼번에' : '1개', on = (L, f) => L.every(f) ? 'on' : '', size = mSame(T, t => t.size), lw = LN.length && mSame(LN, x => Number(x.strokeW) || 0), ds = LN.length && mSame(LN, x => x.dash || ''), al = T.length && mSame(T, x => x.align || 'left'), U = unionBox(els);
+  const swm = (k, L, f) => { const v = sameOf(L, f); return `<div class="swrow s20">${swList().map(c => `<button type="button" class="swb ${v === c ? 'on' : ''}" data-mset="${k}:${c}" style="background:${c}" title="${c}"></button>`).join('')}</div>`; };
+  return `<h2>${els.length}개 선택${grouped ? ' <small>그룹</small>' : ''}</h2><div class="row"><button class="btn sm" id="mGroup">${grouped ? '그룹 해제' : '그룹으로 묶기'}</button><button class="btn sm" id="mLock">모두 잠금</button><button class="btn sm" id="mUnlock">잠금 해제</button></div>
+    <div id="mCols">${mColsHTML(els)}</div>
+    ${T.length ? `<h3>글자 <small>${cnt(T)}</small></h3><div class="pk-lb">글자 색</div>${swm('color', T, x => x.fillType === 'gradient' ? 'G' : x.color)}<div class="tc-row">${C('', 'color', T, x => x.fillType === 'gradient' ? 'G' + x.g1 + x.g2 : x.color)}<button type="button" class="btn sm" data-cpopen="text" title="더 많은 색 · 직접 고르기 · 그라데이션">더 많은 색 ▾</button></div>
+      <div class="row" style="margin-top:8px"><label class="f" style="flex:1;margin:0"><span>글꼴${mSame(T, t => t.font) == null ? ' <em class="mx">서로 다름</em>' : ''}</span>${fontPicker('font', T[0].font)}</label><label class="f" style="flex:0 0 92px;margin:0"><span>크기(pt)</span><input data-k="multi.size" type="number" step="0.5" min="1" value="${size == null ? '' : size}" placeholder="서로 다름"></label></div>
+      <div class="tfmt">${[['bold', '<b>B</b>', '굵게'], ['italic', '<i>I</i>', '기울임'], ['underline', '<u>U</u>', '밑줄'], ['strike', '<s>S</s>', '취소선']].map(([k, t, n]) => `<button type="button" data-mfmt="${k}" class="${on(T, x => fmtOn(x, k))}" title="${n}">${t}</button>`).join('')}<span class="tf-gap"></span>${[['left', '왼쪽'], ['center', '가운데'], ['right', '오른쪽'], ['justify', '양쪽']].map(([a, t]) => `<button type="button" class="tf-al${al === a ? ' on' : ''}" data-mal="${a}" title="${t} 정렬">${VIC.al(a)}</button>`).join('')}</div>
+      <div class="grid2 tc-st">${S('글자 테두리', 'textW', T, x => Number(x.strokeW) || 0, { min: 0, max: 12, step: 0.25, unit: 'pt', def: 0 })}${C('테두리 색', 'strokeC', T, x => Number(x.strokeW) > 0 ? x.strokeC : '', '#1E2B5A')}</div>
+      <div class="tc-row">${C('글자 뒤 배경', 'bg', T, x => x.bg || '', '#ffffff')}<button type="button" class="btn sm" data-mset="bg:">배경 없음</button></div>` : ''}
+    ${FL.length ? `<h3>채우기 <small>${cnt(FL)}</small></h3>${swm('fill', FL, x => x.fillType === 'gradient' ? 'G' : x.fill)}<div class="tc-row">${C('', 'fill', FL, x => x.fillType === 'gradient' ? 'G' + x.g1 + x.g2 : x.fill, '#ffffff')}<button type="button" class="btn sm" data-mset="fill:" title="채우기 없음 (투명)">없음</button><button type="button" class="btn sm" data-cpopen="fill" title="더 많은 색 · 직접 고르기 · 그라데이션">더 많은 색 ▾</button></div>` : ''}
+    ${LN.length ? `<h3>선 <small>${cnt(LN)}</small></h3><div class="tfq">${[[0, '없음'], [0.3, '얇게'], [0.5, '보통'], [1, '굵게'], [2, '아주 굵게']].filter(x => x[0] || LN.some(e => !lineOnly(e))).map(([v, t]) => `<button type="button" data-mset="strokeW:${v}" class="${lw === v ? 'on' : ''}" title="선 굵기 ${v}mm">${t}</button>`).join('')}</div>
+      <div class="grid2 tc-st">${S('굵기', 'strokeW', LN, x => Number(x.strokeW) || 0, { min: 0, max: 8, step: 0.1, unit: 'mm', def: 0 })}${C('선 색', 'stroke', LN, lineCol, '#333333')}</div>
+      <div class="pk-lb">선 무늬</div><div class="pk sm">${[['', '실선'], ['3 2', '긴 점선'], ['1.5 1.5', '점선'], ['0.1 2', '점점선'], ['6 2 1.5 2', '쇄선']].map(([v, t]) => `<button type="button" class="pk-b${ds === v ? ' on' : ''}" data-mset="dash:${v}" title="${t}" aria-label="${t}"><span class="pk-ic">${VIC.dash(v)}</span></button>`).join('')}</div>${RC.length ? S(`네모 모서리 둥글게${RC.length < LN.length ? ` <small>${RC.length}개</small>` : ''}`, 'radius', RC, x => Number(x.radius) || 0, { min: 0, max: 40, step: 0.5, unit: 'mm', def: 0 }) : ''}` : ''}
+    ${IM.length ? `<h3>사진·그림 <small>${cnt(IM)}</small></h3>${IM.filter(x => !x.locked).length >= 2 ? '<div class="row" style="margin:0 0 6px"><button class="btn sm primary" id="mArrange" title="사진을 쪽 안에 크기까지 맞춰 배치 — 격자·모자이크·한 줄·강조형 (오른쪽 단추 메뉴에도 있음)">사진 쪽에 맞춰 배치…</button></div>' : ''}<div class="grid2 tc-st">${S('테두리 두께', 'borderW', IM, x => x.border ? (x.borderW == null ? 0.5 : Number(x.borderW)) : 0, { min: 0, max: 10, step: 0.25, unit: 'mm', def: 0 })}${C('테두리 색', 'border', IM, x => x.border || '', '#ffffff')}</div>${S('모서리 둥글게', 'imgR', IM, x => Number(x.radius) || 0, { min: 0, max: 40, step: 0.5, unit: 'mm', def: 0 })}` : ''}
+    ${TB.length ? `<h3>표 <small>${cnt(TB)}</small></h3><div class="grid2 tc-st">${C('글자 색', 'tblColor', TB, x => x.color, '#1a1a1a')}${C('칸 색', 'tblBg', TB, x => x.cellBg, '#ffffff')}</div><div class="grid2 tc-st">${C('머리 줄 색', 'tblHead', TB, x => x.headBg, '#1E2B5A')}${C('선 색', 'tblLine', TB, x => Number(x.lineW) > 0 ? x.line : '', '#9AA3B2')}</div>${S('선 굵기', 'tblW', TB, x => Number(x.lineW) || 0, { min: 0, max: 1.5, step: 0.05, unit: 'mm', def: 0.3 })}` : ''}
+    <h3>투명도 · 그림자</h3>${S('투명도', 'opacity', els, x => x.opacity == null ? 1 : x.opacity, { min: 0, max: 1, step: 0.01, pct: true, def: 1 })}<div class="tfq"><span>그림자</span>${[['0', '없음'], ['0.4,0.8,2.2,0.22', '부드럽게'], ['0.6,0.7,0.2,0.45', '또렷하게'], ['0,2.2,3.5,0.3', '떠 있게']].map(([v, t]) => `<button type="button" data-msh="${v}" class="${v === '0' && els.every(x => !x.shadow) ? 'on' : ''}">${t}</button>`).join('')}</div>
+    <h3>묶음 위치·크기 <small>mm</small></h3><div class="grid4">${[['X', 'x'], ['Y', 'y'], ['너비', 'w'], ['높이', 'h']].map(([t, k]) => F(t, 'grp.' + k, r1(U[k]), { type: 'number', step: 0.5 })).join('')}</div>
+    <p class="hint">도구 막대의 정렬·간격 균등 버튼으로 맞추고, 끌어서 함께 옮깁니다.</p>`;
+}
+function multiClick(e) {
+  const b = e.target.closest('button'); if (!b) return; const els = selEls(), L = els.filter(x => !x.locked), d = b.dataset, end = () => { lockSay(els); commit(); rerender(); };
+  if (d.fp) { openFontPop(b); return; }
+  if (d.selcol) { openCP(cpSelCol(d.selcol), b); return; }
+  if (d.mset) { const i = d.mset.indexOf(':'), k = d.mset.slice(0, i), v = d.mset.slice(i + 1); L.forEach(x => mSet(x, k, v)); if (isHex6(v)) noteColor(v); if (k === 'color') txLastSet(v); end(); return; }
+  if (d.mfmt) { const T = L.filter(x => x.type === 'text'), on = !T.every(x => fmtOn(x, d.mfmt)); T.forEach(x => { if (d.mfmt === 'bold') x.weight = on ? 700 : 400; else x[d.mfmt] = on; stripRich(x, d.mfmt); }); end(); return; }
+  if (d.mal) { L.filter(x => x.type === 'text').forEach(x => setK(x, 'align', d.mal)); end(); return; }
+  if (d.msh != null) { L.forEach(x => { if (d.msh === '0') { x.shadow = false; return; } const [a, c, f, g] = d.msh.split(',').map(Number); Object.assign(x, { shadow: true, shX: a, shY: c, shB: f, shA: g, shC: x.shC || '#000000' }); }); end(); return; }
+  if (b.id === 'mGroup') toggleGroup(); if (b.id === 'mArrange') { openArrange(); return; }
+  if (b.id === 'mLock' || b.id === 'mUnlock') { els.forEach(x => x.locked = b.id === 'mLock'); commit(); renderOverlay(); renderInspector(); }
 }
 function rgbHex(s) { const m = String(s).match(/\d+/g); return m ? '#' + m.slice(0, 3).map(x => Number(x).toString(16).padStart(2, '0')).join('') : '#000000'; }
 new MutationObserver(() => decorateColors($('#inspector'))).observe($('#inspector'), { childList: true, subtree: true });
