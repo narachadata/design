@@ -43,7 +43,44 @@ NC.astream = (function () {
     const mv = tops.find(b => b.ty === 'moov'); if (!mv || mv.p + mv.sz > blob.size) return null; return { mv, L: mv.sz < (256 << 20) ? qtLite(new Uint8Array(await blob.slice(mv.p, mv.p + mv.sz).arrayBuffer())) : null }; })().catch(() => null)); return moovC.get(blob); }
   /* 동영상 화면 형식: ProRes 같은 편집용 형식은 크롬·엣지가 풀지 못해 화면이 검게 나옴 */
   const PRORES = { apco: 'ProRes 422 Proxy', apcs: 'ProRes 422 LT', apcn: 'ProRes 422', apch: 'ProRes 422 HQ', ap4h: 'ProRes 4444', ap4x: 'ProRes 4444 XQ', aprh: 'ProRes RAW HQ', aprn: 'ProRes RAW' };
-  async function vcodec(blob) { try { const h = new Uint8Array(await blob.slice(4, 8).arrayBuffer()); if (!/ftyp|moov|mdat|wide|free|skip|pnot/.test(String.fromCharCode(...h))) return null; const T = await moovAt(blob), v = T && T.L && T.L.tracks.find(t => t.type === 'vide'); if (!v) return null; return { fcc: v.fcc, prores: PRORES[v.fcc] || '', dur: v.dur || T.L.dur }; } catch (e) { return null; } }
+  /* ---------- ProRes 화면: 크롬이 못 푸는 것을 prores.js 일꾼들이 나눠 풂 (12/22) ---------- */
+  const PR_OK = { apco: 1, apcs: 1, apcn: 1, apch: 1, ap4h: 1, ap4x: 1 };
+  const PRP = { ws: [], id: 0, cs: { primaries: 'bt709', transfer: 'bt709', matrix: 'bt709', fullRange: false } };
+  function prPool() {
+    if (PRP.ws.length) return PRP.ws; const n = Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) - 2));
+    for (let i = 0; i < n; i++) { const w = new Worker('prores.js?v=' + (window.NARACAL_VER || '')); w.jobs = new Map();
+      w.onmessage = e => { const j = w.jobs.get(e.data.id); if (!j) return; w.jobs.delete(e.data.id); if (e.data.err) j.rej(new Error(e.data.err)); else j.res(e.data); };
+      w.onerror = e => { w.jobs.forEach(j => j.rej(new Error('ProRes 풀기 실패'))); w.jobs.clear(); const k = PRP.ws.indexOf(w); if (k >= 0) PRP.ws.splice(k, 1); try { w.terminate(); } catch (er) {} };
+      PRP.ws.push(w); }
+    return PRP.ws;
+  }
+  function prDecode(buf, half) { const ws = prPool(); if (!ws.length) return Promise.reject(new Error('ProRes 일꾼 없음')); const w = ws.reduce((a, b) => a.jobs.size <= b.jobs.size ? a : b), id = ++PRP.id; return new Promise((res, rej) => { w.jobs.set(id, { res, rej }); w.postMessage({ id, buf, half }, [buf]); }); }
+  /* 표본(한 장)마다 파일 안 자리·크기·시각 */
+  function prTable(v) {
+    if (!v.sz || v.sz.length !== v.n || !v.co.length) return null; const S = []; let s = 0, sci = 0;
+    for (let c = 0; c < v.co.length && s < v.n; c++) { while (sci + 1 < v.sc.length && v.sc[sci + 1][0] - 1 <= c) sci++; const per = v.sc.length ? v.sc[sci][1] : 1; let o = v.co[c]; for (let j = 0; j < per && s < v.n; j++) { S.push({ o, z: v.sz[s], t: 0 }); o += v.sz[s]; s++; } }
+    const ts = v.ts || 600; let t = 0, i = 0; if (v.tt && v.tt.length) { for (const [n, d] of v.tt) for (let k = 0; k < n && i < S.length; k++) { S[i++].t = t / ts; t += d; } }
+    if (i < S.length) { const d = (v.dur || S.length / 30) / S.length; for (; i < S.length; i++) S[i].t = i * d; }
+    return S;
+  }
+  /* frames()와 같은 꼴: at(t) → 그 시각 그림(VideoFrame, 다음 at까지 유효) · pair() · close(). o.half: 가로·세로 절반(미리보기 복사본) */
+  async function proresFrames(blob, o) {
+    const T = await moovAt(blob), v = T && T.L && T.L.tracks.find(t => t.type === 'vide'); if (!v || !PR_OK[v.fcc] || typeof Worker === 'undefined') return null;
+    const S = prTable(v); if (!S || !S.length) return null; const half = !!(o && o.half), AH = Math.max(4, prPool().length * 2);
+    const C = new Map(); let last = -1, cur = -1, shut = false;
+    const get = i => { if (!C.has(i)) { const p = (async () => { const s = S[i], buf = await blob.slice(s.o, s.o + s.z).arrayBuffer(), r = await prDecode(buf, half); const nx = S[i + 1];
+      const f = new VideoFrame(new Uint8Array(r.data), { format: 'I420', codedWidth: r.w, codedHeight: r.h, timestamp: Math.round(s.t * 1e6), duration: nx ? Math.max(1, Math.round((nx.t - s.t) * 1e6)) : undefined, colorSpace: PRP.cs });
+      if (shut || C.get(i) !== p) { f.close(); throw new Error('닫힘'); } p.f = f; return f; })(); p.catch(() => {}); C.set(i, p); } return C.get(i); };
+    const drop = (keep) => { C.forEach((p, i) => { if (!keep(i)) { C.delete(i); if (p.f) { p.f.close(); p.f = null; } } }); };
+    const idx = t => { let a = 0, b = S.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (S[m].t <= t + 0.005) a = m; else b = m - 1; } return a; };
+    return { prores: PRORES[v.fcc], rot: 0, hdr: false, webm: false, pts: S.map(s => s.t), async at(t) {
+      const i = idx(t), seq = last >= 0 && i >= last && i <= last + 3; last = i;
+      drop(k => k === cur || (k >= i && k <= i + AH + 2)); if (seq || i === 0) for (let k = i + 1; k <= Math.min(S.length - 1, i + AH); k++) get(k);
+      const f = await get(i); if (shut) throw new Error('닫힘'); cur = i; drop(k => k >= i && k <= i + AH + 2); return f;
+    }, pair: () => { const a = C.get(cur), b = C.get(cur + 1); return [(a && a.f) || null, (b && b.f) || null]; },
+    close: () => { shut = true; drop(() => false); } };
+  }
+  async function vcodec(blob) { try { const h = new Uint8Array(await blob.slice(4, 8).arrayBuffer()); if (!/ftyp|moov|mdat|wide|free|skip|pnot/.test(String.fromCharCode(...h))) return null; const T = await moovAt(blob), v = T && T.L && T.L.tracks.find(t => t.type === 'vide'); if (!v) return null; return { fcc: v.fcc, prores: PRORES[v.fcc] || '', ok: !!(PR_OK[v.fcc] && v.sz && typeof Worker !== 'undefined'), w: v.vw, h: v.vh, dur: v.dur || T.L.dur }; } catch (e) { return null; } }
   const mp4OpenV = async blob => { const o = await mp4Open(blob); return o.lite ? {} : o; };
   /* QuickTime·MP4 목차(moov)를 mp4box 없이 가볍게: 트랙마다 종류·길이·표본 수·소리 형식·조각 위치 */
   function qtLite(u) {
@@ -54,9 +91,10 @@ NC.astream = (function () {
           if (['mdia', 'minf', 'stbl'].includes(t3)) deep(a4, b4);
           else if (t3 === 'mdhd') { const v = u[a4]; k.ts = v === 1 ? dv.getUint32(a4 + 20) : dv.getUint32(a4 + 12); k.dur = (v === 1 ? Number(dv.getBigUint64(a4 + 24)) : dv.getUint32(a4 + 16)) / (k.ts || 1); }
           else if (t3 === 'hdlr' && !k.type) k.type = ty(a4 + 4);
-          else if (t3 === 'stsd') { const e0 = a4 + 8; k.fcc = ty(e0); const q = e0 + 16, ver = dv.getUint16(q); k.ver = ver; k.ch = dv.getUint16(q + 8); k.bits = dv.getUint16(q + 10); k.sr = dv.getUint32(q + 16) / 65536;
+          else if (t3 === 'stsd') { const e0 = a4 + 8; k.fcc = ty(e0); const q = e0 + 16, ver = dv.getUint16(q); k.ver = ver; k.ch = dv.getUint16(q + 8); k.bits = dv.getUint16(q + 10); k.sr = dv.getUint32(q + 16) / 65536; k.vw = dv.getUint16(q + 16); k.vh = dv.getUint16(q + 18);
             if (ver === 1) { k.bpf = dv.getUint32(q + 28); } else if (ver === 2) { k.sr = dv.getFloat64(q + 24); k.ch = dv.getUint32(q + 32); k.bits = dv.getUint32(q + 40); k.flags = dv.getUint32(q + 44); k.bpf = dv.getUint32(q + 48) / Math.max(1, dv.getUint32(q + 52)); } }
-          else if (t3 === 'stsz') { k.ssz = dv.getUint32(a4 + 4); k.n = dv.getUint32(a4 + 8); }
+          else if (t3 === 'stsz') { k.ssz = dv.getUint32(a4 + 4); k.n = dv.getUint32(a4 + 8); if (!k.ssz && k.n < 4e6 && a4 + 12 + k.n * 4 <= b4) { k.sz = new Uint32Array(k.n); for (let i = 0; i < k.n; i++) k.sz[i] = dv.getUint32(a4 + 12 + i * 4); } }
+          else if (t3 === 'stts') { const n = dv.getUint32(a4 + 4); if (n < 2e6) { k.tt = []; for (let i = 0; i < n; i++) k.tt.push([dv.getUint32(a4 + 8 + i * 8), dv.getUint32(a4 + 12 + i * 8)]); } }
           else if (t3 === 'stsc') { const n = dv.getUint32(a4 + 4); for (let i = 0; i < n; i++) k.sc.push([dv.getUint32(a4 + 8 + i * 12), dv.getUint32(a4 + 12 + i * 12)]); }
           else if (t3 === 'stco' || t3 === 'co64') { const n = dv.getUint32(a4 + 4); for (let i = 0; i < n; i++) k.co.push(t3 === 'co64' ? Number(dv.getBigUint64(a4 + 8 + i * 8)) : dv.getUint32(a4 + 8 + i * 4)); }
         }); deep(a2, b2); }); });
@@ -97,6 +135,8 @@ NC.astream = (function () {
   }
   async function probeMp4(blob) {
     const o9 = await mp4Open(blob); if (o9.lite) return liteProbe(o9.lite); const { f, ready } = o9;
+    /* 무압축 소리(.mov의 lpcm·sowt 등): mp4box가 소리 트랙으로 안 쳐 「소리 없음」이 되던 것 — 짧은 파이널컷 원본 */
+    { const T = await moovAt(blob), a = T && T.L && T.L.tracks.find(t => t.type === 'soun'); if (a && PCM4[a.fcc] && !(ready.audioTracks && ready.audioTracks.length)) return liteProbe(T.L); }
     const at = ready.audioTracks && ready.audioTracks[0]; if (!at) return { kind: 'mp4', noAudio: true, dur: ready.duration / ready.timescale };
     const trak = f.getTrackById(at.id), entry = trak.mdia.minf.stbl.stsd.entries[0];
     let desc = null; try { const dsi = entry.esds.esd.descs[0].descs[0]; desc = dsi && dsi.data ? new Uint8Array(dsi.data) : null; } catch (e) {}
@@ -349,7 +389,8 @@ NC.astream = (function () {
     return { cfg, S, rot: 0, hdr, cs, webm: true };
   }
   const tick = (() => { const ch = new MessageChannel(), q = []; ch.port1.onmessage = () => { const f = q.shift(); if (f) f(); }; return () => new Promise(r => { q.push(r); ch.port2.postMessage(0); }); })();
-  async function frames(blob, anyColor) {
+  async function frames(blob, anyColor, o) {
+    { const vc = await vcodec(blob); if (vc && vc.prores) return vc.ok ? proresFrames(blob, o) : null; }
     const info = await probeVideo(blob, anyColor); if (!info) return null; const { cfg, S, rot } = info;
     let dec = null, i = 0, out = [], err = null, tgt = 0, last = -1, ended = false, buf = null, bo = 0;
     const drop = () => { while (out.length > 1 && out[1].timestamp <= tgt) out.shift().close(); };
