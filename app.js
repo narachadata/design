@@ -4890,7 +4890,7 @@ function tlCtx(e) {
   const C = tlCx = { T }; let m;
   if ((m = t.closest('[data-tr]'))) { const i = C.i = Number(m.dataset.tr), pg = doc.pages[i], x = L.find(q => q.i === i), has = !!(x && x.xt);
     return openCtx(e, [H(`${i + 1}번 → ${i + 2}번 장면 넘김`), ['tlc-trpick', has ? '넘김 효과 바꾸기…' : '넘김 효과 넣기…'], ...(has ? [row('길이', [0.4, 0.8, 1.4].map(v => [`trlen:${v}`, v + '초', Math.abs(Number(pg.vturn || vset().turn) - v) < 0.01])), ['tlc-trall', '모든 장면에 같은 넘김'], '-', ['tlc-trno', '넘김 없애기']] : [])]); void pg; }
-  if ((m = t.closest('[data-mk]'))) { C.mk = m.dataset.mk; return openCtx(e, [H('마커'), ['tlc-mkgo', '재생 헤드를 여기로'], ['tlc-mkname', '이름 바꾸기…'], ['tlc-chap', '유튜브 챕터 글 만들기…'], '-', ['tlc-mkdel', '마커 지우기']]); }
+  if ((m = t.closest('[data-mk]'))) { C.mk = m.dataset.mk; return openCtx(e, [H('마커'), ['tlc-mkgo', '재생 헤드를 여기로'], ['tlc-mkname', '이름 바꾸기…'], ['tlc-chap', '유튜브 챕터 글 만들기…'], ['tlc-hl', '마커 둘레만 남기기 (하이라이트)…'], '-', ['tlc-mkdel', '마커 지우기']]); }
   if ((m = t.closest('[data-it]'))) {
     const f = tlFind(m.dataset.it); if (!f) return; const { t: tr, it } = f, wasSel = tl.selIt === it.id || tl.selIts.has(it.id), multi = tlSelCount() > 1 && wasSel; C.id = it.id; if (!multi) { tl.selAu = false; tl.selScene = false; } tl.selIt = it.id; tl.selTr = tr.id; if (!multi) { tlSelClear(); tl.selIt = it.id; tlSelLinked(); } renderTimeline();
     const lkM = tlSelList().some(x => x.it.lk) ? [['tlc-unlk', '묶음 풀기 (따로 옮기기)', 'Shift+Ctrl+G']] : [];
@@ -4918,7 +4918,7 @@ function tlCtx(e) {
   if ((m = t.closest('[data-th]'))) { const tr = tracks().find(q => q.id === m.dataset.th); if (!tr) return; C.tid = tr.id; const same = tracks().filter(q => (q.type === 'audio') === (tr.type === 'audio')), k = same.indexOf(tr);
     return openCtx(e, [H(`트랙 — ${tr.name}`), ['tlc-trname', '이름 바꾸기…'], ['tlc-trmute', tr.type === 'audio' ? (tr.mute ? '소리 켜기' : '소리 끄기') : (tr.mute ? '보이기' : '숨기기')], ['tlc-trsel', '이 트랙의 클립 모두 고르기', '', !(tr.items || []).length], '-', ['tlc-trup', '위로', '', k <= 0], ['tlc-trdn', '아래로', '', k >= same.length - 1], ['tlc-tradd', '트랙 추가…'], '-', ['tlc-trdel', '트랙 지우기']]); }
   if (t.closest('.tl-heads')) return openCtx(e, [['tlc-tradd', '트랙 추가…']]);
-  if (t.closest('#tlRuler')) { const nMk = (doc.markers || []).length; return openCtx(e, [H(fmtTC(T)), ['tlc-go', '재생 헤드를 여기로'], ['tlc-mk', '마커 넣기', 'M'], ['tlc-loud', tl.range ? '범위에서 소리 큰 곳에 마커 넣기' : '소리 큰 곳에 마커 넣기 (기합·박수)'], ['tlc-chap', '유튜브 챕터 글 만들기…'], ...(nMk ? [['tlc-mkclr', `마커 모두 지우기 (${nMk}개)`]] : []), '-', ['tlc-rin', '여기부터 범위 시작', 'I'], ['tlc-rout', '여기까지 범위 끝', 'O'], ...(tl.range ? [['tlc-rplay', '범위만 재생', '/'], ['tlc-rdel', '범위 잘라 내기 (뒤를 당김)', 'Delete'], ['tlc-rno', '범위 풀기', 'Alt+X']] : []), '-', ['tlc-fit', '타임라인 전체 보기', 'Shift+Z']]); }
+  if (t.closest('#tlRuler')) { const nMk = (doc.markers || []).length; return openCtx(e, [H(fmtTC(T)), ['tlc-go', '재생 헤드를 여기로'], ['tlc-mk', '마커 넣기', 'M'], ['tlc-loud', tl.range ? '범위에서 소리 큰 곳에 마커 넣기' : '소리 큰 곳에 마커 넣기 (기합·박수)'], ['tlc-chap', '유튜브 챕터 글 만들기…'], ...(nMk ? [['tlc-hl', '마커 둘레만 남기기 (하이라이트)…'], ['tlc-mkclr', `마커 모두 지우기 (${nMk}개)`]] : []), '-', ['tlc-rin', '여기부터 범위 시작', 'I'], ['tlc-rout', '여기까지 범위 끝', 'O'], ...(tl.range ? [['tlc-rplay', '범위만 재생', '/'], ['tlc-rdel', '범위 잘라 내기 (뒤를 당김)', 'Delete'], ['tlc-rno', '범위 풀기', 'Alt+X']] : []), '-', ['tlc-fit', '타임라인 전체 보기', 'Shift+Z']]); }
   const tr = (m = t.closest('[data-row]')) && tracks().find(q => q.id === m.dataset.row), bg = t.closest('.tl-aud'); C.tid = tr ? tr.id : null;
   openCtx(e, [H(fmtTC(T)), ['tlc-go', '재생 헤드를 여기로'], P, P2, '-', ...(bg ? [['tlc-bgpick', '배경 음악 넣기…']] : []), ['tlc-cap', '자막 넣기', 'Alt+C'], ['tlc-title', '제목 넣기', 'Alt+T'], ['tlc-lower', '이름표 넣기', 'Alt+Shift+T'], ['tlc-logo', '로고·사진 얹기…'], ['tlc-rec', '목소리 녹음 시작', 'Alt+Shift+A'], ['tlc-scene', '새 장면 넣기', 'Alt+W'], '-', ['tlc-mk', '마커 넣기', 'M'], ['tlc-tradd', '트랙 추가…'], ['tlc-fit', '타임라인 전체 보기', 'Shift+Z']]);
 }
@@ -4974,7 +4974,7 @@ async function tlCtxDo(k) {
     case 'trno': tlTiming(() => { doc.pages[C.i].vtrans = 'none'; }); done('넘김 효과를 없앴습니다'); return;
     case 'trall': { const p0 = doc.pages[C.i]; tlTiming(() => doc.pages.forEach(p => { if (p.vsplit) return; p.vtrans = p0.vtrans || vset().trans; p.vturn = p0.vturn; })); done('모든 장면에 같은 넘김을 넣었습니다'); return; }
     case 'mkgo': case 'mkname': case 'mkdel': { const mk = (doc.markers || []).find(q => q.id === C.mk); if (!mk) return; if (a === 'mkgo') { tlPause(); tlSeek(Number(mk.t)); } else if (a === 'mkdel') { doc.markers = doc.markers.filter(q => q !== mk); done('마커를 지웠습니다'); } else { const nm = await dvAsk('마커 이름', '이 자리에 적어 둘 말', mk.name || ''); if (nm != null) { mk.name = String(nm).trim().slice(0, 40); done(); } } return; }
-    case 'loud': loudMarks(); return; case 'chap': ytChapters(); return; case 'mkclr': { const n9 = (doc.markers || []).length; doc.markers = []; commit(); renderTimeline(); toastUndo(`마커 ${n9}개를 모두 지웠습니다`); return; }
+    case 'loud': loudMarks(); return; case 'chap': ytChapters(); return; case 'hl': hlKeep(); return; case 'mkclr': { const n9 = (doc.markers || []).length; doc.markers = []; commit(); renderTimeline(); toastUndo(`마커 ${n9}개를 모두 지웠습니다`); return; }
     case 'go': go(); tlDraw().catch(() => {}); return; case 'mk': go(); tlAddMarker(); return; case 'fit': tl.fit = true; renderTimeline(); return;
     case 'rin': tlSetRange(C.T, tl.range && tl.range.b > C.T ? tl.range.b : tlScenes().total); return; case 'rout': tlSetRange(tl.range && tl.range.a < C.T ? tl.range.a : 0, C.T); return;
     case 'rplay': tlPlayRange(); return; case 'rdel': tlDeleteRange(); return; case 'rno': tlSetRange(null, null); return;
@@ -6448,10 +6448,10 @@ function tlQuietDlg(pgId) {
   d.querySelector('#qtMin').onchange = draw; d.addEventListener('change', e => { const c = e.target.closest('[data-qt]'); if (!c) return; const k = Number(c.dataset.qt); if (c.checked) off.delete(k); else off.add(k); lab(); });
   d.querySelector('[data-close]').onclick = () => d.close(); d.addEventListener('close', () => d.remove()); d.querySelector('#qtGo').onclick = () => { const S = L.filter((_, k) => !off.has(k)); d.close(); tlCutRuns(S); }; draw(); d.showModal();
 }
-function tlCutRuns(S) {
+function tlCutRuns(S, msg) {
   let n = 0, sum = 0, t0 = null; S.slice().sort((p, q) => q[0] - p[0]).forEach(([a, b]) => { if (doc.pages.length < 1) return; const at = T => tlScenes().list.find(q => T >= q.t0 - 1e-6 && T < q.t0 + q.dur - 1e-6), x = at((a + b) / 2); if (!x) return;
     if (b < x.t0 + x.dur - 0.31) { if (typeof tlSplitCore(b) === 'string') return; } if (a > x.t0 + 0.31) { if (typeof tlSplitCore(a) === 'string') return; } const y = at((a + b) / 2); if (!y || doc.pages.length < 2) return; const snap = tlConnSnap(); doc.pages.splice(y.i, 1); snap({ dropOrphans: true }); n++; sum += b - a; t0 = a; });
-  if (!n) { toast('자를 수 있는 곳이 없습니다', true); return; } tlSelClear(); commit(); cur = clamp(cur, 0, doc.pages.length - 1); goto(cur); if (t0 != null) tlSeek(Math.max(0, t0 - 0.5), false); renderTimeline(); toastUndo(`말 없는 구간 ${n}곳(${sum.toFixed(1)}초)을 잘라냈습니다`);
+  if (!n) { toast('자를 수 있는 곳이 없습니다', true); return; } tlSelClear(); commit(); cur = clamp(cur, 0, doc.pages.length - 1); goto(cur); if (t0 != null) tlSeek(Math.max(0, t0 - 0.5), false); renderTimeline(); toastUndo(msg ? msg(n, sum) : `말 없는 구간 ${n}곳(${sum.toFixed(1)}초)을 잘라냈습니다`);
 }
 /* ---- 박자에 마커 찍기 (캡컷의 박자 맞춤처럼): 음악의 박을 찾아 마커를 찍어 두면, 장면 끝을 끌 때 박자에 착 붙음 ---- */
 async function tlBeats(itId, every) {
@@ -7047,6 +7047,24 @@ async function loudMarks() {
   if (!add.length) { toast(C.length ? '그 자리에는 이미 마커가 있습니다' : '소리가 갑자기 커지는 곳을 찾지 못했습니다', true); return; }
   add.forEach(t => M.push({ id: uid(), t, name: '큰 소리' })); M.sort((p, q) => p.t - q.t); commit(); renderTimeline();
   toastUndo(`소리가 갑자기 커지는 ${add.length}곳에 마커를 넣었습니다 — 마커를 누르면 그 자리로, 두 번 누르면 이름 바꾸기`);
+}
+/* 하이라이트: 마커마다 앞 a초·뒤 b초만 남기고 나머지 장면 구간을 잘라 냄 (겹치면 이어 붙임). 범위(I·O)가 있으면 그 안 마커만 */
+function hlKeep() {
+  const S0 = tlScenes(), tot = S0.total || 0, r = tl.range, M = (doc.markers || []).map(m => Number(m.t)).filter(t => t >= 0 && t <= tot && (!r || (t >= r.a - 1e-6 && t <= r.b + 1e-6))).sort((p, q) => p - q);
+  if (!M.length) { toast('마커가 없습니다 — 시간 눈금 오른쪽 버튼 「소리 큰 곳에 마커 넣기」나 M으로 먼저 넣으세요', true); return; }
+  let A9 = 2, B9 = 2; try { const v = JSON.parse(localStorage.getItem('naracal-hl') || '[]'); if (v.length === 2) [A9, B9] = v; } catch (e) {}
+  const d = document.createElement('dialog'); d.className = 'dvask'; d.innerHTML = `<div class="dhead"><h2>마커 둘레만 남기기</h2><button class="btn sm" data-close>닫기</button></div><div class="dbody"><p class="hint" style="margin:0 0 10px">마커 ${M.length}곳의 앞뒤만 남기고 나머지 장면을 잘라 이어 붙입니다 — 기합·발차기 순간만 모은 <b>하이라이트</b>가 됩니다. 마음에 안 들면 <b>⌘Z</b>.</p><div class="row" style="gap:12px"><label class="f" style="flex:1"><span>마커 앞 (초)</span><input type="number" data-a min="0" max="30" step="0.5" value="${A9}"></label><label class="f" style="flex:1"><span>마커 뒤 (초)</span><input type="number" data-b min="0.5" max="30" step="0.5" value="${B9}"></label></div><p class="hint in-sm" data-sum style="margin:8px 0 0"></p><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-no>취소</button><button class="btn primary" data-ok>남기기</button></div></div>`;
+  document.body.appendChild(d); const ia = d.querySelector('[data-a]'), ib = d.querySelector('[data-b]'), sum = d.querySelector('[data-sum]');
+  const keep = () => { const a = clamp(Number(ia.value) || 0, 0, 30), b = clamp(Number(ib.value) || 0, 0.5, 30), K = []; M.forEach(t => { const k = [Math.max(0, t - a), Math.min(tot, t + b)]; const L = K[K.length - 1]; if (L && k[0] <= L[1] + 0.35) L[1] = Math.max(L[1], k[1]); else K.push(k); }); return { a, b, K }; };
+  const show = () => { const { K } = keep(); sum.textContent = `남는 길이: 약 ${K.reduce((s9, k) => s9 + k[1] - k[0], 0).toFixed(1)}초 (지금 ${tot.toFixed(1)}초) · 구간 ${K.length}개`; }; ia.oninput = ib.oninput = show; show();
+  d.querySelector('[data-close]').onclick = d.querySelector('[data-no]').onclick = () => d.close(); d.addEventListener('close', () => d.remove());
+  d.querySelector('[data-ok]').onclick = () => { const { a, b, K } = keep(); try { localStorage.setItem('naracal-hl', JSON.stringify([a, b])); } catch (e) {} d.close();
+    const G = []; let p0 = 0; K.forEach(k => { if (k[0] - p0 > 0.05) G.push([p0, k[0]]); p0 = k[1]; }); if (tot - p0 > 0.05) G.push([p0, tot]);
+    const S = []; G.forEach(([g0, g1]) => S0.list.forEach(x => { const a9 = Math.max(g0, x.t0), b9 = Math.min(g1, x.t0 + x.dur); if (b9 - a9 > 0.05) S.push([a9, b9]); }));  /* 자를 곳을 장면마다 나눔 */
+    if (!S.length) { toast('잘라 낼 곳이 없습니다 — 이미 마커 둘레뿐입니다', true); return; }
+    const keepM = (doc.markers || []).slice(); tlCutRuns(S, (n, s9) => `하이라이트: ${s9.toFixed(1)}초를 잘라 마커 둘레 ${K.length}곳만 남겼습니다`);
+  };
+  d.showModal(); ia.focus(); ia.select();
 }
 /* 마커(없으면 장면 이름)로 유튜브 설명란 챕터 글: 0:00부터, 10초 이상 간격, 3개 이상 */
 function ytChapters() {
