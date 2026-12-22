@@ -4878,7 +4878,7 @@ function vidClipHTML(pg) {
   <div class="pk-lb">화면 채우기</div><div class="vc-row">${[['cover', '꽉 채움'], ['contain', '전체 보이기'], ['blur', '흐린 배경']].map(([k, n]) => `<button class="btn sm${(el.fit || 'cover') === k ? ' on' : ''}" data-vc="fit:${k}">${n}</button>`).join('')}<button class="btn sm" data-vc="fitall" title="다른 동영상 장면도 모두 이 방식으로">모든 장면에</button></div>
   <div class="pk-lb">확대·보이는 자리</div><label class="f"><span>확대 <small data-vzv="zoom">${Math.round(Number(el.zoom || 1) * 100)}%</small></span><input type="range" data-vz="zoom" min="1" max="2.5" step="0.01" value="${el.zoom || 1}"></label><div class="grid2"><label class="f"><span>좌우</span><input type="range" data-vz="vx" min="0" max="100" step="1" value="${el.vx == null ? 50 : el.vx}"></label><label class="f"><span>위아래</span><input type="range" data-vz="vy" min="0" max="100" step="1" value="${el.vy == null ? 50 : el.vy}"></label></div>${rfHTML(el)}<div class="pk-lb">움직임 <small>시작 모습 → 끝 모습</small></div>${mvHTML(el)}</div>`;
 }
-document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#inspector [data-vc]'); if (!b) return; e.stopPropagation(); const k = b.dataset.vc, pg = page(); if (k === 'rf') { rfRun(); return; } if (k === 'rfx') { rfClear(); return; } if (k.startsWith('sp:')) vidSpeed(pg, Number(k.slice(3))); else if (k === 'rev') vidRev(pg); else if (k === 'slow') vGo('v:speed'); else if (k === 'mute') vidMute(pg); else if (k.startsWith('fit:')) vidFit(pg, k.slice(4)); else if (k === 'fitall') { const el = sceneVid(pg); if (el) vidFit(pg, el.fit || 'cover', true); } else if (k === 'detach') { const el = sceneVid(pg); if (el) { select([el.id]); tlDetachAudio(); select([]); } } else if (k === 'sel') { const el = sceneVid(pg); if (el) { monTab('edit'); select([el.id]); } } }, true);
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#inspector [data-vc]'); if (!b) return; e.stopPropagation(); const k = b.dataset.vc, pg = page(); if (k === 'rf') { rfRun(); return; } if (k === 'rfall') { rfRun(true); return; } if (k === 'rfx') { rfClear(); return; } if (k.startsWith('sp:')) vidSpeed(pg, Number(k.slice(3))); else if (k === 'rev') vidRev(pg); else if (k === 'slow') vGo('v:speed'); else if (k === 'mute') vidMute(pg); else if (k.startsWith('fit:')) vidFit(pg, k.slice(4)); else if (k === 'fitall') { const el = sceneVid(pg); if (el) vidFit(pg, el.fit || 'cover', true); } else if (k === 'detach') { const el = sceneVid(pg); if (el) { select([el.id]); tlDetachAudio(); select([]); } } else if (k === 'sel') { const el = sceneVid(pg); if (el) { monTab('edit'); select([el.id]); } } }, true);
 document.addEventListener('input', e => { if (e.target.id !== 'vcVol') return; const el = sceneVid(page()), v = Number(e.target.value); if (!el) return; if (el.vk && el.vk.length) { const m9 = Math.max(0.001, ...el.vk.map(k => k[1])); if (v > 0) el.vk = el.vk.map(k => [k[0], Math.min(2, Math.round(k[1] * v / m9 * 1000) / 1000)]); } else el.vol = v; if (v > 0) delete el.mute; else el.mute = true; tlPeek(); const t = $('#vcVolV'); if (t) t.textContent = v > 0 ? Math.round(v * 100) + '%' : '꺼짐'; });
 document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.vz; if (!k || !e.target.closest('#inspector')) return; e.stopPropagation(); const el = sceneVid(page()), v = Number(e.target.value); if (!el) return; if (k === 'zoom') { if (v > 1.005) el.zoom = v; else delete el.zoom; const s = $('#inspector [data-vzv="zoom"]'); if (s) s.textContent = Math.round(v * 100) + '%'; } else if (Math.abs(v - 50) < 2) delete el[k]; else el[k] = v; const V = tl.V; if (V && V.scenes) { V.scenes.forEach(q => q.layers.forEach(L => { if (L.video && L.video.el.id === el.id) ['zoom', 'vx', 'vy'].forEach(z => { if (el[z] == null) delete L.video.el[z]; else L.video.el[z] = el[z]; }); })); const c = $('#pgmCv'); if (pgmOn() && !tl.playing && c && c.width === V.W) VIDEO.drawAt(c.getContext('2d'), V, clamp(tl.T, 0, V.total - 0.001)); } }, true);
 document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.vz && e.target.closest('#inspector')) { e.stopPropagation(); commit(); renderCanvas(); renderTimeline(); pgmSoon(); } }, true);
@@ -4890,7 +4890,7 @@ function tlCtx(e) {
   const C = tlCx = { T }; let m;
   if ((m = t.closest('[data-tr]'))) { const i = C.i = Number(m.dataset.tr), pg = doc.pages[i], x = L.find(q => q.i === i), has = !!(x && x.xt);
     return openCtx(e, [H(`${i + 1}번 → ${i + 2}번 장면 넘김`), ['tlc-trpick', has ? '넘김 효과 바꾸기…' : '넘김 효과 넣기…'], ...(has ? [row('길이', [0.4, 0.8, 1.4].map(v => [`trlen:${v}`, v + '초', Math.abs(Number(pg.vturn || vset().turn) - v) < 0.01])), ['tlc-trall', '모든 장면에 같은 넘김'], '-', ['tlc-trno', '넘김 없애기']] : [])]); void pg; }
-  if ((m = t.closest('[data-mk]'))) { C.mk = m.dataset.mk; return openCtx(e, [H('마커'), ['tlc-mkgo', '재생 헤드를 여기로'], ['tlc-mkname', '이름 바꾸기…'], '-', ['tlc-mkdel', '마커 지우기']]); }
+  if ((m = t.closest('[data-mk]'))) { C.mk = m.dataset.mk; return openCtx(e, [H('마커'), ['tlc-mkgo', '재생 헤드를 여기로'], ['tlc-mkname', '이름 바꾸기…'], ['tlc-chap', '유튜브 챕터 글 만들기…'], '-', ['tlc-mkdel', '마커 지우기']]); }
   if ((m = t.closest('[data-it]'))) {
     const f = tlFind(m.dataset.it); if (!f) return; const { t: tr, it } = f, wasSel = tl.selIt === it.id || tl.selIts.has(it.id), multi = tlSelCount() > 1 && wasSel; C.id = it.id; if (!multi) { tl.selAu = false; tl.selScene = false; } tl.selIt = it.id; tl.selTr = tr.id; if (!multi) { tlSelClear(); tl.selIt = it.id; tlSelLinked(); } renderTimeline();
     const lkM = tlSelList().some(x => x.it.lk) ? [['tlc-unlk', '묶음 풀기 (따로 옮기기)', 'Shift+Ctrl+G']] : [];
@@ -4918,7 +4918,7 @@ function tlCtx(e) {
   if ((m = t.closest('[data-th]'))) { const tr = tracks().find(q => q.id === m.dataset.th); if (!tr) return; C.tid = tr.id; const same = tracks().filter(q => (q.type === 'audio') === (tr.type === 'audio')), k = same.indexOf(tr);
     return openCtx(e, [H(`트랙 — ${tr.name}`), ['tlc-trname', '이름 바꾸기…'], ['tlc-trmute', tr.type === 'audio' ? (tr.mute ? '소리 켜기' : '소리 끄기') : (tr.mute ? '보이기' : '숨기기')], ['tlc-trsel', '이 트랙의 클립 모두 고르기', '', !(tr.items || []).length], '-', ['tlc-trup', '위로', '', k <= 0], ['tlc-trdn', '아래로', '', k >= same.length - 1], ['tlc-tradd', '트랙 추가…'], '-', ['tlc-trdel', '트랙 지우기']]); }
   if (t.closest('.tl-heads')) return openCtx(e, [['tlc-tradd', '트랙 추가…']]);
-  if (t.closest('#tlRuler')) return openCtx(e, [H(fmtTC(T)), ['tlc-go', '재생 헤드를 여기로'], ['tlc-mk', '마커 넣기', 'M'], '-', ['tlc-rin', '여기부터 범위 시작', 'I'], ['tlc-rout', '여기까지 범위 끝', 'O'], ...(tl.range ? [['tlc-rplay', '범위만 재생', '/'], ['tlc-rdel', '범위 잘라 내기 (뒤를 당김)', 'Delete'], ['tlc-rno', '범위 풀기', 'Alt+X']] : []), '-', ['tlc-fit', '타임라인 전체 보기', 'Shift+Z']]);
+  if (t.closest('#tlRuler')) { const nMk = (doc.markers || []).length; return openCtx(e, [H(fmtTC(T)), ['tlc-go', '재생 헤드를 여기로'], ['tlc-mk', '마커 넣기', 'M'], ['tlc-loud', tl.range ? '범위에서 소리 큰 곳에 마커 넣기' : '소리 큰 곳에 마커 넣기 (기합·박수)'], ['tlc-chap', '유튜브 챕터 글 만들기…'], ...(nMk ? [['tlc-mkclr', `마커 모두 지우기 (${nMk}개)`]] : []), '-', ['tlc-rin', '여기부터 범위 시작', 'I'], ['tlc-rout', '여기까지 범위 끝', 'O'], ...(tl.range ? [['tlc-rplay', '범위만 재생', '/'], ['tlc-rdel', '범위 잘라 내기 (뒤를 당김)', 'Delete'], ['tlc-rno', '범위 풀기', 'Alt+X']] : []), '-', ['tlc-fit', '타임라인 전체 보기', 'Shift+Z']]); }
   const tr = (m = t.closest('[data-row]')) && tracks().find(q => q.id === m.dataset.row), bg = t.closest('.tl-aud'); C.tid = tr ? tr.id : null;
   openCtx(e, [H(fmtTC(T)), ['tlc-go', '재생 헤드를 여기로'], P, P2, '-', ...(bg ? [['tlc-bgpick', '배경 음악 넣기…']] : []), ['tlc-cap', '자막 넣기', 'Alt+C'], ['tlc-title', '제목 넣기', 'Alt+T'], ['tlc-lower', '이름표 넣기', 'Alt+Shift+T'], ['tlc-logo', '로고·사진 얹기…'], ['tlc-rec', '목소리 녹음 시작', 'Alt+Shift+A'], ['tlc-scene', '새 장면 넣기', 'Alt+W'], '-', ['tlc-mk', '마커 넣기', 'M'], ['tlc-tradd', '트랙 추가…'], ['tlc-fit', '타임라인 전체 보기', 'Shift+Z']]);
 }
@@ -4974,6 +4974,7 @@ async function tlCtxDo(k) {
     case 'trno': tlTiming(() => { doc.pages[C.i].vtrans = 'none'; }); done('넘김 효과를 없앴습니다'); return;
     case 'trall': { const p0 = doc.pages[C.i]; tlTiming(() => doc.pages.forEach(p => { if (p.vsplit) return; p.vtrans = p0.vtrans || vset().trans; p.vturn = p0.vturn; })); done('모든 장면에 같은 넘김을 넣었습니다'); return; }
     case 'mkgo': case 'mkname': case 'mkdel': { const mk = (doc.markers || []).find(q => q.id === C.mk); if (!mk) return; if (a === 'mkgo') { tlPause(); tlSeek(Number(mk.t)); } else if (a === 'mkdel') { doc.markers = doc.markers.filter(q => q !== mk); done('마커를 지웠습니다'); } else { const nm = await dvAsk('마커 이름', '이 자리에 적어 둘 말', mk.name || ''); if (nm != null) { mk.name = String(nm).trim().slice(0, 40); done(); } } return; }
+    case 'loud': loudMarks(); return; case 'chap': ytChapters(); return; case 'mkclr': { const n9 = (doc.markers || []).length; doc.markers = []; commit(); renderTimeline(); toastUndo(`마커 ${n9}개를 모두 지웠습니다`); return; }
     case 'go': go(); tlDraw().catch(() => {}); return; case 'mk': go(); tlAddMarker(); return; case 'fit': tl.fit = true; renderTimeline(); return;
     case 'rin': tlSetRange(C.T, tl.range && tl.range.b > C.T ? tl.range.b : tlScenes().total); return; case 'rout': tlSetRange(tl.range && tl.range.a < C.T ? tl.range.a : 0, C.T); return;
     case 'rplay': tlPlayRange(); return; case 'rdel': tlDeleteRange(); return; case 'rno': tlSetRange(null, null); return;
@@ -6985,17 +6986,27 @@ async function trItem(g) {
 const itClockOf = (o, T) => VIDEO.itClock(o, clamp(T - Number(o.at || 0), 0, Number(o.dur || 3)));
 /* ---- 보이는 자리 따라 맞추기 (파이널컷 「스마트 맞춤」): 세로 쇼츠에 가로 영상 — 움직이는 쪽으로 보이는 자리(vx·vy)를 ◆로 옮김 ---- */
 function rfSlack(el) { const V = tl.V; if (!V || !V.scenes || (el.fit || 'cover') !== 'cover') return null; let L = null; V.scenes.forEach(s9 => s9.layers.forEach(q => { if (!L && q.video && q.video.el.id === el.id) L = q; })); const v = L && L.vEl; if (!v || !v.videoWidth || !L.video.box) return null; const b = L.video.box, z = Math.max(1, Number(el.zoom || 1)), k = Math.max(b.w / v.videoWidth, b.h / v.videoHeight) * z, fx = b.w / (v.videoWidth * k), fy = b.h / (v.videoHeight * k); return { L, v, fx, fy }; }
-function rfHTML(el) { const q = rfSlack(el); if (!q || (q.fx > 0.92 && q.fy > 0.92)) return ''; const on = !!(el.kf && (el.kf.vx || el.kf.vy)); return `<div class="vc-row"><button class="btn sm" data-vc="rf" title="클립을 한 번 훑어, 움직이는 사람 쪽으로 보이는 자리를 저절로 옮깁니다 (가로 영상을 세로 쇼츠에 넣었을 때)">◎ 움직이는 쪽 따라 맞추기</button>${on ? '<button class="btn sm" data-vc="rfx">따라 맞추기 지우기</button>' : ''}</div><p class="hint in-sm">화면 밖으로 잘려 나간 부분이 ${Math.round((1 - Math.min(q.fx, q.fy)) * 100)}%입니다. 사람이 움직이는 쪽을 따라가게 하려면 누르세요.</p>`; }
-async function rfRun() {
-  const g = inTgt(); if (!g || g.k !== 'sc' || g.o.length !== 1) { toast('타임라인에서 영상 장면을 하나 고르세요', true); return; } const o = g.o[0], q = kfClk(g, 0), S = rfSlack(o); if (!q || !S) return; const ax = S.fx < 0.92, ay = S.fy < 0.92; if (!ax && !ay) { toast('이미 화면에 다 보입니다', true); return; }
+function rfHTML(el) { const q = rfSlack(el); if (!q || (q.fx > 0.92 && q.fy > 0.92)) return ''; const on = !!(el.kf && (el.kf.vx || el.kf.vy)); return `<div class="vc-row"><button class="btn sm" data-vc="rf" title="클립을 한 번 훑어, 움직이는 사람 쪽으로 보이는 자리를 저절로 옮깁니다 (가로 영상을 세로 쇼츠에 넣었을 때)">◎ 움직이는 쪽 따라 맞추기</button>${tlScenes().list.filter(x => sceneVid(x.pg)).length > 1 ? '<button class="btn sm" data-vc="rfall" title="잘려 나간 곳이 있는 영상 장면을 차례로 모두 맞춥니다 (Esc = 그만두기)">모든 장면에</button>' : ''}${on ? '<button class="btn sm" data-vc="rfx">따라 맞추기 지우기</button>' : ''}</div><p class="hint in-sm">화면 밖으로 잘려 나간 부분이 ${Math.round((1 - Math.min(q.fx, q.fy)) * 100)}%입니다. 사람이 움직이는 쪽을 따라가게 하려면 누르세요.</p>`; }
+async function rfRun(all) {
+  let J; if (all) J = tlScenes().list.map(x => ({ pg: x.pg, el: sceneVid(x.pg) })).filter(q => { const S = q.el && rfSlack(q.el); return S && (S.fx < 0.92 || S.fy < 0.92); });
+  else { const g = inTgt(); if (!g || g.k !== 'sc') { toast('타임라인에서 영상 장면을 고르세요', true); return; } J = g.o.map((o, i) => ({ pg: g.pg[i], el: o })).filter(q => { const S = rfSlack(q.el); return S && (S.fx < 0.92 || S.fy < 0.92); }); }
+  if (!J.length) { toast(all ? '화면 밖으로 잘려 나간 영상 장면이 없습니다' : '이미 화면에 다 보입니다', true); return; }
+  let n = 0, k9 = 0, stop = false; for (let i = 0; i < J.length; i++) { const r = await rfOne({ k: 'sc', o: [J[i].el], pg: [J[i].pg], id: '' }, J.length > 1 ? ` (${i + 1}/${J.length} 장면)` : ''); if (r === 'stop') { stop = true; break; } if (r > 0) { n++; k9 += r; } }
+  if (!n) { toast(stop ? '그만두었습니다' : '너무 짧아서 맞추지 못했습니다', !stop); return; }
+  const g = { k: 'sc', o: J.map(q => q.el), pg: J.map(q => q.pg), id: '' }; inLive(g); inDone(g); renderInspector && renderInspector();
+  toastUndo(J.length > 1 ? `${n}개 장면에서 움직이는 쪽을 따라 보이는 자리를 맞췄습니다 (◆ ${k9}개)${stop ? ' — 나머지는 그만둠' : ''}` : `움직이는 쪽을 따라 보이는 자리를 맞췄습니다 (◆ ${k9}개) — 키프레임 칸에서 고칠 수 있습니다`);
+}
+/* 장면 하나 훑어 vx·vy 키프레임 (◆ 개수, 'stop' = Esc) */
+async function rfOne(g, tag) {
+  const o = g.o[0], q = kfClk(g, 0), S = rfSlack(o); if (!q || !S) return 0; const ax = S.fx < 0.92, ay = S.fy < 0.92;
   const v = S.v, AW = 160, AH = Math.max(16, Math.round(AW * v.videoHeight / v.videoWidth)), c = document.createElement('canvas'); c.width = AW; c.height = AH; const x = c.getContext('2d', { willReadFrequently: true }), P = []; let prev = null;
   const ok = await trLoop(q.a, q.a + q.d - 0.001, () => { x.drawImage(v, 0, 0, AW, AH); const d = x.getImageData(0, 0, AW, AH).data, g9 = new Float32Array(AW * AH); for (let i = 0, j = 0; j < g9.length; i += 4, j++) g9[j] = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; return g9; }, (A, T) => {
-    if (prev) { let sw = 0, sx = 0, sy = 0; for (let yy = 1; yy < AH - 1; yy++) for (let xx = 1; xx < AW - 1; xx++) { const i = yy * AW + xx, m = Math.abs(A[i] - prev[i]); if (m > 22) { sw += m; sx += m * xx; sy += m * yy; } } P.push([q.f(T - q.a), sw > 0 ? sx / sw / AW : 0.5, sw > 0 ? sy / sw / AH : 0.5, sw]); } prev = A; }, '움직이는 쪽을 찾는 중', 0.1);
-  if (!ok) { toast('그만두었습니다'); return; } if (P.length < 3) { toast('너무 짧아서 맞추지 못했습니다', true); return; }
+    if (prev) { let sw = 0, sx = 0, sy = 0; for (let yy = 1; yy < AH - 1; yy++) for (let xx = 1; xx < AW - 1; xx++) { const i = yy * AW + xx, m = Math.abs(A[i] - prev[i]); if (m > 22) { sw += m; sx += m * xx; sy += m * yy; } } P.push([q.f(T - q.a), sw > 0 ? sx / sw / AW : 0.5, sw > 0 ? sy / sw / AH : 0.5, sw]); } prev = A; }, '움직이는 쪽을 찾는 중' + (tag || ''), 0.1);
+  if (!ok) return 'stop'; if (P.length < 3) return 0;
   const mx = Math.max(...P.map(z => z[3])), lo = mx * 0.04, sm = (t, j) => { let w = 0, s = 0; P.forEach(z => { const d = (z[0] - t) / 0.7; if (Math.abs(d) > 3) return; const k = Math.exp(-0.5 * d * d) * (z[3] > lo ? z[3] / mx + 0.05 : 0.002); w += k; s += k * z[j]; }); return w ? s / w : 0.5; }, put = (f, cx) => Math.round(clamp((cx - f / 2) / (1 - f), 0, 1) * 1000) / 10;
   if (o.kf) { delete o.kf.vx; delete o.kf.vy; } const t0 = P[0][0], t1 = P[P.length - 1][0], n = Math.max(2, Math.round(Math.abs(t1 - t0) / 0.4) + 1); let k9 = 0;
   for (let i = 0; i < n; i++) { const t = t0 + (t1 - t0) * i / (n - 1); if (ax) { KF.set(o, 'vx', t, put(S.fx, sm(t, 1)), 0.02); k9++; } if (ay) { KF.set(o, 'vy', t, put(S.fy, sm(t, 2)), 0.02); } }
-  inLive(g); inDone(g); renderInspector && renderInspector(); toastUndo(`움직이는 쪽을 따라 보이는 자리를 맞췄습니다 (◆ ${k9}개) — 키프레임 칸에서 고칠 수 있습니다`);
+  return k9;
 }
 function rfClear() { const g = inTgt(); if (!g || g.k !== 'sc') return; const o = g.o[0]; if (o.kf) { delete o.kf.vx; delete o.kf.vy; KF.tidy(o); } inLive(g); inDone(g); renderInspector && renderInspector(); toastUndo('따라 맞추기를 지웠습니다'); }
 /* ======================= 3묶음: 장면 바뀌는 곳에서 나누기 · 소리로 맞추기 ======================= */
@@ -7019,11 +7030,42 @@ async function shotSplit(pgId) {
   tlSelClear(); commit(); renderTimeline(); tlSeek(tl.T, false); toastUndo(`장면이 바뀌는 ${n}곳에서 나눴습니다 — 장면 ${n + 1}개`);
 }
 /* 두 휴대폰으로 찍은 영상을 소리로 맞추기 (파이널컷 「클립 동기화」): 위 줄 영상의 소리를 아래 영상 소리와 견주어 자리를 옮김 */
+/* 타임라인 장면 영상들의 소리 크기 (1초 R9칸) */
+async function tlAudioEnv(R9) {
+  const sc = tlScenes().list, tot = sc.length ? sc[sc.length - 1].t0 + sc[sc.length - 1].dur : 0, A = new Float32Array(Math.ceil(tot * R9) + 1); let any = false;
+  for (const x of sc) { const el = sceneVid(x.pg); if (!el || el.mute) continue; const P = await peakOf(el.src); if (!P || !P.pk || P.none) continue; any = true; const r = P.pk.length / P.dur, tin = Number(el.tin || 0), d0 = el.anim ? Number(el.anim.d || 0) : 0, sp = Math.max(0.1, Number(el.speed || 1)); for (let i = Math.floor(x.t0 * R9); i < Math.min(A.length, (x.t0 + x.dur) * R9); i++) { const m = tin + (i / R9 - x.t0 - d0) * sp, k = Math.floor(m * r); if (k >= 0 && k < P.pk.length) A[i] = Math.max(A[i], P.pk[k]); } }
+  return { A, any, tot };
+}
+const sndOnset = (a, R9) => { const w = Math.round(R9 * 0.6), out = new Float32Array(a.length); let s = 0; for (let i = 0; i < a.length; i++) { const e = Math.log1p(a[i] * 40); s += e; if (i >= w) s -= Math.log1p(a[i - w] * 40); out[i] = Math.max(0, e - s / Math.min(i + 1, w)); } return out; };  /* 소리가 갑자기 커지는 순간만 */
+/* 기합·박수처럼 소리가 갑자기 커지는 곳에 마커 (범위가 있으면 그 안만) */
+async function loudMarks() {
+  const R9 = 50, { A, any } = await tlAudioEnv(R9); if (!any) { toast('장면 영상에 소리가 없어 찾을 수 없습니다', true); return; }
+  const a = sndOnset(A, R9), r = tl.range, i0 = r ? Math.max(0, Math.floor(r.a * R9)) : 0, i1 = r ? Math.min(a.length, Math.ceil(r.b * R9)) : a.length; let mx = 0; for (let i = i0; i < i1; i++) mx = Math.max(mx, a[i]);
+  if (!(mx > 0.05)) { toast('소리가 갑자기 커지는 곳을 찾지 못했습니다', true); return; }
+  const w = Math.round(R9 * 0.8), th = mx * 0.4, C = []; for (let i = i0; i < i1; i++) { if (a[i] < th) continue; let top = true; for (let j = Math.max(0, i - w); j <= Math.min(a.length - 1, i + w) && top; j++) if (a[j] > a[i] || (a[j] === a[i] && j < i)) top = false; if (top) C.push([i / R9, a[i]]); }
+  const M = doc.markers = doc.markers || [], add = C.sort((p, q) => q[1] - p[1]).slice(0, 60).map(c => Math.max(0, Math.round((c[0] - 0.04) * 1000) / 1000)).filter(t => !M.some(m => Math.abs(Number(m.t) - t) < 0.5));
+  if (!add.length) { toast(C.length ? '그 자리에는 이미 마커가 있습니다' : '소리가 갑자기 커지는 곳을 찾지 못했습니다', true); return; }
+  add.forEach(t => M.push({ id: uid(), t, name: '큰 소리' })); M.sort((p, q) => p.t - q.t); commit(); renderTimeline();
+  toastUndo(`소리가 갑자기 커지는 ${add.length}곳에 마커를 넣었습니다 — 마커를 누르면 그 자리로, 두 번 누르면 이름 바꾸기`);
+}
+/* 마커(없으면 장면 이름)로 유튜브 설명란 챕터 글: 0:00부터, 10초 이상 간격, 3개 이상 */
+function ytChapters() {
+  const S = tlScenes(), tot = S.total || 0, lab = t => { const x = S.list.filter(q => q.t0 <= t + 0.01).pop(); return x && (x.pg.label || '').trim(); };
+  let L = (doc.markers || []).map(m => ({ t: Number(m.t), n: (m.name || '').trim() })).filter(m => m.t >= 0 && m.t < tot - 1).sort((p, q) => p.t - q.t), src = '마커';
+  if (L.length < 2) { L = S.list.map(x => ({ t: x.t0, n: (x.pg.label || '').trim() })); src = '장면'; }
+  const out = []; let drop = 0; L.forEach(m => { if (out.length && m.t - out[out.length - 1].t < 10) { drop++; return; } out.push(Object.assign({}, m)); });
+  if (!out.length || out[0].t > 0.001) { if (out.length && out[0].t < 10) out[0].t = 0; else out.unshift({ t: 0, n: '' }); }
+  while (out.length > 1 && tot - out[out.length - 1].t < 10) { out.pop(); drop++; }
+  const f2 = n => String(n).padStart(2, '0'), tc = t => { t = Math.floor(t); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s9 = t % 60; return tot >= 3600 ? `${h}:${f2(m)}:${f2(s9)}` : `${m}:${f2(s9)}`; };
+  const txt = out.map((m, i) => `${tc(m.t)} ${m.n && m.n !== '큰 소리' ? m.n : (lab(m.t) || (i ? `${i + 1}번째` : '시작'))}`).join('\n'), few = out.length < 3;
+  const d = document.createElement('dialog'); d.className = 'dvask'; d.innerHTML = `<div class="dhead"><h2>유튜브 챕터 글</h2><button class="btn sm" data-close>닫기</button></div><div class="dbody"><p class="hint" style="margin:0 0 8px">${src === '마커' ? '마커' : '장면 시작'} 자리로 만들었습니다. 이름은 여기서 고쳐도 됩니다. 복사해서 유튜브 <b>설명</b>란에 붙여 넣으면 재생 막대가 나뉩니다.</p>${few ? '<p class="hint" style="margin:0 0 8px;color:#c2410c">유튜브 챕터는 <b>3개 이상</b>이어야 나옵니다 — 타임라인 눈금에서 <b>M</b>으로 마커를 더 넣으세요.</p>' : ''}${drop ? `<p class="hint in-sm" style="margin:0 0 8px">10초보다 가까운 ${drop}곳은 뺐습니다 (유튜브는 챕터마다 10초 이상).</p>` : ''}<textarea class="ytch" rows="${Math.min(14, out.length + 1)}" style="width:100%;box-sizing:border-box;font:14px/1.6 ui-monospace,Menlo,monospace;padding:8px;border:1px solid #d0d5dd;border-radius:8px">${esc(txt)}</textarea><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn primary" data-copy>복사하기</button></div></div>`;
+  document.body.appendChild(d); d.querySelector('[data-close]').onclick = () => d.close(); d.querySelector('[data-copy]').onclick = async () => { const v = d.querySelector('textarea').value; await copyText(v); d.close(); toast('챕터 글을 복사했습니다 — 유튜브 설명란에 붙여 넣으세요'); };
+  d.addEventListener('close', () => d.remove()); d.showModal();
+}
 async function avSync(itId) {
   const f = tlFind(itId), o = f && f.it; if (!o || !o.vid) return; const R9 = 50, onset = a => { const e = a.map(v => Math.log1p(v * 40)), w = Math.round(R9 * 0.6), out = new Float32Array(e.length); let s = 0; for (let i = 0; i < e.length; i++) { s += e[i]; if (i >= w) s -= e[i - w]; out[i] = Math.max(0, e[i] - s / Math.min(i + 1, w)); } return out; };
   const B0 = await peakOf(o.ref); if (!B0 || !B0.pk || B0.none) { toast('이 영상에 소리가 없어 맞출 수 없습니다', true); return; }
-  const sc = tlScenes().list, tot = sc.length ? sc[sc.length - 1].t0 + sc[sc.length - 1].dur : 0, A = new Float32Array(Math.ceil(tot * R9) + 1); let any = false;
-  for (const x of sc) { const el = sceneVid(x.pg); if (!el || el.mute) continue; const P = await peakOf(el.src); if (!P || !P.pk || P.none) continue; any = true; const r = P.pk.length / P.dur, tin = Number(el.tin || 0), d0 = el.anim ? Number(el.anim.d || 0) : 0, sp = Math.max(0.1, Number(el.speed || 1)); for (let i = Math.floor(x.t0 * R9); i < Math.min(A.length, (x.t0 + x.dur) * R9); i++) { const m = tin + (i / R9 - x.t0 - d0) * sp, k = Math.floor(m * r); if (k >= 0 && k < P.pk.length) A[i] = Math.max(A[i], P.pk[k]); } }
+  const { A, any } = await tlAudioEnv(R9);
   if (!any) { toast('아래 장면 영상에 소리가 없어 맞출 수 없습니다', true); return; }
   const rB = B0.pk.length / B0.dur, nB = Math.floor(B0.dur * R9), Bs = new Float32Array(nB); for (let i = 0; i < nB; i++) Bs[i] = B0.pk[Math.min(B0.pk.length - 1, Math.floor(i / R9 * rB))];
   const a = onset(Array.from(A)), b = onset(Array.from(Bs)), sp = Math.max(0.1, Number(o.sp || 1)), cur = Number(o.at || 0) - Number(o.off || 0) / sp, lo = Math.round((cur - 20) * R9), hi = Math.round((cur + 20) * R9); let best = -Infinity, bl = 0, second = -Infinity; const sc9 = [];
@@ -14580,7 +14622,7 @@ function renderResize() {
   B.querySelectorAll('[name=rsMode]').forEach(r => r.onchange = () => { S.mode = r.value; if (!/^topper/.test(doc.fmt || '')) rsUserMode = r.value; renderResize(); });
   B.querySelectorAll('[data-rsa]').forEach(b => b.onclick = () => { S.A = b.dataset.rsa.split(',').map(Number); renderResize(); });
   PAGER_GO.resize = t => { S.pi = t; renderResize(); };
-  $('#rsApply').onclick = () => { const nd = resizedDoc({ w: doc.w, h: doc.h, pages: doc.pages }, W, H, S.mode, S.A); doc.pages = nd.pages; doc.w = W; doc.h = H; doc.fmt = S.fmt || (/^topper/.test(doc.fmt || '') ? doc.fmt : ''); { const f = FORMATS.find(x => x[0] === S.fmt); if (f) doc.bleed = bleedFor(f); } commit();  /* 인쇄물↔SNS로 바꾸면 도련도 맞춤 */ zoom = 0; $('#dlgResize').close(); renderAll(); fitCanvas && fitCanvas(); toastUndo(`크기를 ${sizeLabelFor(W, H, S.fmt, S.unit)}로 바꿨습니다`, () => { zoom = 0; fitCanvas(); }); };
+  $('#rsApply').onclick = () => { const nd = resizedDoc({ w: doc.w, h: doc.h, pages: doc.pages }, W, H, S.mode, S.A); doc.pages = nd.pages; doc.w = W; doc.h = H; doc.fmt = S.fmt || (/^topper/.test(doc.fmt || '') ? doc.fmt : ''); { const f = FORMATS.find(x => x[0] === S.fmt); if (f) doc.bleed = bleedFor(f); } commit();  /* 인쇄물↔SNS로 바꾸면 도련도 맞춤 */ zoom = 0; $('#dlgResize').close(); renderAll(); fitCanvas && fitCanvas(); toastUndo(`크기를 ${sizeLabelFor(W, H, S.fmt, S.unit)}로 바꿨습니다${isVideoDoc() && H > W && nd.pages.some(p => sceneVid(p)) ? ' — 영상 장면의 「영상」 칸 「움직이는 쪽 따라 맞추기 → 모든 장면에」로 사람 쪽을 따라가게 할 수 있습니다' : ''}`, () => { zoom = 0; fitCanvas(); }); };
   $('#rsCopy').onclick = async () => {
     const f = FORMATS.find(x => x[0] === S.fmt); const nd = resizedDoc(doc, W, H, S.mode, S.A); nd.fmt = S.fmt || (/^topper/.test(doc.fmt || '') ? doc.fmt : ''); nd.name = `${doc.name || '새 문서'} (${f ? f[1] : `${Math.round(W)}×${Math.round(H)}`})`;
     if (f) nd.bleed = bleedFor(f);
