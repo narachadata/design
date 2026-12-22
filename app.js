@@ -3057,9 +3057,9 @@ setInterval(vElTrim, 15000);
    12/20: 만드는 사이 다른 문서로 바뀌면 지금 문서에서 장면을 못 찾아, 장면마다 재생기를 하나씩(607개) 열고 닫지 않아 메모리 12GB에서 탭이 꺼졌음 */
 async function openVideoEl(el, pv, si, od) {
   if (NC.media.isLocal(el.src) && mediaMissing.has(el.src.slice(2))) return null;  /* 원본 없는 PC: 띠로 이미 알렸으므로 장면마다 알림을 띄우지 않음 */
-  try { const u = ((pv === true || prRef(el.src)) && NC.vproxy.url(el.src)) || await NC.media.urlOf(el.src, true, r => src(r)),  /* ProRes: 크롬이 원본 화면을 못 풀어 <video>는 화면용 복사본으로(크기·자리 잡기용) — 내보낼 그림은 원본에서 직접 풂(frameVideos) */ pi = doc.pages.findIndex(p => (p.els || []).some(e => e.id === el.id)), n9 = si != null ? si : pi, o9 = si != null ? od || 0 : pi >= 0 ? Math.max(0, doc.pages[pi].els.filter(e => e.type === 'video' && e.src === el.src).findIndex(e => e.id === el.id)) : 0, key = u + '#' + (n9 < 0 ? el.id : (n9 % 2) + (o9 ? '#' + o9 : '')); /* 같은 원본은 장면 홀짝으로 두 개만(나눈 조각이 30개여도 디코더 2개, 붙은 두 장면은 다른 요소라 넘김도 각자 시각). 한 장면에 같은 원본이 둘이면 따로 */ if (vEls.has(key)) { const h9 = vEls.get(key); h9._at = performance.now(); if (!h9.error) return h9; vEls.delete(key); try { h9.removeAttribute('src'); h9.load(); } catch (e) {} }
+  try { const prL = prRef(el.src) && !NC.vproxy.url(el.src), u = prL ? 'pr:' + el.src : ((pv === true || prRef(el.src)) && NC.vproxy.url(el.src)) || await NC.media.urlOf(el.src, true, r => src(r)),  /* prL: ProRes 복사본이 아직이면 원본을 직접 풀어 보여 주는 그림판(prLive) */  /* ProRes: 크롬이 원본 화면을 못 풀어 <video>는 화면용 복사본으로(크기·자리 잡기용) — 내보낼 그림은 원본에서 직접 풂(frameVideos) */ pi = doc.pages.findIndex(p => (p.els || []).some(e => e.id === el.id)), n9 = si != null ? si : pi, o9 = si != null ? od || 0 : pi >= 0 ? Math.max(0, doc.pages[pi].els.filter(e => e.type === 'video' && e.src === el.src).findIndex(e => e.id === el.id)) : 0, key = u + '#' + (n9 < 0 ? el.id : (n9 % 2) + (o9 ? '#' + o9 : '')); /* 같은 원본은 장면 홀짝으로 두 개만(나눈 조각이 30개여도 디코더 2개, 붙은 두 장면은 다른 요소라 넘김도 각자 시각). 한 장면에 같은 원본이 둘이면 따로 */ if (vEls.has(key)) { const h9 = vEls.get(key); h9._at = performance.now(); if (!h9.error) return h9; vEls.delete(key); try { h9.removeAttribute('src'); h9.load(); } catch (e) {} }
     if (vElW.has(key)) return await vElW.get(key);  /* 여는 중이면 함께 기다림(두 번 열지 않음) */
-    const p9 = (async () => { const v = document.createElement('video'); v._ref = el.src; v._at = performance.now(); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = u; v.crossOrigin = 'anonymous';
+    const p9 = (async () => { if (prL) { const v = prLive(el.src); vEls.set(key, v); return v; } const v = document.createElement('video'); v._ref = el.src; v._at = performance.now(); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = u; v.crossOrigin = 'anonymous';
       await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error('동영상을 열 수 없습니다')); setTimeout(res, 8000); }); vEls.set(key, v); return v; })(); vElW.set(key, p9); try { return await p9; } finally { vElW.delete(key); }
   } catch (e) { if (e.code === 'perm') { mediaPerm.add(el.src.slice(2)); permBar(); return null; } toast(`동영상 '${el.name || ''}': ${e.message}`, true); return null; }
 }
@@ -4371,7 +4371,7 @@ async function fcpOpen(fs) {
   let d = $('#dlgFcp'); if (d) d.remove(); d = document.createElement('dialog'); d.id = 'dlgFcp'; d.className = 'nw-dlg sm'; document.body.appendChild(d); const TC = s => { s = Math.round(s); return `${s >= 3600 ? Math.floor(s / 3600) + '시간 ' : ''}${Math.floor(s / 60) % 60}분 ${s % 60}초`; };
   const draw = () => { const need = P.media.filter(m => !got.has(m.key)), sc = P.scenes.filter(s => !s.gap).length; d.innerHTML = `<div class="dhead"><h2>파이널컷 파일 열기</h2><button class="btn sm" data-close>닫기</button></div><div class="dbody">${R.projects.length > 1 ? `<label class="f"><span>프로젝트</span><select id="fcpPj">${R.projects.map((p, i) => `<option value="${i}"${p === P ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>` : `<p class="fcp-n"><b>${esc(P.name)}</b></p>`}
     <p class="hint" style="margin:2px 0 10px">${P.w}×${P.h} · ${TC(P.total)} · 장면 ${sc}개${P.over.length ? ` · 겹친 영상 ${P.over.length}개` : ''}${P.titles.length ? ` · 글자 ${P.titles.length}개` : ''}${P.audio.length ? ` · 소리 ${P.audio.length}개` : ''}</p>
-    <h4 class="bin-h">원본 파일 <small>${P.media.length - need.length}/${P.media.length} 연결됨</small></h4><div class="miss-list">${P.media.map(m => `<div class="miss-it${got.has(m.key) ? ' ok' : ''}"><span><b>${esc(m.file)}</b><small>${got.has(m.key) ? (prs.get(m.key) ? `<b class="fcp-pr">연결됨 · ${esc(prs.get(m.key))} — 화면이 나오지 않는 형식입니다</b>` : prq.get(m.key) ? `연결됨 · ${esc(prq.get(m.key))} — 처음 한 번 이 PC 안에서 화면용 복사본을 만듭니다(몇 분)` : '연결됨') : '파이널컷에서 쓰던 자리: ' + esc(m.path)}</small></span></div>`).join('')}</div>
+    <h4 class="bin-h">원본 파일 <small>${P.media.length - need.length}/${P.media.length} 연결됨</small></h4><div class="miss-list">${P.media.map(m => `<div class="miss-it${got.has(m.key) ? ' ok' : ''}"><span><b>${esc(m.file)}</b><small>${got.has(m.key) ? (prs.get(m.key) ? `<b class="fcp-pr">연결됨 · ${esc(prs.get(m.key))} — 화면이 나오지 않는 형식입니다</b>` : prq.get(m.key) ? `연결됨 · ${esc(prq.get(m.key))} — 바로 보입니다(이 PC에서 직접 풀어 보여 주고, 뒤에서 가벼운 복사본도 만듦)` : '연결됨') : '파이널컷에서 쓰던 자리: ' + esc(m.path)}</small></span></div>`).join('')}</div>
     ${[...prs.values()].some(Boolean) ? `<div class="fcp-prbox"><b>화면이 나오게 하려면 (한 번만)</b><ol><li>Finder에서 원본 .mov를 오른쪽 클릭 → 「선택한 비디오 파일 인코딩」</li><li>설정 「1080p」 고르고 「계속」 (같은 폴더에 새 파일이 생깁니다)</li><li>아래 단추로 그 새 파일을 고르기</li></ol><button class="btn sm primary" data-fx="repick">바꾼 파일 고르기…</button><small>그냥 열어도 편집·소리는 되지만, 화면은 검게 나옵니다. 사파리에서는 ProRes 화면도 나옵니다.</small></div>` : ''}
     ${need.length ? `<div class="row" style="gap:8px;margin-top:8px"><button class="btn primary" data-fx="pick">원본 파일 고르기…</button>${window.showDirectoryPicker ? '<button class="btn" data-fx="dir">폴더에서 한꺼번에 찾기</button>' : ''}</div><p class="hint">.fcpxml 에는 편집한 내용만 들어 있어 원본 영상을 한 번 골라 줘야 합니다. 원본은 이 컴퓨터에서만 읽고 올리지 않습니다.</p>` : ''}
     ${P.notes.length ? `<details class="fcp-nt"${P.notes.length < 5 ? ' open' : ''}><summary>그대로 옮겨지지 않는 것 ${P.notes.length}가지</summary><ul>${P.notes.map(n => `<li>${esc(n.k)}${n.n > 1 ? ` <small>×${n.n}</small>` : ''}</li>`).join('')}</ul></details>` : ''}
@@ -5804,7 +5804,7 @@ function filmSpec(pg, dur) {
 /* 칸에 넣을 그림 뽑기: 화면에 보이는 빈 칸부터(듬성듬성 먼저 → 촘촘히), 그다음 양옆, 다 되면 영상 전체를 40장쯤 미리(굴릴 때 바로 보이게). 재생 중에는 쉼 */
 let filmBusy = false, filmKT = 0, filmV = null, filmVT = 0, filmN = 0;
 function filmKick() { clearTimeout(filmKT); filmKT = setTimeout(() => { filmRun().catch(() => {}); }, 60); }
-const filmNo = ref => { const t = filmBad.get(ref); return t && performance.now() - t < 20000 || NC.media.isLocal(ref) && mediaMissing.has(ref.slice(2)) || (prRef(ref) && !NC.vproxy.has(ref)); };  /* ProRes는 화면용 복사본이 다 된 뒤에 */
+const filmNo = ref => { const t = filmBad.get(ref); return t && performance.now() - t < 20000 || NC.media.isLocal(ref) && mediaMissing.has(ref.slice(2)) ; };  /* ProRes도 복사본을 기다리지 않음 — 원본을 직접 풀어 채움(filmOpen → prLive) */
 function filmNext() {
   const sc = $('#tlScroll'); if (!sc) return null; const A = sc.scrollLeft, B = A + sc.clientWidth; let best = null, bs = 1e18;
   $$('#tlInner img.ft[data-m]').forEach(im => { const ref = im.dataset.r, ms = Number(im.dataset.m); if (filmNo(ref) || filmSkip.has(ref + '|' + ms)) return; const c = im.closest('.tl-film').parentElement, l = parseFloat(im.style.left) || 0, w = parseFloat(im.style.width) || 60, x = (parseFloat(c.style.left) || 0) + l, k = Math.round(l / w), out = x + w < A ? A - x : x > B ? x - B : 0, s9 = (out ? 1e6 + out : (k % 8 ? k % 4 ? k % 2 ? 3 : 2 : 1 : 0) * 1e5 + (x - A)) + (filmV && filmV.ref === ref ? 0 : 5e4); if (s9 < bs) { bs = s9; best = { ref, ms }; } });
@@ -5814,7 +5814,7 @@ function filmNext() {
 }
 function filmDrop() { if (!filmV) return; const v = filmV.v; filmV = null; v.removeAttribute('src'); try { v.load(); } catch (e) {} }
 async function filmOpen(ref) {
-  if (filmV && filmV.ref === ref && !filmV.v.error) return filmV; filmDrop(); const u = NC.vproxy.url(ref) || await NC.media.urlOf(ref, false), v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.playsInline = true; v.src = u;
+  if (filmV && filmV.ref === ref && !filmV.v.error) return filmV; filmDrop(); if (prRef(ref) && !NC.vproxy.has(ref)) { const v = prLive(ref, true); if (!v.videoWidth) await new Promise(r => { v.onseeked = r; v.currentTime = 0.05; setTimeout(r, 6000); }); if (!v.videoWidth) { v.load(); throw new Error('x'); } const c = document.createElement('canvas'); c.height = 88; c.width = clamp(Math.round(88 * v.videoWidth / v.videoHeight), 40, 220); return filmV = { ref, v, c, x: c.getContext('2d') }; } const u = NC.vproxy.url(ref) || await NC.media.urlOf(ref, false), v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.playsInline = true; v.src = u;
   await new Promise((r, j) => { v.onloadeddata = r; v.onerror = () => j(new Error('x')); setTimeout(() => j(new Error('t')), 12000); }); const c = document.createElement('canvas'); c.height = 88; c.width = clamp(Math.round(88 * v.videoWidth / v.videoHeight), 40, 220); return filmV = { ref, v, c, x: c.getContext('2d') };
 }
 async function filmRun() {
@@ -7333,18 +7333,41 @@ function openTransPop(i, anchor) {
 }
 /* 12/22 팀장님 파이널컷 원본(.mov, ProRes 422 Proxy 7GB): 크롬·엣지는 ProRes 화면을 풀지 못함(소리만) — 까닭과 바꾸는 법을 알려 줌 */
 const proresMsg = (nm, kind) => `'${nm}'은(는) ${kind} 형식이라 크롬·엣지에서는 화면이 나오지 않습니다(소리만 나옴). Finder에서 그 파일을 오른쪽 클릭 → 「선택한 비디오 파일 인코딩」 → 「1080p」로 바꾼 뒤, 장면을 고르고 오른쪽 「원본 다시 연결」에서 바꾼 파일을 골라 주세요. (파이널컷에서 H.264로 공유해도 됩니다)`;
-const proresSeen = new Set(); function proresTip(m, quiet) { if (quiet && proresSeen.has(m.id)) return; proresSeen.add(m.id); if (prRaw(m)) toast(proresMsg(m.name, m.prores || 'ProRes'), true); else if (!NC.vproxy.has('m:' + m.id)) toast(`'${m.name}'은(는) ${m.prores}(애플 편집용) 형식이라 크롬이 직접 화면을 풀지 못합니다 — 이 PC 안에서 화면용 복사본을 만들어 보여 드립니다. 처음 한 번 몇 분 걸리고(결과 화면에 진행이 나옴), 소리는 지금도 나옵니다. 저장·내보내기는 원본 화질 그대로입니다.`); }
-/* ProRes: RAW만 못 풂. 나머지는 화면용 복사본이 다 될 때까지 진행을 보여 줌 */
+const proresSeen = new Set(); function proresTip(m, quiet) { if (quiet && proresSeen.has(m.id)) return; proresSeen.add(m.id); if (prRaw(m)) toast(proresMsg(m.name, m.prores || 'ProRes'), true); else if (!NC.vproxy.has('m:' + m.id)) toast(`'${m.name}'은(는) ${m.prores}(애플 편집용) 형식이라 크롬이 직접 풀지 못해, 이 PC에서 직접 풀어 바로 보여 드립니다. 재생이 무거울 수 있어 뒤에서 가벼운 복사본도 만들고(결과 화면 왼쪽 위에 진행), 다 되면 저절로 부드러워집니다. 내보내기는 원본 화질 그대로입니다.`); }
+/* ProRes: RAW만 못 풂. 나머지는 바로 풀어 보여 주고(prLive), 가벼운 복사본이 다 될 때까지 진행을 작게 보여 줌 */
 const prRaw = m => !!(m && m.prores && /RAW/.test(m.prores)), prRef = r => !!(r && NC.media.isLocal(r) && ((doc && doc.media) || {})[r.slice(2)] && doc.media[r.slice(2)].prores && !prRaw(doc.media[r.slice(2)]));
-function prLab(m) { if (prRaw(m)) return m.prores + ' · 화면 안 나옴'; const s = NC.vproxy.pr('m:' + m.id); return s.ok ? '' : s.fail ? 'ProRes · 화면 준비 실패' : `ProRes · 화면 준비 ${Math.round((s.p || 0) * 100)}%`; }
-function prTip(m) { if (prRaw(m)) return 'ProRes RAW는 화면을 풀 수 없습니다 — 파이널컷에서 H.264로 공유한 파일을 「원본 다시 연결」로 골라 주세요'; const s = NC.vproxy.pr('m:' + m.id); return s.fail ? '화면용 복사본을 만들지 못했습니다: ' + s.fail : '크롬이 ProRes 화면을 직접 풀지 못해, 이 PC 안에서 화면용 복사본을 만드는 중입니다 (처음 한 번만 · 저장은 원본 화질)'; }
+/* ProRes 바로 보기 (12/23 팀장님 「바로 보는 법은 없나」) — 파이널컷 '프록시 우선'·프리미어 프록시처럼: 가벼운 복사본은 뒤에서 만들고, 그동안은 원본을 이 PC에서 직접 풀어 보여 줌.
+   <video> 흉내를 내는 그림판(canvas): currentTime·play·pause·seeked 그대로 → 미리보기 코드(syncVideos·seekVideos·drawAt)가 그대로 씀.
+   멈춤 = 원본 크기 그대로(프리미어 '멈춤 해상도: 전체') · 재생 = 가로·세로 절반(파이널컷 '성능 우선')으로 가볍게. 복사본이 다 되면 prTick이 저절로 복사본으로 바꿈 */
+let prRpf = 0; const prRepaint = () => { if (!prRpf) prRpf = requestAnimationFrame(() => { prRpf = 0; if (tl.open && !tl.playing && !tl.starting && pgmOn()) ovPaint(); }); };
+function prLive(ref, lo) {  /* lo: 늘 절반 크기(필름 띠용) */
+  const m = (doc.media || {})[ref.slice(2)] || {}, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 16; c.height = 9;
+  const R = {}, open = half => R[half ? 'h' : 'f'] || (R[half ? 'h' : 'f'] = NC.media.blobOf(ref, false).then(b => NC.astream.frames(b, true, { half })).catch(() => null));
+  let t = 0, c0 = 0, t0 = 0, rate = 1, play = false, want = null, busy = false, raf = 0, shut = false;
+  const now = () => play ? c0 + (performance.now() - t0) / 1000 * rate : t;
+  async function pump() { if (busy) return; busy = true; try { while (want != null && !shut) { const tt = want, half = play || !!lo; want = null; const r = await open(half); if (!r || shut) { if (!r) c.error = { code: 4, message: 'ProRes를 풀지 못했습니다' }; break; } try { const f = await r.at(tt); if (shut) break; const w = f.displayWidth, h = f.displayHeight; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } g.drawImage(f, 0, 0, w, h); c._n = (c._n || 0) + 1; if (!half && !c.seeking && !lo) prRepaint(); if (!c.videoWidth) { c.videoWidth = half ? w * 2 : w; c.videoHeight = half ? h * 2 : h; } c.readyState = 4; } catch (e) {} } } finally { busy = false; if (!play) { c.seeking = false; c.dispatchEvent(new Event('seeked')); } } }
+  const tick = () => { raf = 0; if (!play || shut) return; want = now(); pump(); raf = requestAnimationFrame(tick); };
+  Object.defineProperties(c, {
+    currentTime: { get: now, set: v => { v = Math.max(0, Number(v) || 0); t = c0 = v; t0 = performance.now(); want = v; if (!play) c.seeking = true; pump(); } },
+    playbackRate: { get: () => rate, set: v => { c0 = now(); t0 = performance.now(); rate = Number(v) || 1; } },
+    paused: { get: () => !play }
+  });
+  Object.assign(c, { _ref: ref, _at: performance.now(), _pr: true, videoWidth: m.w || 0, videoHeight: m.h || 0, duration: m.dur || 0, muted: true, error: null, readyState: 1, seeking: false,
+    play() { if (!play) { c0 = t; t0 = performance.now(); play = true; if (!raf) raf = requestAnimationFrame(tick); } return Promise.resolve(); },
+    pause() { if (play) { t = now(); play = false; want = t; pump(); } },  /* 멈추면 원본 크기로 다시 (재생 중엔 절반) */
+    load() { shut = true; play = false; Object.values(R).forEach(p => p.then(r => r && r.close()).catch(() => {})); },
+    removeAttribute() {} });
+  return c;
+}
+function prLab(m) { if (prRaw(m)) return m.prores + ' · 화면 안 나옴'; const s = NC.vproxy.pr('m:' + m.id); return s.ok ? '' : s.fail ? 'ProRes · 복사본 실패' : `ProRes · 복사본 ${Math.round((s.p || 0) * 100)}%`; }
+function prTip(m) { if (prRaw(m)) return 'ProRes RAW는 화면을 풀 수 없습니다 — 파이널컷에서 H.264로 공유한 파일을 「원본 다시 연결」로 골라 주세요'; const s = NC.vproxy.pr('m:' + m.id); return s.fail ? '가벼운 복사본을 만들지 못했습니다(화면은 직접 풀어 보여 줌): ' + s.fail : '지금은 이 PC에서 원본을 직접 풀어 보여 주고, 뒤에서 가벼운 복사본을 만드는 중입니다 (다 되면 재생이 부드러워짐 · 저장은 원본 화질)'; }
 function prTick() {
   if (!doc || !isVideoDoc()) return; const L = pvRefs().filter(prRef), c = $('#pgmCv'); let el = $('#pgmPr');
-  const D = prTick.done || (prTick.done = new Set()); let nw = 0; L.forEach(r => { if (NC.vproxy.has(r) && !D.has(r)) { D.add(r); nw++; filmBad.delete(r); [...filmSkip].forEach(k => { if (k.startsWith(r + '|')) filmSkip.delete(k); }); if (filmV && filmV.ref === r) filmDrop(); } }); if (nw && tl.open) filmKick();
+  const D = prTick.done || (prTick.done = new Set()); let nw = 0; L.forEach(r => { if (NC.vproxy.has(r) && !D.has(r)) { D.add(r); nw++; filmBad.delete(r); [...filmSkip].forEach(k => { if (k.startsWith(r + '|')) filmSkip.delete(k); }); if (filmV && filmV.ref === r) filmDrop(); [...vEls].forEach(([k, v]) => { if (v._pr && v._ref === r) { v.load(); vEls.delete(k); } }); } }); if (nw && tl.open) { filmKick(); tl.Vkey = ''; if (!tl.playing && !tl.starting) tlDraw().catch(() => {}); }  /* 복사본이 다 되면 바로 보던 그림판(prLive)을 닫고 복사본 <video>로 */
   const todo = L.filter(r => !NC.vproxy.has(r)), s = todo.length ? NC.vproxy.pr(todo[0]) : null;
   if (!s || !c || !c.parentElement) { if (el) el.hidden = true; } else { if (!el) { el = document.createElement('div'); el.id = 'pgmPr'; c.parentElement.appendChild(el); } const m = doc.media[todo[0].slice(2)] || {};
-    el.innerHTML = s.fail ? `<b>ProRes 화면을 만들지 못했습니다</b><small>${esc(s.fail)}</small>` : `<b>ProRes 화면을 준비하고 있습니다 · ${Math.round((s.p || 0) * 100)}%</b><small>${esc(m.name || '')} — 크롬이 직접 풀지 못하는 애플 편집용 형식이라 이 PC 안에서 화면용 복사본을 만듭니다(처음 한 번만). 소리는 지금도 나옵니다.</small>`;
-    el.style.cssText = `left:${c.offsetLeft}px;top:${c.offsetTop}px;width:${c.offsetWidth}px;height:${c.offsetHeight}px`; el.hidden = false; }
+    el.innerHTML = s.fail ? `<b>ProRes · 가벼운 복사본을 만들지 못했습니다</b><small>화면은 원본을 직접 풀어 보여 줍니다 (${esc(s.fail)})</small>` : `<b>ProRes 원본 바로 보기 · 가벼운 복사본 ${Math.round((s.p || 0) * 100)}%</b><small>${esc(m.name || '')} — 원본을 직접 풀어 보여 주는 중이라 재생이 조금 끊길 수 있습니다. 복사본이 다 되면 저절로 부드러워집니다.</small>`;
+    el.title = '파이널컷의 프록시처럼: 편집 화면만 가벼운 복사본을 쓰고, 내보내기는 원본 화질 그대로'; el.style.cssText = `left:${c.offsetLeft + 8}px;top:${c.offsetTop + 8}px;max-width:${Math.max(200, c.offsetWidth - 16)}px`; el.hidden = false; }
   $$('#bin [data-bin]').forEach(x => { const m = (doc.media || {})[x.dataset.bin]; if (!m || !m.prores) return; const w = x.querySelector('.bin-wait'), t = prLab(m); if (w && /^ProRes/.test(w.textContent)) { if (t) w.textContent = t; else w.remove(); } });
 }
 const sameStem = (a, b) => { const x = fcpStem(a), y = fcpStem(b); return x === y || (x.startsWith(y) && /^[\s._-]*(\(?\d+\)?|h\.?264|hevc|1080p?|720p?|copy|복사본)?$/i.test(x.slice(y.length).trim())); };  /* 「이름 1.mov」 「이름.m4v」처럼 바꾼 파일도 같은 것으로 */
@@ -7439,7 +7462,7 @@ function openVideoMaker() {
     const paint = () => { const bx = $('#vidLenB'); if (bx) bx.innerHTML = L9.map(([v, t]) => `<button type="button" class="btn sm${Math.abs(v - tot) < 0.06 ? ' on' : ''}" data-len="${v}">${t} <small>${v >= 60 ? fmtT(v) : v + '초'}</small></button>`).join(''); }; paint();
     if (doc.audio && doc.audio.src && !doc.audio.mute) voiceSrc(doc.audio.src).then(async v => { const du = v.buf ? v.buf.duration : (await NC.astream.probe(v.blob)).dur; const e9 = Math.round((Number(doc.audio.start || 0) + (Number(doc.audio.len) > 0 ? Number(doc.audio.len) : du - Number(doc.audio.from || 0))) * 10) / 10; if (e9 > 1 && Math.abs(e9 - t9) > 0.2) { L9.push([e9, '음악 끝까지']); paint(); } }).catch(() => {});
     $('#vidLenB').onclick = e => { const b = e.target.closest('[data-len]'); if (b && !busy) setLen(b.dataset.len); }; $('#vidLenN').onchange = e => { if (busy) { e.target.value = tot; return; } setLen(e.target.value); }; }
-  if (pvRefs().some(r => prRef(r) && !NC.vproxy.has(r))) d.querySelector('.dbody').insertAdjacentHTML('afterbegin', `<p class="dlwarn" style="margin:0 0 8px;color:#b54708;background:#fff7e6;border:1px solid #f5c26b;border-radius:8px;padding:8px 10px">⏳ ProRes 원본의 화면을 아직 준비하고 있습니다 — 결과 화면의 「ProRes 화면을 준비하고 있습니다」 안내가 사라진 뒤에 영상을 만들어 주세요(소리 파일은 지금도 됩니다).</p>`);
+  /* 12/23: ProRes는 복사본이 없어도 원본에서 바로 풀어 내보냄(prLive·frameVideos) — 기다리라는 안내·막기를 뺌 */
   if (mediaMissing.size) d.querySelector('.dbody').insertAdjacentHTML('afterbegin', `<p class="dlwarn" style="margin:0 0 8px;color:#b54708;background:#fff7e6;border:1px solid #f5c26b;border-radius:8px;padding:8px 10px">⚠ 이 PC에는 원본이 없는 동영상·소리가 ${mediaMissing.size}개 있습니다 — 지금 만들면 그 부분은 빈 화면·소리 없음으로 나옵니다. 원본이 있는 PC에서 만드세요.</p>`);
   $('#vidMore').onchange = () => { const n9 = $$('#vidMore input:checked').length; $('#vidMoreNote').hidden = !n9; goLabel(); };
   /* 12/18 내보내기 세 갈래: 영상(형식 고르기) · 오디오(소리만) · 유튜브 바로 올리기 */
@@ -7475,7 +7498,6 @@ function openVideoMaker() {
     if (busy) { stop = true; return; }
     if (kind === 'yt' && !ytTok) { try { ytTok = await NC.gdrive.ytToken(); } catch (e) { toast(e.message, true); return; } }  /* 허락 창은 누른 순간에 띄워야 막히지 않음 (영상을 다 만든 뒤에는 팝업이 막힘) */
     if (kind === 'audio') { audioRun(); return; }
-    { const w9 = pvRefs().filter(r => prRef(r) && !NC.vproxy.has(r)); if (w9.length) { const s9 = NC.vproxy.pr(w9[0]); toast(s9.fail ? 'ProRes 원본의 화면을 준비하지 못해 영상을 만들 수 없습니다: ' + s9.fail : `ProRes 원본의 화면을 아직 준비하고 있습니다(${Math.round((s9.p || 0) * 100)}%) — 결과 화면의 안내가 사라진 뒤에 다시 눌러 주세요`, true); pxWant(); return; } }  /* 크기·자리 잡기에 화면용 복사본이 필요 */
     if (go._chk) return; go._chk = true; try { if (mediaPerm.size && !(await permAsk())) { if (!window.confirm('영상·소리 원본을 읽을 허락을 받지 못했습니다.\n그대로 만들면 그 부분은 검은 화면·소리 없음으로 나옵니다. 그래도 만들까요?')) return; }
       const bad9 = [], seen9 = new Set(); for (const q of mediaRefs()) { if (seen9.has(q.id)) continue; seen9.add(q.id); if (!(await NC.media.alive(q.id))) { bad9.push(`· ${q.where} — ${((doc.media || {})[q.id] || {}).name || '이름 없는 파일'}`); mediaMissing.add(q.id); } }
       if (bad9.length && !window.confirm(`원본을 찾지 못한 것이 ${bad9.length}개 있습니다 (옮겼거나 지웠거나 다른 PC에 있음)\n\n${bad9.slice(0, 8).join('\n')}\n\n그대로 만들면 그 부분은 검은 화면·소리 없음으로 나옵니다. 그래도 만들까요?\n(취소하면 원본을 연결할 수 있습니다)`)) { d.close(); missingDialog(); return; } } finally { go._chk = false; }
