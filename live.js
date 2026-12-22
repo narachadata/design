@@ -396,7 +396,7 @@ NC.live = (function () {
   function sync() {
     if (!api) return;
     const d = api.doc(); const c = cfg();
-    const want = c.on ? (d.docId || '') : '';
+    const want = c.on && !(api.local && api.local(d)) ? (d.docId || '') : '';  /* 12/22 팀장님: 영상 공방 문서는 이 PC에서만 — 실시간 통로로도 보내지 않음 */
     if ((room ? room.docId : '') !== want) { if (want) join(want); else leave(); }
     if (!room) return;
     prune();

@@ -28,9 +28,56 @@ NC.astream = (function () {
     const f = MP4Box.createFile(); let ready = null, err = null;
     f.onReady = i => { ready = i; }; f.onError = e => { err = e; };
     let off = 0; const CH = 1 << 20;
+    const T = await moovAt(blob), mv = T && T.mv;
+    if (mv && T.L && T.L.tracks.some(t => t.n > 2e6)) return { lite: T.L };  /* 무압축(PCM) 소리는 1표본 = 1조각이라 23분이면 6,700만 개 — mp4box가 하나씩 만들다 메모리가 넘쳐 탭이 꺼졌음(12/22) */
+    /* 12/22 팀장님 7GB ProRes .mov: 목차(moov)가 4GB 넘는 mdat 뒤(맨 끝)에 있으면 mp4box가 건너뛰지 못하고 1MB씩 전부 쌓다 메모리가 넘쳐 탭이 꺼졌음
+       → moov 자리를 찾아 moov만 넣어 목차를 읽음 (조각 위치는 파일 안 절대 자리라 그대로 맞음) */
+    if (mv && mv.p > (64 << 20) && mv.sz < (1 << 30)) { const ab = await blob.slice(mv.p, mv.p + mv.sz).arrayBuffer(); ab.fileStart = 0; f.appendBuffer(ab); try { f.flush(); } catch (e) {} if (ready) return { f, ready }; throw new Error('파일 목차를 읽지 못했습니다'); }  /* 실패해도 7GB를 다 읽는 아래 길로는 가지 않음 */
     while (!ready && !err && off < blob.size) { const ab = await blob.slice(off, off + CH).arrayBuffer(); ab.fileStart = off; const next = f.appendBuffer(ab); off = next > off ? next : off + ab.byteLength; }
     if (!ready) throw new Error('파일 목차를 읽지 못했습니다');
     return { f, ready };
+  }
+  /* 맨 위 상자 머리(16바이트)만 차례로 읽어 moov 자리를 찾고, 256MB보다 작으면 가볍게 읽어 둠 */
+  const moovC = new WeakMap();
+  function moovAt(blob) { if (!moovC.has(blob)) moovC.set(blob, (async () => { const tops = []; let p = 0; while (p + 8 <= blob.size && tops.length < 4000) { const h = new DataView(await blob.slice(p, p + 16).arrayBuffer()); if (h.byteLength < 8) break; let sz = h.getUint32(0), hs = 8; const ty = String.fromCharCode(h.getUint8(4), h.getUint8(5), h.getUint8(6), h.getUint8(7)); if (sz === 1 && h.byteLength >= 16) { sz = Number(h.getBigUint64(8)); hs = 16; } else if (sz === 0) sz = blob.size - p; if (!(sz >= hs) || !/^[\x20-\x7e]{4}$/.test(ty)) break; tops.push({ ty, p, sz }); if (ty === 'moov') break; p += sz; }
+    const mv = tops.find(b => b.ty === 'moov'); if (!mv || mv.p + mv.sz > blob.size) return null; return { mv, L: mv.sz < (256 << 20) ? qtLite(new Uint8Array(await blob.slice(mv.p, mv.p + mv.sz).arrayBuffer())) : null }; })().catch(() => null)); return moovC.get(blob); }
+  /* 동영상 화면 형식: ProRes 같은 편집용 형식은 크롬·엣지가 풀지 못해 화면이 검게 나옴 */
+  const PRORES = { apco: 'ProRes 422 Proxy', apcs: 'ProRes 422 LT', apcn: 'ProRes 422', apch: 'ProRes 422 HQ', ap4h: 'ProRes 4444', ap4x: 'ProRes 4444 XQ', aprh: 'ProRes RAW HQ', aprn: 'ProRes RAW' };
+  async function vcodec(blob) { try { const h = new Uint8Array(await blob.slice(4, 8).arrayBuffer()); if (!/ftyp|moov|mdat|wide|free|skip|pnot/.test(String.fromCharCode(...h))) return null; const T = await moovAt(blob), v = T && T.L && T.L.tracks.find(t => t.type === 'vide'); if (!v) return null; return { fcc: v.fcc, prores: PRORES[v.fcc] || '', dur: v.dur || T.L.dur }; } catch (e) { return null; } }
+  const mp4OpenV = async blob => { const o = await mp4Open(blob); return o.lite ? {} : o; };
+  /* QuickTime·MP4 목차(moov)를 mp4box 없이 가볍게: 트랙마다 종류·길이·표본 수·소리 형식·조각 위치 */
+  function qtLite(u) {
+    try { const dv = new DataView(u.buffer, u.byteOffset, u.byteLength), T = [], ty = o => String.fromCharCode(u[o + 4], u[o + 5], u[o + 6], u[o + 7]); let mvd = 0;
+      const walk = (o, e, cb) => { while (o + 8 <= e) { let sz = dv.getUint32(o), hs = 8; if (sz === 1) { sz = Number(dv.getBigUint64(o + 8)); hs = 16; } else if (sz === 0) sz = e - o; if (sz < hs || o + sz > e) return; cb(ty(o), o + hs, o + sz, o); o += sz; } };
+      walk(0, u.length, (t, a, b) => { if (t !== 'moov') return; walk(a, b, (t2, a2, b2) => { if (t2 === 'mvhd') { const v = u[a2]; mvd = v === 1 ? Number(dv.getBigUint64(a2 + 24)) / dv.getUint32(a2 + 20) : dv.getUint32(a2 + 16) / dv.getUint32(a2 + 12); } if (t2 !== 'trak') return; const k = { n: 0, co: [], sc: [] }; T.push(k);
+        const deep = (a3, b3) => walk(a3, b3, (t3, a4, b4, o4) => {
+          if (['mdia', 'minf', 'stbl'].includes(t3)) deep(a4, b4);
+          else if (t3 === 'mdhd') { const v = u[a4]; k.ts = v === 1 ? dv.getUint32(a4 + 20) : dv.getUint32(a4 + 12); k.dur = (v === 1 ? Number(dv.getBigUint64(a4 + 24)) : dv.getUint32(a4 + 16)) / (k.ts || 1); }
+          else if (t3 === 'hdlr' && !k.type) k.type = ty(a4 + 4);
+          else if (t3 === 'stsd') { const e0 = a4 + 8; k.fcc = ty(e0); const q = e0 + 16, ver = dv.getUint16(q); k.ver = ver; k.ch = dv.getUint16(q + 8); k.bits = dv.getUint16(q + 10); k.sr = dv.getUint32(q + 16) / 65536;
+            if (ver === 1) { k.bpf = dv.getUint32(q + 28); } else if (ver === 2) { k.sr = dv.getFloat64(q + 24); k.ch = dv.getUint32(q + 32); k.bits = dv.getUint32(q + 40); k.flags = dv.getUint32(q + 44); k.bpf = dv.getUint32(q + 48) / Math.max(1, dv.getUint32(q + 52)); } }
+          else if (t3 === 'stsz') { k.ssz = dv.getUint32(a4 + 4); k.n = dv.getUint32(a4 + 8); }
+          else if (t3 === 'stsc') { const n = dv.getUint32(a4 + 4); for (let i = 0; i < n; i++) k.sc.push([dv.getUint32(a4 + 8 + i * 12), dv.getUint32(a4 + 12 + i * 12)]); }
+          else if (t3 === 'stco' || t3 === 'co64') { const n = dv.getUint32(a4 + 4); for (let i = 0; i < n; i++) k.co.push(t3 === 'co64' ? Number(dv.getBigUint64(a4 + 8 + i * 8)) : dv.getUint32(a4 + 8 + i * 4)); }
+        }); deep(a2, b2); }); });
+      return { dur: mvd, tracks: T };
+    } catch (e) { return null; }
+  }
+  /* 가볍게 읽은 목차로 소리 정보: 무압축(PCM)이면 조각을 바로 읽어 풂 */
+  const PCM4 = { lpcm: 1, sowt: 1, twos: 1, in24: 1, in32: 1, fl32: 1, fl64: 1, 'raw ': 1, NONE: 1 };
+  function liteProbe(L) {
+    const a = L.tracks.find(t => t.type === 'soun'); if (!a) return { kind: 'mp4', noAudio: true, dur: L.dur };
+    const dur = a.dur || L.dur; if (!PCM4[a.fcc] || !(a.sr > 0) || !(a.ch > 0)) return { kind: 'mp4', odd: true, dur, sr: a.sr, ch: a.ch, samples: [] };
+    let bits = a.bits || 16, fl = false, le = a.fcc === 'sowt', uns = a.fcc === 'raw '; if (a.fcc === 'lpcm') { fl = !!(a.flags & 1); le = !(a.flags & 2); } else if (/^fl/.test(a.fcc)) { fl = true; bits = a.fcc === 'fl64' ? 64 : 32; } else if (a.fcc === 'in24') bits = 24; else if (a.fcc === 'in32') bits = 32; else if (a.fcc === 'raw ') bits = 8;
+    const bpf = a.ver === 2 || (a.ver === 1 && a.bpf) ? a.bpf : a.ch * bits / 8; if (!(bpf >= a.ch)) return { kind: 'mp4', odd: true, dur, samples: [] };
+    const C = []; let fr = 0; for (let i = 0; i < a.co.length; i++) { let spc = 0; for (const [f0, n0] of a.sc) { if (f0 <= i + 1) spc = n0; else break; } C.push({ o: a.co[i], n: spc, t: fr / a.sr }); fr += spc; }
+    return { kind: 'mp4', codec: 'pcm', sr: a.sr, ch: a.ch, dur, samples: [], lpcm: { chunks: C, bpf, bits, fl, le, uns, ch: a.ch, sr: a.sr } };
+  }
+  /* 무압축 소리 조각을 차례로 읽어 [-1,1] 실수로 */
+  async function pcmSource(blob, info, from) {
+    const P = info.lpcm, C = P.chunks, B = P.bits / 8; let i = C.findIndex(c => c.t + c.n / P.sr > from); if (i < 0) i = C.length; let skip = i < C.length ? Math.max(0, Math.round((from - C[i].t) * P.sr)) : 0;
+    const rd = (d, p) => { if (P.fl) return B === 8 ? d.getFloat64(p, P.le) : d.getFloat32(p, P.le); if (B === 2) return d.getInt16(p, P.le) / 32768; if (B === 3) { const b0 = d.getUint8(p), b1 = d.getUint8(p + 1), b2 = d.getUint8(p + 2); let v = P.le ? b0 | b1 << 8 | b2 << 16 : b2 | b1 << 8 | b0 << 16; if (v & 0x800000) v -= 0x1000000; return v / 8388608; } if (B === 4) return d.getInt32(p, P.le) / 2147483648; return P.uns ? (d.getUint8(p) - 128) / 128 : d.getInt8(p) / 128; };
+    return { async next() { while (i < C.length) { const c = C[i++], ab = await blob.slice(c.o, c.o + c.n * P.bpf).arrayBuffer(), n = Math.floor(ab.byteLength / P.bpf); if (!n) continue; const d = new DataView(ab), L = new Float32Array(n), R = P.ch > 1 ? new Float32Array(n) : L; for (let k = 0; k < n; k++) { const p = k * P.bpf; L[k] = rd(d, p); if (P.ch > 1) R[k] = rd(d, p + B); } const s = skip; skip = 0; if (s >= n) continue; return { c: s ? [L.subarray(s), R.subarray(s)] : [L, R], n: n - s, sr: P.sr }; } return null; } };
   }
   /* 편집 목록(edts/elst): 앞에 덧붙은 표본을 건너뛰는 양(초). 안 보면 소리가 그만큼(아이폰 44ms, 크롬 녹화 등) 늦게 들림.
      여러 토막으로 편집된 목록은 다루지 않음(null) */
@@ -49,7 +96,7 @@ NC.astream = (function () {
     return null;
   }
   async function probeMp4(blob) {
-    const { f, ready } = await mp4Open(blob);
+    const o9 = await mp4Open(blob); if (o9.lite) return liteProbe(o9.lite); const { f, ready } = o9;
     const at = ready.audioTracks && ready.audioTracks[0]; if (!at) return { kind: 'mp4', noAudio: true, dur: ready.duration / ready.timescale };
     const trak = f.getTrackById(at.id), entry = trak.mdia.minf.stbl.stsd.entries[0];
     let desc = null; try { const dsi = entry.esds.esd.descs[0].descs[0]; desc = dsi && dsi.data ? new Uint8Array(dsi.data) : null; } catch (e) {}
@@ -88,9 +135,10 @@ NC.astream = (function () {
     opt = opt || {}; const info = await probe(blob);
     let how = 'whole'; const dc = c => AudioDecoder.isConfigSupported(c).then(r => r.supported).catch(() => false);
     if (info.kind === 'mp4' && !info.noAudio && !info.odd && window.AudioDecoder && await dc(Object.assign({ codec: info.codec, sampleRate: info.sr, numberOfChannels: info.ch }, info.desc ? { description: info.desc } : {}))) how = 'mp4';
+    else if (info.lpcm) how = 'pcm';
     else if (info.kind === 'wav') how = 'wav';
     else if (info.kind === 'mp3' && window.AudioDecoder && await dc({ codec: 'mp3', sampleRate: info.sr, numberOfChannels: info.ch })) how = 'mp3';
-    const open = t => how === 'mp4' ? mp4Source(blob, info, t) : how === 'wav' ? wavSource(blob, info, t) : how === 'mp3' ? mp3Source(blob, info, t) : wholeSource(blob, t, opt.ac);
+    const open = t => how === 'pcm' ? pcmSource(blob, info, t) : how === 'mp4' ? mp4Source(blob, info, t) : how === 'wav' ? wavSource(blob, info, t) : how === 'mp3' ? mp3Source(blob, info, t) : wholeSource(blob, t, opt.ac);
     return resampler(await open(from), opt.loop ? open : null, opt.loopFrom || 0);
   }
   // 원본 덩어리(표본률 그대로)를 48kHz 스테레오로: 선형 보간. 덩어리 경계는 앞 덩어리 끝을 붙여 이어 줌
@@ -247,11 +295,11 @@ NC.astream = (function () {
      다룰 수 없는 것(HDR·여러 토막 편집 목록·지원하지 않는 코덱)은 null → 예전처럼 <video>를 감아서 그림 */
   /* HDR(아이폰 돌비비전·HLG, HDR10): 색을 담는 방식이 보통 동영상과 달라 화면·저장에서 뿌옇거나 밝게 보일 수 있음 */
   const hdrOf = entry => { const L = entry.boxes || [], colr = entry.colr || L.find(b => b.type === 'colr'); return !!((colr && [16, 18].includes(colr.transfer_characteristics)) || entry.dvcC || entry.dvvC || L.some(b => b.type === 'dvcC' || b.type === 'dvvC')); };
-  async function isHDR(blob) { try { const h = new Uint8Array(await blob.slice(4, 8).arrayBuffer()); if (!/ftyp|moov|mdat|wide|free/.test(String.fromCharCode(...h))) return false; const { f, ready } = await mp4Open(blob), vt = ready.videoTracks && ready.videoTracks[0]; return !!vt && hdrOf(f.getTrackById(vt.id).mdia.minf.stbl.stsd.entries[0]); } catch (e) { return false; } }
+  async function isHDR(blob) { try { const h = new Uint8Array(await blob.slice(4, 8).arrayBuffer()); if (!/ftyp|moov|mdat|wide|free/.test(String.fromCharCode(...h))) return false; const o9 = await mp4Open(blob); if (o9.lite) return false; const { f, ready } = o9, vt = ready.videoTracks && ready.videoTracks[0]; return !!vt && hdrOf(f.getTrackById(vt.id).mdia.minf.stbl.stsd.entries[0]); } catch (e) { return false; } }
   async function probeVideo(blob, anyColor) {
     if (!window.VideoDecoder) return null;
     const head = new Uint8Array(await blob.slice(0, 12).arrayBuffer()), tp = String.fromCharCode(...head.slice(4, 8)); if (head[0] === 0x1A && head[1] === 0x45 && head[2] === 0xDF && head[3] === 0xA3) return probeWebm(blob, anyColor); if (!/ftyp|moov|mdat|wide|free/.test(tp)) return null;
-    const { f, ready } = await mp4Open(blob), vt = ready.videoTracks && ready.videoTracks[0]; if (!vt) return null;
+    const { f, ready } = await mp4OpenV(blob), vt = ready && ready.videoTracks && ready.videoTracks[0]; if (!vt) return null;
     const trak = f.getTrackById(vt.id), entry = trak.mdia.minf.stbl.stsd.entries[0], sh = elstShift(trak, ready); if (sh == null) return null;
     if (hdrOf(entry) && !anyColor) return null;
     const box = entry.avcC || entry.hvcC || entry.vpcC || entry.av1C; let desc; if (box && !entry.vpcC) { const st = new DataStream(undefined, 0, DataStream.BIG_ENDIAN); box.write(st); desc = new Uint8Array(st.buffer.slice(8, st.position || undefined)); }
@@ -401,5 +449,5 @@ NC.astream = (function () {
       close() { shut = true; try { if (dec && dec.state !== 'closed') dec.close(); } catch (e) {} dec = null; G.forEach(g => { g.f.forEach(q => q.bm.close()); g.f = []; }); n = 0; buf = null; } };
     return api;
   }
-  return { skimmer, probe, isHDR, reader, bufferReader, peaks, OUT, stretch, loudMeter, frames, tick };
+  return { skimmer, probe, isHDR, vcodec, reader, bufferReader, peaks, OUT, stretch, loudMeter, frames, tick };
 })();

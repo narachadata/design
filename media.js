@@ -33,7 +33,9 @@ NC.media = (function () {
     return new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = accept === 'video' ? 'video/*' : accept === 'audio' ? 'audio/*,.m4a,.mp3,.wav,.aac' : 'video/*,audio/*,.m4a'; i.onchange = async () => { const out = []; for (const f of i.files) out.push(await addFile(f)); res(out); }; i.click(); });
   }
   async function addHandle(h, id) { if (id) fileC.delete('m:' + id); const f = await h.getFile(); const rec = { id: id || rid(), name: f.name, size: f.size, type: f.type, lastModified: f.lastModified, added: Date.now(), handle: h }; await tx('readwrite', s => s.put(rec)); urls.set(rec.id, URL.createObjectURL(f)); return meta(rec); }
-  async function addFile(f, id) { if (id) fileC.delete('m:' + id); const rec = { id: id || rid(), name: f.name, size: f.size, type: f.type, lastModified: f.lastModified, added: Date.now(), blob: f }; await tx('readwrite', s => s.put(rec)); urls.set(rec.id, URL.createObjectURL(f)); return meta(rec); }
+  /* 12/22: 파일 손잡이 없이 받은 아주 큰 파일(7GB .mov 등)을 브라우저 저장소에 통째로 복사하면 디스크·시간이 크게 들어, 이번 창에서만 쓰고 다음엔 다시 연결 */
+  const big = new Map(), BIG = 2 * 1024 * 1024 * 1024;
+  async function addFile(f, id) { if (id) fileC.delete('m:' + id); const rec = { id: id || rid(), name: f.name, size: f.size, type: f.type, lastModified: f.lastModified, added: Date.now() }; if (f.size > BIG) big.set(rec.id, f); else rec.blob = f; await tx('readwrite', s => s.put(rec)); urls.set(rec.id, URL.createObjectURL(f)); return meta(rec); }
   /* pc: 원본이 있는 PC 이름 — 다른 PC에서 그 영상 문서를 열면 「원본은 ○○에 있음」으로 알려 줌 (11/25 두 PC 따로 만들기 점검) */
   const meta = r => ({ id: r.id, name: r.name, size: r.size, type: r.type || '', lastModified: r.lastModified, pc: (NC.store && NC.store.pcName && NC.store.pcName()) || '' });
   // 보관함: 이 PC에서 고른 원본 전부 (최근 것부터). kind = 'video' | 'audio'
@@ -45,6 +47,7 @@ NC.media = (function () {
     if (urls.has(id)) return { url: urls.get(id) };
     const rec = await tx('readonly', s => s.get(id)); if (!rec) return { missing: true };
     if (rec.blob) { urls.set(id, URL.createObjectURL(rec.blob)); return { url: urls.get(id) }; }
+    if (!rec.handle) return { missing: true };
     try {
       let p = await rec.handle.queryPermission({ mode: 'read' });
       if (p !== 'granted' && ask) p = await rec.handle.requestPermission({ mode: 'read' });
@@ -57,7 +60,7 @@ NC.media = (function () {
   /* 허락 받기(단추를 누른 흐름 안에서): 되면 true */
   async function grant(id) { const rec = await tx('readonly', s => s.get(id)); if (!rec || !rec.handle) return true; try { if (await rec.handle.queryPermission({ mode: 'read' }) === 'granted') return true; return await rec.handle.requestPermission({ mode: 'read' }) === 'granted'; } catch (e) { return false; } }
   /* 이 PC에 원본이 정말 있는지: 목록에 있어도 파일을 옮기거나 지웠으면 없음(허락을 아직 안 받은 것은 있는 것으로 봄) */
-  async function alive(id) { const rec = await tx('readonly', s => s.get(id)); if (!rec) return false; if (rec.blob || !rec.handle) return !!rec.blob; try { if (await rec.handle.queryPermission({ mode: 'read' }) !== 'granted') return true; await rec.handle.getFile(); return true; } catch (e) { return !(e && e.name === 'NotFoundError'); } }
+  async function alive(id) { const rec = await tx('readonly', s => s.get(id)); if (!rec) return false; if (rec.blob || !rec.handle) return !!rec.blob || big.has(rec.id); try { if (await rec.handle.queryPermission({ mode: 'read' }) !== 'granted') return true; await rec.handle.getFile(); return true; } catch (e) { return !(e && e.name === 'NotFoundError'); } }
   /* 보관함 썸네일: 문서가 아니라 이 PC의 기록에만 */
   async function thumb(id) { const r = await tx('readonly', s => s.get(id)); return (r && r.thumb) || ''; }
   async function setThumb(id, t) { const r = await tx('readonly', s => s.get(id)); if (!r) return; r.thumb = t; await tx('readwrite', s => s.put(r)); }
@@ -175,7 +178,7 @@ NC.media = (function () {
   const fileC = new Map();  // m:아이디 → File (handle.getFile()은 부를 때마다 새 File이라 캐시가 안 맞음)
   async function blobOf(ref, ask) { if (fileC.has(ref)) return fileC.get(ref); const f = await blobOf0(ref, ask); if (ref.startsWith('m:')) fileC.set(ref, f); return f; }
   async function blobOf0(ref, ask) {
-    if (ref.startsWith('m:')) { const rec = await tx('readonly', st => st.get(ref.slice(2))); if (!rec) { const e = new Error('이 PC에 원본이 없습니다'); e.code = 'missing'; throw e; } if (rec.blob) return rec.blob; let p = await rec.handle.queryPermission({ mode: 'read' }); if (p !== 'granted' && ask) p = await rec.handle.requestPermission({ mode: 'read' }).catch(() => 'prompt'); if (p !== 'granted') { const e = new Error(`"${rec.name}" 원본을 읽으려면 허락이 필요합니다`); e.code = 'perm'; throw e; } return rec.handle.getFile(); }
+    if (ref.startsWith('m:')) { const rec = await tx('readonly', st => st.get(ref.slice(2))); if (!rec) { const e = new Error('이 PC에 원본이 없습니다'); e.code = 'missing'; throw e; } if (rec.blob) return rec.blob; if (!rec.handle && big.has(rec.id)) return big.get(rec.id); let p = await rec.handle.queryPermission({ mode: 'read' }); if (p !== 'granted' && ask) p = await rec.handle.requestPermission({ mode: 'read' }).catch(() => 'prompt'); if (p !== 'granted') { const e = new Error(`"${rec.name}" 원본을 읽으려면 허락이 필요합니다`); e.code = 'perm'; throw e; } return rec.handle.getFile(); }
     if (ref.startsWith('shared:')) { const path = ref.slice(7), sub = path.slice(0, path.indexOf('/')), name = path.slice(path.indexOf('/') + 1); const d = await shareDir(sub, false); return (await d.getFileHandle(name)).getFile(); }
     return (await fetch(ref)).blob();
   }

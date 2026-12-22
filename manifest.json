@@ -1,7 +1,7 @@
 {
-  "name": "나라차 디자인 공방",
-  "short_name": "디자인 공방",
-  "description": "캘린더·포스터·SNS·상장·영상·책을 만드는 디자인 공방 — 설치하지 않아도 같은 주소로 빠르게 열림",
+  "name": "나라차 미디어 공방",
+  "short_name": "미디어 공방",
+  "description": "캘린더·포스터·SNS·상장·영상·책을 만드는 미디어 공방 — 설치하지 않아도 같은 주소로 빠르게 열림",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

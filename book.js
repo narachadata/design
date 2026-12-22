@@ -1531,12 +1531,12 @@
     function ebookInfo(B, coverPx) {
       const d = A.doc, E = B.eb || {}, pr = priceOf(E.price), hd = (d.book.lastFlow || {}).hd || [], dt = new Date();
       const toc = hd.filter(h => h.st !== 'h3').map(h => (h.st === 'h2' ? '    ' : h.st === 'h1' ? '  ' : '') + ((h.no ? h.no + ' ' : '') + h.t).trim());
-      return [`[전자책 등록 정보] — 서점·유통사 등록 칸에 그대로 옮겨 쓰세요 (${dt.getFullYear()}-${dt.getMonth() + 1}-${dt.getDate()} 나라차 디자인 공방)`, '',
+      return [`[전자책 등록 정보] — 서점·유통사 등록 칸에 그대로 옮겨 쓰세요 (${dt.getFullYear()}-${dt.getMonth() + 1}-${dt.getDate()} 나라차 미디어 공방)`, '',
         `제목: ${B.title || d.name || ''}`, `지은이: ${B.author || ''}`, `펴낸 곳: ${B.publisher || '나라차태권도'}`, B.publisherRep ? `펴낸이: ${B.publisherRep}` : null, `전자책 ISBN: ${E.isbn || '(아직 없음 — 유통사에서 받거나 국립중앙도서관 ISBN 서지정보유통지원시스템에서 신청)'}`,
         B.isbn ? `종이책 ISBN: ${B.isbn}` : null, `전자책 정가: ${pr ? wonOf(pr) : '(정하세요)'}`, priceOf(B.price) ? `종이책 정가: ${wonOf(priceOf(B.price))}` : null, `분류: ${E.cat || ''}`, `키워드: ${E.kw || ''}`, `언어: 한국어`, `쪽 수(종이책 기준): ${d.pages.length}쪽`,
         `파일: book.epub (EPUB 3 · 글꼴은 읽는 앱의 글꼴) · cover.jpg (표지)${coverPx ? ` (${coverPx})` : ''}`, '', '[책 소개]', String(E.desc || '').trim() || '(쓰세요)', '', '[지은이 소개]', String(E.bio || '').trim() || '(쓰세요)', '', '[차례]', ...toc].filter(l => l != null).filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\r\n');
     }
-    const EB_GUIDE = ['[전자책 서점에 올리는 순서] — 나라차 디자인 공방', '', '1. 이 꾸러미의 book.epub(전자책)를 휴대폰 전자책 앱(리디·교보·애플 북스·구글 플레이 북)으로 먼저 열어 보세요. 차례·사진·각주가 잘 나오는지.',
+    const EB_GUIDE = ['[전자책 서점에 올리는 순서] — 나라차 미디어 공방', '', '1. 이 꾸러미의 book.epub(전자책)를 휴대폰 전자책 앱(리디·교보·애플 북스·구글 플레이 북)으로 먼저 열어 보세요. 차례·사진·각주가 잘 나오는지.',
       '2. 전자책 ISBN은 종이책과 따로입니다. 유통사가 대신 받아 주거나, 국립중앙도서관 「ISBN 서지정보유통지원시스템」에서 신청합니다(출판사 신고가 있어야 함).',
       '3. 올릴 곳을 고릅니다.', '   · 유페이퍼: 개인 가입 → book.epub·cover.jpg(표지) 올리기 → book-info.txt(책 정보) 내용을 칸에 옮겨 쓰기 → 서점(교보·예스24·알라딘·밀리의서재·리디 등) 판매 신청. 서점마다 심사.',
       '   · 밀리의서재 직접: 누리집 맨 아래 「콘텐츠 제휴 문의」 → 계약(사업자등록증·통장 사본) → 파트너 센터에 올리기.', '   · 교보문고: 퍼플과 제휴한 「이퍼플(ePubple)」 안내를 따르기.', '   · 구글 플레이 북: 파트너 센터 가입 → 책 추가 → EPUB·표지 올리기 → 가격·판매 지역.',

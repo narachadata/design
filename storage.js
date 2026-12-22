@@ -12,7 +12,7 @@ NC.store = (function () {
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => { if (!p) navigator.storage.persist().catch(() => {}); }).catch(() => {}); } catch (e) {}
 
   const state = { ep: 0 /* 다른 문서로 넘어간 횟수 */, handle: null, fileName: '', lastMod: 0, dirty: false, saving: false, supported: !!window.showSaveFilePicker };
-  const TYPES = [{ description: '디자인 공방 문서', accept: { 'application/json': ['.json'] } }];
+  const TYPES = [{ description: '미디어 공방 문서', accept: { 'application/json': ['.json'] } }];
 
   async function connectNew(doc) {
     if (!state.supported) throw new Error('이 브라우저는 파일 연결을 지원하지 않습니다 (Chrome, Edge 권장). 대신 "내려받기"를 쓰세요.');
@@ -80,8 +80,11 @@ NC.store = (function () {
   // 저장 전에 파일이 다른 PC에서 바뀌었는지 먼저 확인하고, 바뀌었으면 덮어쓰지 않고 { conflict } 를 돌려줌
   // 파일 판 j에는 있는데 지금 문서에는 없는 요소가 있는가 (덮으면 사라질 작업)
   function lostEls(j, doc) { const have = new Set(); (doc.pages || []).forEach(p => (p.els || []).forEach(e => have.add(e.id))); return (j.pages || []).some(p => (p.els || []).some(e => !have.has(e.id))); }
+  /* 12/22 팀장님 「영상 공방은 구글로 동기화되지 않게, 이 컴퓨터에서만 저장·불러오기」: app.js가 정한 noCloud(문서)가 참이면 드라이브(구글 로그인 저장)에는 쓰지 않음 */
+  const noCloud = d => !!(state.noCloud && d && state.noCloud(d));
   async function writeFile(doc) {
     if (!state.handle || state.saving || state.conflict) return false;
+    if (noCloud(doc)) { if (state.handle.__gd) return { cloud: true }; if (state.dir && state.inDirH !== state.handle) { state.inDirH = state.handle; try { state.inDir = !!(await state.dir.resolve(state.handle)); } catch (e) { state.inDir = false; } } if (state.dir && state.inDir) return { cloud: true }; }  /* 연결한 동기화 폴더 안의 파일도 (구글 드라이브 앱 폴더일 수 있음) */
     state.saving = true; const h0 = state.handle, ep = state.ep;  /* 저장하는 사이 다른 문서를 열어도 이 문서의 파일에만 씀 (12/10) */
     try {
       const f0 = await h0.getFile(); if (state.ep !== ep) return false;
@@ -102,7 +105,7 @@ NC.store = (function () {
       await w.write(text);
       await w.close();
       if (state.ep !== ep) return false;
-      if (Date.now() - (state.lastSnap || 0) > SNAP_EVERY) { state.lastSnap = Date.now(); snapshot(doc.docId, text).catch(() => {}); }
+      if (Date.now() - (state.lastSnap || 0) > SNAP_EVERY && !noCloud(doc)) { state.lastSnap = Date.now(); snapshot(doc.docId, text).catch(() => {}); }
       state.lastSaveId = saveId; state.lineage = lineage; state.retries = 0; keepBase(doc.docId); remember(Object.assign({}, doc, { saveId, lineage, assets: undefined }, gone.length ? { gone } : {}));
       const f = await (state.ep === ep ? state.handle : hw).getFile(); if (state.ep !== ep) return false; state.lastMod = f.lastModified; if (state.seq === seq) state.dirty = false;
       return true;
@@ -119,6 +122,7 @@ NC.store = (function () {
   const copyAt = new Map();  /* 문서마다 마지막으로 사본 파일을 만든 때 — 10분 안에 또 생기면 파일 대신 브라우저에만 */
   async function writeCopy(data, label) {
     { const key = (data && (data.docId || data.name)) || ''; const t0 = copyAt.get(key) || Number(localStorage.getItem('naracal-copyat:' + key) || 0); if (Date.now() - t0 < 10 * 60e3) return keepLocal(data, label + ' (10분 안 거듭 — 파일 안 만듦)'); copyAt.set(key, Date.now()); try { localStorage.setItem('naracal-copyat:' + key, String(Date.now())); } catch (e) {} }
+    if (noCloud(data)) return keepLocal(data, label);  /* 영상 문서의 충돌 사본도 드라이브 대신 이 브라우저에 */
     noteCopy((data && data.name) || '', '공방: ' + (label || ''));
     const t = new Date(), p2 = n => String(n).padStart(2, '0');
     const stamp = `${p2(t.getMonth() + 1)}-${p2(t.getDate())} ${p2(t.getHours())}${p2(t.getMinutes())}${p2(t.getSeconds())}`;
@@ -302,11 +306,13 @@ NC.store = (function () {
   }
   // 사본: 폴더에 새 파일로만 쓰고, 지금 작업 파일은 그대로 둠
   async function copyIntoFolder(data, path) {
+    if (noCloud(data)) throw new Error('영상 공방 문서는 구글 드라이브에 저장하지 않습니다 — 이 PC에 저장됩니다');  /* 마지막 울타리 */
     const dir = path && path.length ? await ensureDir(path) : state.dir, h = await dir.getFileHandle(await uniqueName(data.name, dir), { create: true });
     const w = await h.createWritable(); await w.write(JSON.stringify(Object.assign({}, data, { saveId: '', lineage: [], docId: rid(), savedBy: pcName(), savedAt: Date.now() }))); await w.close(); // 사본은 버전 기록을 따로
     return h;
   }
   async function saveIntoFolder(doc, path) {
+    if (noCloud(doc)) throw new Error('영상 공방 문서는 구글 드라이브에 저장하지 않습니다 — 이 PC에 저장됩니다');  /* 마지막 울타리 */
     const dir = path && path.length ? await ensureDir(path) : state.dir;  /* 폴더(소식지 등)가 아직 없으면 만듦 — 첫 소식지 파일이 저장되지 않던 것 (12/10) */
     const h = await dir.getFileHandle(await uniqueName(doc.name, dir), { create: true });
     state.handle = h; state.fileName = h.name; state.lastMod = 0; await idbSet('fileHandle', h);

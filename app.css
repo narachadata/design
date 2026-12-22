@@ -3370,3 +3370,6 @@ body.mt-on .pgm-box,body.mt-on #pgmCv{cursor:crosshair}
 /* 12/22 2묶음: 흔들림·따라가기를 재는 동안 */
 body.tr-on, body.tr-on * { cursor: progress !important; }
 body.tr-on #inspector, body.tr-on .tl-wrap, body.tr-on #timeline { pointer-events: none; }
+
+/* 12/22 파이널컷 원본이 ProRes일 때 안내 */
+.fcp-pr{color:#c2410c;font-weight:700}.fcp-prbox{margin-top:10px;padding:10px 12px;border:1px solid #fed7aa;background:#fff7ed;border-radius:8px;font-size:13px}.fcp-prbox ol{margin:6px 0 8px 18px;padding:0}.fcp-prbox li{margin:2px 0}.fcp-prbox small{display:block;margin-top:6px;color:var(--ui-muted)}
