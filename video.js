@@ -175,7 +175,7 @@ NC.video = (function () {
     if (!L.video && !L.anim && !L.out && !L.loop && !L.kb && !L.mv && !L.el9) { x.drawImage(L.cv, L.ox, L.oy); return; }
     let al = 1, dx = 0, dy = 0, s = 1, sx = 1, sy = 1, rot = 0, blur = 0, wipe = 1, unwipe = 0, mask = 1, bright = 1, pivotTop = false, pIn = 1;
     const mix = o => { al *= o.al; dx += o.dx; dy += o.dy; s *= o.s; sx *= (o.sx || 1); sy *= (o.sy || 1); rot += o.rot; blur = Math.max(blur, o.blur || 0); if (o.wipe != null) wipe = Math.min(wipe, o.wipe); if (o.mask != null) mask = Math.min(mask, o.mask); if (o.bright) bright *= o.bright; if (o.pivotTop) pivotTop = true; };
-    const E9 = L.el9 || (L.video && L.video.el), R9 = E9 && E9.kf ? NC.kf.at(E9, L.el9 ? t + Number(E9.ko || 0) : clock9(L, t)) : E9;
+    const E9 = L.el9 || (L.video && L.video.el); let R9 = E9 && E9.kf ? NC.kf.at(E9, L.el9 ? t + Number(E9.ko || 0) : clock9(L, t)) : E9; if (E9 && E9.st && L.video && NC.track) R9 = Object.assign({}, R9, { _sto: NC.track.off(E9.st, clock9(L, t)) });  /* 흔들림 보정 */
     if (R9 && R9.tf) { const f = Object.assign({}, NC.kf.TFD, R9.tf); if (f.o <= 0.2 || f.s <= 0.2) return; mix({ al: clamp01(f.o / 100), dx: f.x / 100 * W, dy: f.y / 100 * H, s: f.s / 100, rot: f.r * Math.PI / 180 }); }  /* 화면 자리·크기 (키프레임) */
     if (L.mv) { const q = poseMove(L.mv, t, D, W, H); if (q.al <= 0.002 || q.s <= 0.002) return; mix(q); }
     const A = L.anim;
@@ -215,8 +215,9 @@ NC.video = (function () {
   const elClock = (e, u, D) => e.type !== 'video' ? u + Number(e.ko || 0) : clock9({ video: { el: e, sp: Math.max(0.1, Math.min(4, Number(e.speed || 1))), tin: Number(e.tin || 0), tout: Number(e.tout || e.dur || 0), loop: !!e.loop, rev: !!e.rev, spc: e.spc && Array.isArray(e.spc.k) && e.spc.k.length > 1 && !e.loop ? e.spc.k : null, d0: e.anim ? Number(e.anim.d || 0) : 0, sc: { dur: D } } }, u);
   const itClock = (o, u) => o.vid ? Number(o.off || 0) + u * Math.max(0.1, Number(o.sp || 1)) : u + Number(o.ko || 0), itNow = (o, T) => o && o.kf ? NC.kf.at(o, itClock(o, T - Number(o.at || 0))) : o;
   function drawVideo(x, L, R) {
-    const G9 = NC.grade, e9 = R || L.video.el; if (!G9 || !(L.vEl && L.vEl.videoWidth) || !G9.need(e9)) { drawVideo0(x, L, e9); return; } const K = L.video, k9 = K.kx || 1;
-    G9.clip(x, K.box, e9, (y, q, k, fx) => { L.video = Object.assign({}, K, { box: q, rad: (K.rad || 0) * k, kx: k9 * k }); try { drawVideo0(y, L, fx ? e9 : Object.assign({}, e9, { fx: null })); } finally { L.video = K; } });
+    const G9 = NC.grade, e9 = R || L.video.el, so = e9 && e9._sto, d0 = (y, el) => { if (!so) { drawVideo0(y, L, el); return; } const b = L.video.box, cx = b.x + b.w / 2, cy = b.y + b.h / 2; y.save(); y.beginPath(); y.rect(b.x, b.y, b.w, b.h); y.clip(); y.translate(cx + so.dx * b.w, cy + so.dy * b.h); y.rotate(so.r); y.scale(so.z, so.z); y.translate(-cx, -cy); drawVideo0(y, L, el); y.restore(); };  /* 흔들림 보정: 상자 안에서 옮기고 조금 확대 */
+    if (!G9 || !(L.vEl && L.vEl.videoWidth) || !G9.need(e9)) { d0(x, e9); return; } const K = L.video, k9 = K.kx || 1;
+    G9.clip(x, K.box, e9, (y, q, k, fx) => { L.video = Object.assign({}, K, { box: q, rad: (K.rad || 0) * k, kx: k9 * k }); try { d0(y, fx ? e9 : Object.assign({}, e9, { fx: null })); } finally { L.video = K; } });
   }
   function drawVideo0(x, L, el) {
     const v = L.vEl, b = L.video.box; if (!v || !v.videoWidth) { if (!v && NOTE.on) missNote(x, L); return; } // 원본이 없으면 안내(내보낼 때는 빈 공간)
@@ -466,7 +467,7 @@ NC.video = (function () {
       const C = o.crop, e = C ? { x: b.x + b.w * C[0] / 100, y: b.y + b.h * C[1] / 100, w: b.w * Math.max(0.02, 1 - (C[0] + C[2]) / 100), h: b.h * Math.max(0.02, 1 - (C[1] + C[3]) / 100) } : b, path = () => { x.beginPath(); if (rad && x.roundRect) x.roundRect(e.x, e.y, e.w, e.h, rad); else x.rect(e.x, e.y, e.w, e.h); };
       if (o.sh && !b.full) { x.save(); x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = Math.min(W, H) * 0.03; x.shadowOffsetY = Math.min(W, H) * 0.008; x.fillStyle = '#000'; path(); x.fill(); x.restore(); }
       x.save(); if (C) { path(); x.clip(); } if (o.flip) { const mx = b.x + b.w / 2, my = b.y + b.h / 2; x.translate(mx, my); x.scale(/h/.test(o.flip) ? -1 : 1, /v/.test(o.flip) ? -1 : 1); x.translate(-mx, -my); } 
-      if (o.L) { const D = o.L.video; D.box = b; D.kx = W / 1000; D.rad = rad; if (D.el.fit === 'contain' && b.full) { x.fillStyle = '#000'; x.fillRect(0, 0, W, H); } drawVideo(x, o.L, o.mk || o.fx || o.cp ? Object.assign({}, D.el, { fx: o.fx, mk: o.mk, cp: o.cp }) : null); }
+      if (o.L) { const D = o.L.video; D.box = b; D.kx = W / 1000; D.rad = rad; if (D.el.fit === 'contain' && b.full) { x.fillStyle = '#000'; x.fillRect(0, 0, W, H); } drawVideo(x, o.L, o.mk || o.fx || o.cp || o.st ? Object.assign({}, D.el, { fx: o.fx, mk: o.mk, cp: o.cp, _sto: o.st && NC.track ? NC.track.off(o.st, itClock(o, T - Number(o.at || 0))) : null }) : null); }
       else { const im = o.img, iw = im.naturalWidth, ih = im.naturalHeight, pic = (y, b, q, fx) => { const k = (o.fit === 'contain' ? Math.min : Math.max)(b.w / iw, b.h / ih), w = iw * k, h = ih * k, fl = fx && o.fx ? vFilter(o, W / 1000 * q) : 'none', r9 = rad * q; y.save(); y.beginPath(); if (r9 && y.roundRect) y.roundRect(b.x, b.y, b.w, b.h, r9); else y.rect(b.x, b.y, b.w, b.h); y.clip(); if (fl !== 'none') y.filter = fl; y.drawImage(im, b.x + (b.w - w) / 2, b.y + (b.h - h) / 2, w, h); y.restore(); }; if (NC.grade && NC.grade.need(o)) NC.grade.clip(x, b, o, pic); else pic(x, b, 1, true); }
       x.restore(); if (Number(o.bd) > 0 && !b.full) { x.lineWidth = Math.min(W, H) * Number(o.bd) / 1000; x.strokeStyle = o.bc || '#ffffff'; path(); x.stroke(); } x.restore(); return; }
     const u = T - o.at, d = Number(o.dur || 3); if (u < 0 || u > d || !o.img || !o.img.naturalWidth) return;
@@ -795,12 +796,13 @@ NC.video = (function () {
   /* 미리 듣기 끝에 거는 리미터: 여러 소리가 겹쳐 커져도 찌그러지지 않게 (저장할 때의 -1dB 천장과 같은 구실) */
   function limiter(ac, dest) { if (ac._ncLim) return ac._ncLim; const c = ac.createDynamicsCompressor(); c.threshold.value = -1; c.knee.value = 0; c.ratio.value = 20; c.attack.value = 0.001; c.release.value = 0.15; c.connect(dest || ac.destination); return (ac._ncLim = c); }
   /* ---------- 미리보기 재생 ---------- */
+  let HOLD = false;  /* 흔들림·따라가기를 재는 동안 재생창이 동영상을 다른 시각으로 감지 않게 */
   function player(canvas, V, audio) {
     const x = canvas.getContext('2d'); canvas.width = V.W; canvas.height = V.H;
     let t = 0, playing = false, t0 = 0, raf = 0, snd = null; const P = { onTime: null };
-    const draw = () => { if (V.videos && V.videos.length) syncVideos(V, t, playing); drawAt(x, V, Math.min(t, V.total - 0.001)); if (P.onTime) P.onTime(t); };
+    const draw = () => { if (HOLD) return; if (V.videos && V.videos.length) syncVideos(V, t, playing); drawAt(x, V, Math.min(t, V.total - 0.001)); if (P.onTime) P.onTime(t); };
     /* 멈춘 채 옮길 때: 동영상이 그 시각으로 감긴 뒤 다시 그림 (예전엔 앞 그림이 남았음) */
-    let sk = 0; const settle = () => { if (!(V.videos && V.videos.length)) return; const n = ++sk; seekVideos(V, Math.min(t, V.total - 0.001)).then(() => { if (n === sk && !playing) drawAt(x, V, Math.min(t, V.total - 0.001)); }).catch(() => {}); };
+    let sk = 0; const settle = () => { if (HOLD || !(V.videos && V.videos.length)) return; const n = ++sk; seekVideos(V, Math.min(t, V.total - 0.001)).then(() => { if (n === sk && !playing) drawAt(x, V, Math.min(t, V.total - 0.001)); }).catch(() => {}); };
     const loop = () => { t = (performance.now() - t0) / 1000; if (t >= V.total) { t = V.total; P.pause(); draw(); return; } draw(); raf = requestAnimationFrame(loop); };
     P.play = () => { if (playing) return; if (t >= V.total - 0.01) t = 0; playing = true; t0 = performance.now() - t * 1000; const ac = ctx(); ac.resume && ac.resume(); snd = P.muted ? null : playVoices(ac, limiter(ac), V.voices, t, ac.currentTime, V.total); loop(); };
     P.pause = () => { playing = false; cancelAnimationFrame(raf); if (snd) { snd.stop(); snd = null; } (V.videos || []).forEach(v => v.pause()); };
@@ -1061,5 +1063,5 @@ NC.video = (function () {
     let n = 0; list.slice(0, 8).forEach((u, k) => { const an = { t: u.t, d: Math.round(0.18 * k * 100) / 100, s: 0.7 }; u.els.forEach(e => { e.anim = Object.assign({}, an); n++; }); });
     return n;
   }
-  return { afxState, afxRun, afxChain, encodeAudio, FMTS, envAt, mvAt, mvPts, spAt, spSrc, spLen, note: NOTE, limiter, mixVoices, aacPriming, aacEdit, trans, TRANS_CATS, TRANS_DIRS, TRANS_NOTE, TRANS_MIX, TRANS_MIX2, vkAt, thudTimes, ANIMS, TEXT_ANIMS, OUTS, LOOPS, KBS, CAMS, TRANS, DEF, outSize, build, elClock, itClock, itNow, poseMove, timing, setFin, finalTotal, trackEnd, drawAt, ovBox, ovClip, drawCaps: (x, V, T) => drawTracks0(x, { W: V.W, H: V.H, captions: V.captions }, T), loadMuxer: () => load(MUXER, () => !!window.Mp4Muxer), sceneStarts, at, player, record, encode, canFast, setTimes, voiceX, decode, peaks, hasAnim, moves, autoAnimate, defragMulti, ctx, schedule, scheduleSfx, playVoices, mixVoices, syncVideos, seekVideos, warm, skimAt, drawWith, CAP_STYLES, drawCaption, drawOverlay, itMoves };
+  return { hold: v => { HOLD = !!v; }, afxState, afxRun, afxChain, encodeAudio, FMTS, envAt, mvAt, mvPts, spAt, spSrc, spLen, note: NOTE, limiter, mixVoices, aacPriming, aacEdit, trans, TRANS_CATS, TRANS_DIRS, TRANS_NOTE, TRANS_MIX, TRANS_MIX2, vkAt, thudTimes, ANIMS, TEXT_ANIMS, OUTS, LOOPS, KBS, CAMS, TRANS, DEF, outSize, build, elClock, itClock, itNow, poseMove, timing, setFin, finalTotal, trackEnd, drawAt, ovBox, ovClip, drawCaps: (x, V, T) => drawTracks0(x, { W: V.W, H: V.H, captions: V.captions }, T), loadMuxer: () => load(MUXER, () => !!window.Mp4Muxer), sceneStarts, at, player, record, encode, canFast, setTimes, voiceX, decode, peaks, hasAnim, moves, autoAnimate, defragMulti, ctx, schedule, scheduleSfx, playVoices, mixVoices, syncVideos, seekVideos, warm, skimAt, drawWith, CAP_STYLES, drawCaption, drawOverlay, itMoves };
 })();

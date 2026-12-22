@@ -10,8 +10,8 @@
    때는 원본의 초(동영상) 또는 클립 처음부터의 초 + ko(사진·자막) → 자르고 다듬어도 그 장면에 붙어 있음(파이널컷과 같음) */
 window.NC = window.NC || {};
 NC.kf = (function () {
-  const N = 33, KEYSX = { x: ['x', 0.5], y: ['y', 0.5], s: ['scale', 1], rot: ['rot', 0], op: ['opacity', 1], crop: ['crop', [0, 0, 0, 0]], cp: ['cp', [0, 0, 0, 0, 0, 0, 0, 0]], size: ['size', 0.065], dx: ['dx', 0], dy: ['dy', 0] }, TFD = { x: 0, y: 0, s: 100, r: 0, o: 100 }, FXD = { bri: 100, con: 100, sat: 100, mix: 100 };
-  const NAMES = { cp: '네 모서리', 'c.mt': '색 맞추기', x: '좌우', y: '위아래', s: '크기', rot: '기울기', op: '불투명도', crop: '잘라 보기', size: '글자 크기', dx: '좌우', dy: '위아래', 'tf.x': '좌우', 'tf.y': '위아래', 'tf.s': '크기', 'tf.r': '기울기', 'tf.o': '불투명도', 'c.bri': '밝기', 'c.con': '대비', 'c.sat': '채도', 'c.tmp': '색온도', 'c.tnt': '초록↔분홍', 'c.hue': '색조', 'c.sepia': '세피아', 'c.gray': '흑백', 'c.blur': '흐림', 'c.mix': '바퀴·곡선 세기', 'c.wh': '색 바퀴', 'c.cv': '색 곡선', 'c.hc': '색상별 고치기' };
+  const N = 33, KEYSX = { x: ['x', 0.5], y: ['y', 0.5], s: ['scale', 1], rot: ['rot', 0], op: ['opacity', 1], crop: ['crop', [0, 0, 0, 0]], cp: ['cp', [0, 0, 0, 0, 0, 0, 0, 0]], size: ['size', 0.065], dx: ['dx', 0], dy: ['dy', 0], vx: ['vx', 50], vy: ['vy', 50] }, TFD = { x: 0, y: 0, s: 100, r: 0, o: 100 }, FXD = { bri: 100, con: 100, sat: 100, mix: 100 };
+  const NAMES = { vx: '보이는 자리 좌우', vy: '보이는 자리 위아래', cp: '네 모서리', 'c.mt': '색 맞추기', x: '좌우', y: '위아래', s: '크기', rot: '기울기', op: '불투명도', crop: '잘라 보기', size: '글자 크기', dx: '좌우', dy: '위아래', 'tf.x': '좌우', 'tf.y': '위아래', 'tf.s': '크기', 'tf.r': '기울기', 'tf.o': '불투명도', 'c.bri': '밝기', 'c.con': '대비', 'c.sat': '채도', 'c.tmp': '색온도', 'c.tnt': '초록↔분홍', 'c.hue': '색조', 'c.sepia': '세피아', 'c.gray': '흑백', 'c.blur': '흐림', 'c.mix': '바퀴·곡선 세기', 'c.wh': '색 바퀴', 'c.cv': '색 곡선', 'c.hc': '색상별 고치기' };
   const WK = ['g', 's', 'm', 'h'], CVK = ['l', 'r', 'g', 'b'], HCK = ['hh', 'hs', 'hl', 'ls', 'ss'];
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), num = (v, d) => { v = Number(v); return isFinite(v) ? v : d; };
   /* ---- 곡선: 점 사이를 부드럽게, 점보다 더 튀지 않게(단조 3차) ---- */

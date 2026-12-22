@@ -3367,3 +3367,6 @@ body.vrail .tstyles .tsb span{font-size:12.5px!important;line-height:1.1}
 #scopeBox canvas{display:block;width:320px;height:180px;border-radius:6px;background:#0b0d12}#scopeBox .sc-t{display:block;font-size:11px;line-height:1.4;color:#aab3c2;margin-top:5px;padding:0 2px}
 body.mt-on .pgm-box,body.mt-on #pgmCv{cursor:crosshair}
 .in-lut select{flex:1;min-width:0}
+/* 12/22 2묶음: 흔들림·따라가기를 재는 동안 */
+body.tr-on, body.tr-on * { cursor: progress !important; }
+body.tr-on #inspector, body.tr-on .tl-wrap, body.tr-on #timeline { pointer-events: none; }
