@@ -479,7 +479,18 @@ NC.video = (function () {
   /* 효과(vfx.js): 장면에 건 것 → 덮는 영상 → 영상 전체·효과 줄 → 로고·자막 → 자막 위에도 거는 효과 */
   const fxOn = V => window.NC && NC.vfx && !V.noVfx;
   function sceneFx(x, V, S, T) { if (S.vfx && S.vfx.length && fxOn(V)) NC.vfx.scene(x, S.vfx, T, V.W, V.H, 's' + V.scenes.indexOf(S)); }
-  function drawTracks(x, V, T) { (V.overlays || []).forEach(o => { if (ovClip(o)) drawOverlay(x, o, T, V.W, V.H); }); if (fxOn(V)) { NC.vfx.scene(x, V.vfxAll, T, V.W, V.H, 'all'); NC.vfx.apply(x, V.fxs, T, V.W, V.H, false); } drawTracks0(x, V, T); if (fxOn(V)) NC.vfx.apply(x, V.fxs, T, V.W, V.H, true); }
+  /* 보정 레이어(효과 줄의 vfx:'adj'): 그 시간 동안 지금까지 그린 화면 전체에 같은 색 — 밝기·대비 등은 캔버스 필터, 바퀴·곡선·LUT·마스크는 vgrade(NC.grade.clip), 색온도는 클립과 같은 soft-light (12/23) */
+  function adjApply(x, V, T, top) {
+    const L = (V.fxs || []).filter(o => o.vfx === 'adj' && !!o.top === !!top && T >= Number(o.at || 0) - 1e-6 && T < Number(o.at || 0) + Number(o.dur || 1)); if (!L.length || !x.canvas) return; const W = V.W, H = V.H;
+    for (const o0 of L) { const o = o0.kf && NC.kf ? NC.kf.at(o0, T - Number(o0.at || 0)) : o0, f = o.fx || {}; if (!Object.keys(f).length) continue;
+      const S = off('adj', W, H); S.getContext('2d').drawImage(x.canvas, 0, 0, W, H); const fl = vFilter(o, W / 1000), b = { x: 0, y: 0, w: W, h: H };
+      x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+      if (NC.grade && NC.grade.need(o)) NC.grade.clip(x, b, o, (y, q, k, fx) => { if (fx && fl !== 'none') y.filter = fl; y.drawImage(S, 0, 0, q.w, q.h); y.filter = 'none'; });
+      else if (fl !== 'none') { x.filter = fl; x.globalCompositeOperation = 'copy'; x.drawImage(S, 0, 0); x.filter = 'none'; x.globalCompositeOperation = 'source-over'; }
+      const tp = Number(f.tmp || 0); if (tp) { x.globalCompositeOperation = 'soft-light'; x.globalAlpha = Math.min(1, Math.abs(tp) / 100) * 0.6; x.fillStyle = tp > 0 ? '#ff9a3c' : '#3c8cff'; x.fillRect(0, 0, W, H); }
+      x.restore(); }
+  }
+  function drawTracks(x, V, T) { (V.overlays || []).forEach(o => { if (ovClip(o)) drawOverlay(x, o, T, V.W, V.H); }); adjApply(x, V, T, false); if (fxOn(V)) { NC.vfx.scene(x, V.vfxAll, T, V.W, V.H, 'all'); NC.vfx.apply(x, V.fxs, T, V.W, V.H, false); } drawTracks0(x, V, T); adjApply(x, V, T, true); if (fxOn(V)) NC.vfx.apply(x, V.fxs, T, V.W, V.H, true); }
   function drawTracks0(x, V, T) { (V.overlays || []).forEach(o => { if (!ovClip(o)) drawOverlay(x, o, T, V.W, V.H); }); (V.captions || []).forEach(c => { if (T < c.at || T > c.at + Number(c.dur || 2.5)) return; if (c._up === undefined) { const tag = q => ['lower', 'lline', 'lpill', 'ltag'].includes(q.style) && (q.pos || 'bottom') === 'bottom' && !q.dx && !q.dy; c._up = tag(c) && V.captions.some(q => q !== c && !q.dx && !q.dy && (q.pos || 'bottom') === 'bottom' && (!NC.vcap || NC.vcap.speech(q.style)) && Number(q.at) < Number(c.at) + Number(c.dur || 2.5) - 0.05 && Number(q.at) + Number(q.dur || 2.5) > Number(c.at) + 0.05) ? -0.15 : 0; } if (c._up) { const dy0 = c.dy; c.dy = c._up; drawCaption(x, c, T, V.W, V.H); if (dy0 === undefined) delete c.dy; else c.dy = dy0; } else drawCaption(x, c, T, V.W, V.H); }); }
   // 넘김 효과 (A 앞 장면, B 다음 장면, p 진행률)
   // 반평면으로 다각형 자르기 (keep: 점이 남는 쪽이면 참) — 책장 넘기기 접힘선
