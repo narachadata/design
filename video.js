@@ -32,7 +32,7 @@ NC.video = (function () {
   const hasAnim = el => has(el.anim);
   const moves = el => el.type === 'video' || has(el.anim) || has(el.animOut) || has(el.animLoop) || has(el.kb) || !!el.mv || lay9(el);
   /* 색 바퀴·곡선·마스크·키프레임(vgrade.js)이 걸린 요소는 따로 한 층으로 */
-  function lay9(el) { return !!(el && (el.mk || el.kf || el.tf || el.fx) && (el.type === 'image' || el.type === 'video') && NC.grade && NC.grade.layer(el)); }
+  function lay9(el) { return !!(el && (el.mk || el.kf || el.tf || el.fx || el.cp) && (el.type === 'image' || el.type === 'video') && NC.grade && NC.grade.layer(el)); }
 
   // 출력 크기: 짧은 변 1080(또는 720·2160), 긴 변은 1920(1280·3840)까지. 짝수로(H.264 규칙)
   function outSize(w, h, q) {
@@ -466,7 +466,7 @@ NC.video = (function () {
       const C = o.crop, e = C ? { x: b.x + b.w * C[0] / 100, y: b.y + b.h * C[1] / 100, w: b.w * Math.max(0.02, 1 - (C[0] + C[2]) / 100), h: b.h * Math.max(0.02, 1 - (C[1] + C[3]) / 100) } : b, path = () => { x.beginPath(); if (rad && x.roundRect) x.roundRect(e.x, e.y, e.w, e.h, rad); else x.rect(e.x, e.y, e.w, e.h); };
       if (o.sh && !b.full) { x.save(); x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = Math.min(W, H) * 0.03; x.shadowOffsetY = Math.min(W, H) * 0.008; x.fillStyle = '#000'; path(); x.fill(); x.restore(); }
       x.save(); if (C) { path(); x.clip(); } if (o.flip) { const mx = b.x + b.w / 2, my = b.y + b.h / 2; x.translate(mx, my); x.scale(/h/.test(o.flip) ? -1 : 1, /v/.test(o.flip) ? -1 : 1); x.translate(-mx, -my); } 
-      if (o.L) { const D = o.L.video; D.box = b; D.kx = W / 1000; D.rad = rad; if (D.el.fit === 'contain' && b.full) { x.fillStyle = '#000'; x.fillRect(0, 0, W, H); } drawVideo(x, o.L, o.mk || o.fx ? Object.assign({}, D.el, { fx: o.fx, mk: o.mk }) : null); }
+      if (o.L) { const D = o.L.video; D.box = b; D.kx = W / 1000; D.rad = rad; if (D.el.fit === 'contain' && b.full) { x.fillStyle = '#000'; x.fillRect(0, 0, W, H); } drawVideo(x, o.L, o.mk || o.fx || o.cp ? Object.assign({}, D.el, { fx: o.fx, mk: o.mk, cp: o.cp }) : null); }
       else { const im = o.img, iw = im.naturalWidth, ih = im.naturalHeight, pic = (y, b, q, fx) => { const k = (o.fit === 'contain' ? Math.min : Math.max)(b.w / iw, b.h / ih), w = iw * k, h = ih * k, fl = fx && o.fx ? vFilter(o, W / 1000 * q) : 'none', r9 = rad * q; y.save(); y.beginPath(); if (r9 && y.roundRect) y.roundRect(b.x, b.y, b.w, b.h, r9); else y.rect(b.x, b.y, b.w, b.h); y.clip(); if (fl !== 'none') y.filter = fl; y.drawImage(im, b.x + (b.w - w) / 2, b.y + (b.h - h) / 2, w, h); y.restore(); }; if (NC.grade && NC.grade.need(o)) NC.grade.clip(x, b, o, pic); else pic(x, b, 1, true); }
       x.restore(); if (Number(o.bd) > 0 && !b.full) { x.lineWidth = Math.min(W, H) * Number(o.bd) / 1000; x.strokeStyle = o.bc || '#ffffff'; path(); x.stroke(); } x.restore(); return; }
     const u = T - o.at, d = Number(o.dur || 3); if (u < 0 || u > d || !o.img || !o.img.naturalWidth) return;
