@@ -2808,7 +2808,7 @@ async function newsTplSend() {
   const ratio = (w.S && w.S.ratio) || '45', G = newsGeom(ratio), want = 1080 / G.H, have = doc.w / doc.h;
   if (Math.abs(want - have) > 0.03 && !window.confirm(`이 문서 비율(${doc.w.toFixed(0)}×${doc.h.toFixed(0)}mm)이 소식지 비율(1080×${G.H})과 달라 가장자리가 잘릴 수 있습니다. 그래도 보낼까요?`)) return;
   if (doc.pages.some(p => p.nlTpl)) { const dpi = 1080 * 25.4 / doc.w, toURL = async pg => { const c = await renderPageCanvas(Object.assign({}, pg, { els: pg.els.filter(e => e.role !== 'nlguide') }), dpi, 'thumb', '#ffffff'); const u = c.toDataURL('image/jpeg', 0.9); c.width = c.height = 0; return u; }; try { await newsSeasonSend(w, toURL); } catch (e) { toast('템플릿을 보내지 못했습니다: ' + e.message, true); } finally { setStatus(''); } return; }  /* 계절 템플릿 8종 문서 */
-  const name = window.prompt('소식지 템플릿 이름', (doc.name || '공방 템플릿').replace(/^소식지 템플릿\s*/, '') || '공방 템플릿'); if (name == null) return;
+  const name = await dvAsk('소식지 템플릿으로 보내기', '소식지 템플릿 이름', (doc.name || '공방 템플릿').replace(/^소식지 템플릿\s*/, '') || '공방 템플릿', true); if (name == null) return;
   const panel = window.confirm('본문 바탕 위에 흰 판을 깔아 글씨가 잘 보이게 할까요?\n(확인 = 흰 판 깔기 · 취소 = 바탕 그림 위에 바로 글씨)');
   setStatus('소식지 템플릿 그림을 만드는 중…');
   try {
@@ -4666,6 +4666,8 @@ function monInit() {
 const tlEndT = () => { const { total } = tlScenes(); if (!lenFree()) return total; try { return Math.max(0.1, VIDEO.finalTotal(doc, videoPages()), tlTail(doc)); } catch (e) { return total; } };
 /* 장면(그림)이 끝나는 시각 — 음악이 더 길어도 (내보낼 때 「편집한 데까지」) */
 const tlPicEnd = () => VIDEO.finalTotal(doc, videoPages());
+/* 장면이 실제로 끝나는 시각 — 끝이 열린 마지막 장면은 시간표에서 30초까지 늘어나 있으므로 넣은 데까지 (↓ · ; ' · X 범위) */
+const tlOutT = (q, L) => { const e = q.t0 + q.dur; return q.free && q === L[L.length - 1] ? Math.min(e, Math.max(q.t0 + 0.1, tlPicEnd())) : e; };
 /* 12/11 팀장님 「배경 음악이 자동으로 잘려 표기됨 — 가져온 미디어 길이만큼」: 배경 음악 원본 길이(초)를 기억해 두고 시간표를 그만큼 늘림. 기본 소리(b:)는 되풀이용이라 빼고 */
 const bgD = new Map();
 function bgDur(A) { if (!A || !A.src) return 0; return bgD.get(A.src) || Number((((doc && doc.media) || {})[String(A.src).slice(2)] || {}).dur || 0); }
@@ -5024,7 +5026,7 @@ async function tlCtxDo(k) {
     case 'mkgo': case 'mkname': case 'mkdel': { const mk = (doc.markers || []).find(q => q.id === C.mk); if (!mk) return; if (a === 'mkgo') { tlPause(); tlSeek(Number(mk.t)); } else if (a === 'mkdel') { doc.markers = doc.markers.filter(q => q !== mk); done('마커를 지웠습니다'); } else { const nm = await dvAsk('마커 이름', '이 자리에 적어 둘 말', mk.name || ''); if (nm != null) { mk.name = String(nm).trim().slice(0, 40); done(); } } return; }
     case 'loud': loudMarks(); return; case 'chap': ytChapters(); return; case 'hl': hlKeep(); return; case 'mkclr': { const n9 = (doc.markers || []).length; doc.markers = []; commit(); renderTimeline(); toastUndo(`마커 ${n9}개를 모두 지웠습니다`); return; }
     case 'go': go(); tlDraw().catch(() => {}); return; case 'mk': go(); tlAddMarker(); return; case 'fit': tl.fit = true; renderTimeline(); return;
-    case 'rin': tlSetRange(C.T, tl.range && tl.range.b > C.T ? tl.range.b : tlScenes().total); return; case 'rout': tlSetRange(tl.range && tl.range.a < C.T ? tl.range.a : 0, C.T); return;
+    case 'rin': tlSetRange(C.T, tl.range && tl.range.b > C.T ? tl.range.b : Math.max(tlEndT(), C.T)); return; case 'rout': tlSetRange(tl.range && tl.range.a < C.T ? tl.range.a : 0, C.T); return;
     case 'rplay': tlPlayRange(); return; case 'rdel': tlDeleteRange(); return; case 'rno': tlSetRange(null, null); return;
     case 'cap': go(); tlAddCaption(); return; case 'title': go(); tlAddCaption('title'); return; case 'lower': go(); tlAddCaption('lower'); return; case 'rec': go(); tlRecord(); return; case 'scene': go(); tlNewScene(true); return;
     case 'logo': { go(); let t = tracks().find(x => x.id === C.tid && x.type === 'overlay') || tracks().find(x => x.type === 'overlay'); if (!t) { t = { id: uid(), type: 'overlay', name: '오버레이 1', items: [] }; tracks().push(t); } overlayMenu(t, tlAnchor()); return; }
@@ -5138,10 +5140,10 @@ document.addEventListener('keydown', e => {
   if ((c === 'Comma' || c === 'Period') && noSel) { stop(); tlNudge((c === 'Comma' ? -1 : 1) * (e.shiftKey ? 10 : 1) / fps); return; }  /* 파이널컷 , . : 한 프레임(⇧ 10프레임) 옮기기·다듬기 */
   if (e.shiftKey) { if ((k === 'ArrowLeft' || k === 'ArrowRight') && noSel) { stop(); tlPause(); tlSeek(tl.T + (k === 'ArrowLeft' ? -10 : 10) / fps); } return; }  /* ⇧← → : 10프레임 (파이널컷) */
   if ((k === 'ArrowLeft' || k === 'ArrowRight') && noSel) { stop(); tlPause(); tlSeek(tl.T + (k === 'ArrowLeft' ? -1 : 1) / fps); return; }
-  if ((c === 'Semicolon' || c === 'Quote') && noSel) { stop(); const { list, total } = tlScenes(), pts = [0, total]; list.forEach(q => pts.push(q.t0, q.t0 + q.dur)); tracks().forEach(t => (t.items || []).forEach(it => { const d = t.type === 'audio' ? itemDur(it) : Number(it.dur || 3); pts.push(Number(it.at || 0), Number(it.at || 0) + d); })); const u = [...new Set(pts.map(v => Math.round(v * 1000) / 1000))].sort((a, b) => a - b); const to = c === 'Semicolon' ? u.filter(v => v < tl.T - 0.01).pop() : u.find(v => v > tl.T + 0.01); if (to != null) { tlPause(); tlSeek(to); } return; }  /* 파이널컷 ; ' = 앞·다음 편집점(장면 경계와 클립 끝) */
-  if ((k === 'ArrowUp' || k === 'ArrowDown') && noSel) { stop(); const { list, total } = tlScenes(), eps = 0.01; let to; if (k === 'ArrowUp') { const p = list.filter(x => x.t0 < tl.T - eps).pop(); to = p ? p.t0 : 0; } else { const n = list.find(x => x.t0 > tl.T + eps); to = n ? n.t0 : total; } tlPause(); tlSeek(to); const x = list.find(q => to >= q.t0 && to < q.t0 + q.dur + q.turn); if (x && x.i !== cur) goto(x.i); return; }
+  if ((c === 'Semicolon' || c === 'Quote') && noSel) { stop(); const { list } = tlScenes(), pts = [0, tlEndT()]; list.forEach(q => pts.push(q.t0, tlOutT(q, list))); tracks().forEach(t => (t.items || []).forEach(it => { const d = t.type === 'audio' ? itemDur(it) : Number(it.dur || 3); pts.push(Number(it.at || 0), Number(it.at || 0) + d); })); const u = [...new Set(pts.map(v => Math.round(v * 1000) / 1000))].sort((a, b) => a - b); const to = c === 'Semicolon' ? u.filter(v => v < tl.T - 0.01).pop() : u.find(v => v > tl.T + 0.01); if (to != null) { tlPause(); tlSeek(to); } return; }  /* 파이널컷 ; ' = 앞·다음 편집점(장면 경계와 클립 끝) */
+  if ((k === 'ArrowUp' || k === 'ArrowDown') && noSel) { stop(); const { list, total } = tlScenes(), eps = 0.01; let to; if (k === 'ArrowUp') { const p = list.filter(x => x.t0 < tl.T - eps).pop(); to = p ? p.t0 : 0; } else { const n = list.find(x => x.t0 > tl.T + eps); to = n ? n.t0 : tl.T < tlEndT() ? tlEndT() : total; } tlPause(); tlSeek(to); const x = list.find(q => to >= q.t0 && to < q.t0 + q.dur + q.turn); if (x && x.i !== cur) goto(x.i); return; }
   if (k === 'Home') { stop(); tlPause(); tlSeek(0); return; }
-  if (k === 'End') { stop(); tlPause(); tlSeek(tlScenes().total); return; }
+  if (k === 'End') { stop(); tlPause(); tlSeek(tlEndT()); return; }  /* 12/23 끝이 열린 마지막 장면은 시간표가 30초까지 늘어나 있음 — 단추(⏭)와 같이 실제로 넣은 데까지 */
   if ((k === 'Delete' || k === 'Backspace') && tl.range && !tl.selIt && !tl.selAu && !tl.selAud.size && !tl.selScs.size && !tl.selScene && noSel) { stop(); tlDeleteRange(); return; }  /* 범위가 있으면 범위 지우기 */
   if ((k === 'Delete' || k === 'Backspace') && (tl.selIt || tl.selAu || tl.selAud.size || tl.selScs.size) && noSel) { stop(); tlDelGap = e.shiftKey; try { $('#tlDel').click(); } finally { tlDelGap = false; } return; }
   if ((k === 'Delete' || k === 'Backspace') && tl.selScene && noSel) { stop(); tlDelAny(); return; }  /* 파이널컷: Delete = 리플 삭제, Shift+Delete = 빈 틈으로 */
@@ -5221,7 +5223,7 @@ const tlFrame = t => { const f = Number(vset().fps || 30); return Math.round(t *
 function tlToggleSnap() { tlSnapOn = !tlSnapOn; try { localStorage.setItem('naracal-snap', tlSnapOn ? '1' : '0'); } catch (e) {} const b = $('#tlSnapBtn'); if (b) b.classList.toggle('on', tlSnapOn); toast(tlSnapOn ? '스냅 켬 — 끌 때 장면 경계·재생 헤드·클립 끝에 붙습니다' : '스냅 끔'); }
 // 마커(파이널컷 M): 재생 헤드 자리에 표시(재생 중에도 박자에 맞춰), 스냅 대상, Ctrl+; / Ctrl+' 로 이동
 function tlAddMarker() { tlUseSkim(); const T = Math.round(tl.T * 1000) / 1000; doc.markers = doc.markers || []; const near = doc.markers.find(m => Math.abs(Number(m.t) - T) < 0.05); if (near) { tlMarkerEdit(near); return; } doc.markers.push({ id: uid(), t: T, name: '' }); doc.markers.sort((a, b) => a.t - b.t); commit(); renderTimeline(); toast(`마커를 넣었습니다 (${fmtTC(T).slice(3)}) — 두 번 눌러 이름 바꾸기·지우기`); }
-function tlMarkerEdit(m) { const v = window.prompt('마커 이름 (비우고 확인하면 마커를 지웁니다)', m.name || ''); if (v == null) return; if (!v.trim()) { doc.markers = (doc.markers || []).filter(q => q !== m); toast('마커를 지웠습니다'); } else m.name = v.trim().slice(0, 40); commit(); renderTimeline(); }
+async function tlMarkerEdit(m) { const v = await dvAsk('마커 이름', '이름 — 비우고 확인하면 마커를 지웁니다', m.name || '', true); if (v == null || !(m = (doc.markers || []).find(q => q === m || q.id === m.id))) return; if (!v.trim()) { doc.markers = (doc.markers || []).filter(q => q !== m); toast('마커를 지웠습니다'); } else m.name = v.trim().slice(0, 40); commit(); renderTimeline(); }
 function tlToggleClip() { const L = tlSelList(); if (!L.length) { toast('켜고 끌 클립(자막·소리·오버레이)을 먼저 고르세요', true); return; } const on = L.some(x => !x.it.dis); L.forEach(x => { if (on) x.it.dis = true; else delete x.it.dis; }); commit(); renderTimeline(); const nm = L.length > 1 ? `클립 ${L.length}개` : `'${L[0].it.name || L[0].it.text || '클립'}'`; toast(on ? `${nm}을 껐습니다 — 미리보기·저장에서 빠짐 (V로 다시 켜기)` : '클립을 다시 켰습니다'); }
 function tlRipple(cut, d) { if (d) tlRippleSnap(cut)(d); }
 // 연결된 클립(파이널컷 방식): 자막·소리·오버레이는 놓인 장면(주 줄거리 클립)에 붙어 있음 → 장면을 옮기거나 지우면 함께 따라감(지운 장면에 붙은 클립은 함께 지움)
@@ -5539,7 +5541,7 @@ function tlRangeKey(k) {
   if (k === 'i' || k === 'o' || (k === 'x' && !tl.selIt)) tlSelClear();  /* 범위를 잡으면 Delete는 범위를 지움 */
   if (k === 'i') tlSetRange(tl.T, R && R.b > tl.T ? R.b : Math.min(total, tl.T + 3));
   else if (k === 'o') tlSetRange(R && R.a < tl.T ? R.a : Math.max(0, tl.T - 3), tl.T);
-  else if (k === 'x') { let it = null; if (tl.selIt) for (const t of tracks()) { const q = (t.items || []).find(z => z.id === tl.selIt); if (q) it = [q, t]; } if (it) tlSetRange(it[0].at, it[0].at + (it[1].type === 'audio' ? itemDur(it[0]) : Number(it[0].dur || 3))); else { const x = list.find(q => tl.T >= q.t0 && tl.T < q.t0 + q.dur + q.turn) || list[list.length - 1]; if (x) tlSetRange(x.t0, x.t0 + x.dur); } }
+  else if (k === 'x') { let it = null; if (tl.selIt) for (const t of tracks()) { const q = (t.items || []).find(z => z.id === tl.selIt); if (q) it = [q, t]; } if (it) tlSetRange(it[0].at, it[0].at + (it[1].type === 'audio' ? itemDur(it[0]) : Number(it[0].dur || 3))); else { const x = list.find(q => tl.T >= q.t0 && tl.T < q.t0 + q.dur + q.turn) || list[list.length - 1]; if (x) tlSetRange(x.t0, tlOutT(x, list)); } }
   else if (k === 'clear') { tlSetRange(null, null); toast('범위를 지웠습니다'); }
 }
 async function tlPlayRange() { const R = tl.range; if (!R) { toast('범위가 없습니다 — I(시작)·O(끝)나 X(지금 장면)로 범위를 잡으세요', true); return; } tlPause(); tlSeek(R.a, false); await tlPlay(); if (tl.playing) tl.stopAt = R.b; }
@@ -6239,13 +6241,13 @@ function tlWire() {
     const t = e.target, trk = id => tracks().find(x => x.id === id);
     const m = t.closest('[data-mute]'); if (m) { if (!doc.audio) return; doc.audio.mute = !doc.audio.mute || undefined; commit(); renderTimeline(); tlLive(); return; }
     const tm = t.closest('[data-tmute]'); if (tm) { const x = trk(tm.dataset.tmute); x.mute = !x.mute || undefined; commit(); renderTimeline(); tlLive(); return; }
-    const td = t.closest('[data-tdel]'); if (td) { const x = trk(td.dataset.tdel); if ((x.items || []).length && !window.confirm(`'${x.name}' 트랙과 안의 클립 ${x.items.length}개를 지울까요?`)) return; doc.tracks = tracks().filter(q => q !== x); commit(); renderTimeline(); toastUndo('트랙을 지웠습니다'); return; }
+    const td = t.closest('[data-tdel]'); if (td) { const x = trk(td.dataset.tdel); const n9 = (x.items || []).length; doc.tracks = tracks().filter(q => q !== x); commit(); renderTimeline(); toastUndo(n9 ? `'${x.name}' 트랙과 안의 클립 ${n9}개를 지웠습니다` : '트랙을 지웠습니다'); return; }  /* 12/23 묻지 않고 지우고 되돌리기 단추 (파이널컷처럼) */
     if (t.closest('[data-vtadd]')) { const q = vtNew(); commit(); renderTimeline(); toast(`비디오 ${vtNo(q)} 트랙을 만들었습니다 — 보관함에서 영상·사진을 끌어 놓으세요`); return; }
     const vp9 = t.closest('[data-vtplus]'); if (vp9) { const ids = [...binSel].filter(id => { const m = binGet(id); return m && ['video', 'image'].includes(binKind(m)); }); if (!ids.length) { focusOut(); sideTab = 'video'; vTab = 'media'; renderRail(); renderSide(); toast('보관함에서 겹칠 영상·사진을 고른 뒤 ＋를 누르거나, 그대로 이 트랙에 끌어 놓으세요'); return; } binCover(ids, { ov: vp9.dataset.vtplus }); return; }
     const tp = t.closest('[data-tplus]'); if (tp) { const x = trk(tp.dataset.tplus); if (x.type === 'vfx') { vGo('v:fx'); return; } if (x.type === 'caption') { const it = { id: uid(), text: '자막을 입력하세요', at: tlFrame(tl.T), dur: 2.5, style: 'outline', pos: 'bottom', size: 0.065 }; x.items.push(it); commit(); renderTimeline(); openItemPop(x, it); } else overlayMenu(x, tp); return; }
     if (t.closest('#tlAddTrack')) { trackMenu(t.closest('#tlAddTrack')); return; }
   });
-  root.addEventListener('dblclick', e => { const vp = e.target.closest('[data-vkp]'); if (vp || e.target.closest('[data-vline]')) { if (vp) { const host = vp.closest('[data-it],#tlAu'); if (!host) return; const o = host.id === 'tlAu' ? doc.audio : (tracks().find(q => q.id === host.dataset.tid) || { items: [] }).items.find(q => q.id === host.dataset.it); if (o && o.vk) { o.vk.splice(Number(vp.dataset.vkp), 1); if (!o.vk.length) delete o.vk; commit(); renderTimeline(); toast('음량 점을 지웠습니다'); } } return; } const nm = e.target.closest('[data-tname]'); if (nm) { const x = tracks().find(q => q.id === nm.dataset.tname), v = window.prompt('트랙 이름', x.name); if (v && v.trim()) { x.name = v.trim(); commit(); renderTimeline(); } return; } const it = e.target.closest('[data-it]'); if (!it) return; const x = tracks().find(q => q.id === it.dataset.tid), item = x && x.items.find(q => q.id === it.dataset.it); if (!item) return; if (x.type === 'audio') toast('소리 조각은 한 번 누르면 앞부분을 들어 보고, 지우려면 Delete 키나 🗑 단추를 씁니다 · 흰 선을 위아래로 끌면 음량'); else openItemPop(x, item);  /* 두 번 눌러 바로 지우던 것(실수로 잃기 쉬움) */ });
+  root.addEventListener('dblclick', e => { const vp = e.target.closest('[data-vkp]'); if (vp || e.target.closest('[data-vline]')) { if (vp) { const host = vp.closest('[data-it],#tlAu'); if (!host) return; const o = host.id === 'tlAu' ? doc.audio : (tracks().find(q => q.id === host.dataset.tid) || { items: [] }).items.find(q => q.id === host.dataset.it); if (o && o.vk) { o.vk.splice(Number(vp.dataset.vkp), 1); if (!o.vk.length) delete o.vk; commit(); renderTimeline(); toast('음량 점을 지웠습니다'); } } return; } const nm = e.target.closest('[data-tname]'); if (nm) { const x = tracks().find(q => q.id === nm.dataset.tname), ask9 = dvAsk('트랙 이름', '이 줄의 이름', x.name, true); ask9.then(v => { const y = v && tracks().find(q => q.id === x.id); if (y) { y.name = v; commit(); renderTimeline(); } }); return; } const it = e.target.closest('[data-it]'); if (!it) return; const x = tracks().find(q => q.id === it.dataset.tid), item = x && x.items.find(q => q.id === it.dataset.it); if (!item) return; if (x.type === 'audio') toast('소리 조각은 한 번 누르면 앞부분을 들어 보고, 지우려면 Delete 키나 🗑 단추를 씁니다 · 흰 선을 위아래로 끌면 음량'); else openItemPop(x, item);  /* 두 번 눌러 바로 지우던 것(실수로 잃기 쉬움) */ });
   $('#tlScroll').addEventListener('scroll', e => { const h = $('#tlHeads'); if (h) h.scrollTop = e.target.scrollTop; });  /* 머리 칸을 트랙과 함께 위아래로 */
   $('#tlHeads').addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) return; $('#tlScroll').scrollTop += e.deltaY; e.preventDefault(); }, { passive: false });
   $('#tlScroll').addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); const sc9 = $('#tlScroll'), t9 = tAt(e), d9 = e.clientX - sc9.getBoundingClientRect().left; tlSkimOff(); tl.fit = false; tl.pxs = Math.max(1, Math.min(400, tl.pxs * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); renderTimeline(); const o9 = inner().getBoundingClientRect().left - sc9.getBoundingClientRect().left + sc9.scrollLeft; sc9.scrollLeft = Math.max(0, o9 + t9 * tl.pxs - d9); } }, { passive: false });
@@ -6267,7 +6269,9 @@ function tlWire() {
     const t = e.target; if (t.closest('.tl-grip') || t.closest('.vtl-bar') || t.closest('.tl-heads') || t.closest('.tl-meter')) return;
     if (t.closest('#tlAddMusic')) { e.preventDefault(); pickMusicLocal(); return; }
     if (t.closest('[data-mute]')) return;
-    const mk = t.closest('[data-mk]'); if (mk) { const m = (doc.markers || []).find(q => q.id === mk.dataset.mk); if (m) { const now = performance.now(), L = tl._mkLast; if (L && L.id === m.id && now - L.t < 450) { tl._mkLast = null; tlMarkerEdit(m); } else { tl._mkLast = { id: m.id, t: now }; tlPause(); tlSeek(Number(m.t)); } } e.preventDefault(); return; }
+    /* 12/23 마커를 누르면 재생 헤드가 그 자리로 와서 마커를 덮음 → 두 번째는 헤드가 받아 이름 창이 안 뜨던 것: 같은 자리를 이어 누르면 마커로 침 */
+    { const L = tl._mkLast; if (L && performance.now() - L.t < 500 && Math.abs(e.clientX - L.x) < 7 && Math.abs(e.clientY - L.y) < 7) { const m = (doc.markers || []).find(q => q.id === L.id); tl._mkLast = null; if (m) { e.preventDefault(); e.stopImmediatePropagation(); window.addEventListener('pointerup', () => setTimeout(() => tlMarkerEdit(m), 0), { once: true }); return; } } }
+    const mk = t.closest('[data-mk]'); if (mk) { const m = (doc.markers || []).find(q => q.id === mk.dataset.mk); if (m) { tl._mkLast = { id: m.id, t: performance.now(), x: e.clientX, y: e.clientY }; tlPause(); tlSeek(Number(m.t)); } e.preventDefault(); return; }
     const rg9 = t.closest('[data-rg]'); if (rg9 && tl.range) { e.preventDefault(); const sd = rg9.dataset.rg, R = Object.assign({}, tl.range), pts = tlSnapPts(); tlGrab(ev => { let v = tAt(ev); const q = tlSnapTo(v, pts); if (q != null) v = q; if (sd === 'a') tlSetRange(Math.min(v, R.b - 0.1), R.b); else tlSetRange(R.a, Math.max(v, R.a + 0.1)); }, null, true); return; }
     if (tl.tool === 'hand') { e.preventDefault(); const sc9 = $('#tlScroll'), a = sc9.scrollLeft, b = sc9.scrollTop, x0 = e.clientX, y0 = e.clientY; tlGrab(ev => { sc9.scrollLeft = a - (ev.clientX - x0); sc9.scrollTop = b - (ev.clientY - y0); }); return; }
     if (tl.tool === 'zoom') { e.preventDefault(); tlZoomTo(tl.pxs * (e.altKey ? 1 / 1.6 : 1.6), tAt(e), e.clientX - $('#tlScroll').getBoundingClientRect().left); return; }
@@ -6772,7 +6776,7 @@ function inInfo(g) {
 const IN_PK = { cap: ['style', 'size', 'font', 'color', 'acc', 'bgc', 'opacity', 'fit', 'kf'].concat(MO_KEYS), ov: OV_KEYS.concat(['fi', 'fo'], MO_KEYS), sc: ['fx', 'fxX', 'mv', 'mk', 'kf', 'tf', 'cp', 'st'] }, IN_PN = { cap: '자막', ov: '겹친 클립', sc: '장면' };
 const inPs = () => { try { const q = JSON.parse(localStorage.getItem('naracal-mylook') || '[]'); return Array.isArray(q) ? q : []; } catch (e) { return []; } }, inPsSet = L => { try { localStorage.setItem('naracal-mylook', JSON.stringify(L.slice(0, 60))); } catch (e) { toast('이 PC의 저장 공간이 부족합니다', true); } };
 function inMy(g) { const L = inPs().filter(p => p.k === g.k); return `<p class="hint in-sm">${g.k === 'cap' ? '글자 모양·색·움직임' : g.k === 'ov' ? '크기·자리·색·테두리·움직임' : '색·화면 효과·움직임'}을 이름 붙여 두고 다른 ${IN_PN[g.k]}에 한 번에 씁니다.</p><div class="in-ps">${L.map(p => `<button class="btn sm" data-inps="${p.id}" title="누르면 고른 것에 씁니다 (오른쪽 버튼: 이름·지우기)">${esc(p.n)}</button>`).join('')}${inB('save', '＋ 지금 모양 저장')}</div>`; }
-function inSave() { const g = inTgt(); if (!g) return; const n = window.prompt('이 모양의 이름', g.k === 'cap' ? capSt(g.o[0].style).name + ' 내 것' : '내 ' + IN_PN[g.k] + ' 모양'); if (n == null || !n.trim()) return; const d = {}; IN_PK[g.k].forEach(k => { if (g.o[0][k] != null) d[k] = clone(g.o[0][k]); }); if (g.k === 'sc') { const pg = g.pg[0]; ['vfx', 'vcam', 'vcamA'].forEach(k => { if (pg[k] != null) d['p.' + k] = clone(pg[k]); }); if (d.mv) delete d.mv.p; } if (d.kf) KF.shift(d, -kfS0(g.o[0])); inPsSet([{ id: uid(), k: g.k, n: n.trim().slice(0, 24), d }].concat(inPs())); inFresh(); toast(`'${n.trim()}' 모양을 저장했습니다`); }
+async function inSave() { const g = inTgt(); if (!g) return; const n = await dvAsk('내 모음에 담기', '이 모양의 이름', g.k === 'cap' ? capSt(g.o[0].style).name + ' 내 것' : '내 ' + IN_PN[g.k] + ' 모양', true); if (n == null || !n.trim()) return; const d = {}; IN_PK[g.k].forEach(k => { if (g.o[0][k] != null) d[k] = clone(g.o[0][k]); }); if (g.k === 'sc') { const pg = g.pg[0]; ['vfx', 'vcam', 'vcamA'].forEach(k => { if (pg[k] != null) d['p.' + k] = clone(pg[k]); }); if (d.mv) delete d.mv.p; } if (d.kf) KF.shift(d, -kfS0(g.o[0])); inPsSet([{ id: uid(), k: g.k, n: n.trim().slice(0, 24), d }].concat(inPs())); inFresh(); toast(`'${n.trim()}' 모양을 저장했습니다`); }
 function inUse(id) { const p = inPs().find(q => q.id === id), g = inTgt(); if (!p || !g) return; if (g.k !== p.k) { toast(`이 모양은 ${IN_PN[p.k]}에 쓰는 것입니다`, true); return; } g.o.forEach((o, i) => { IN_PK[p.k].forEach(k => { if (p.d[k] != null) o[k] = clone(p.d[k]); else delete o[k]; }); if (o.kf) kfMove(o, 0); if (p.k === 'sc') ['vfx', 'vcam', 'vcamA'].forEach(k => { const v = p.d['p.' + k], pg = g.pg[i]; if (v != null) pg[k] = clone(v); else delete pg[k]; }); }); inDone(g); toastUndo(`'${p.n}' 모양을 ${g.o.length > 1 ? g.o.length + '개에 ' : ''}썼습니다`); }
 /* 값 하나 넣기 (v == null 이면 처음 값으로) */
 function inSet0(g, k, v) {
@@ -8251,7 +8255,7 @@ async function syncBlocks() {
 const myBlockItems = () => myBlocks.map(b => ({ cat: 'mine', g: 'myblock', id: 'blk-' + b.id, name: b.name, kw: '내 블록 ' + b.name, w: b.w, h: b.h, make: () => clone(b.els), mine: true }));
 async function saveMyBlock() {
   const els = selEls(); if (!els.length) { toast('먼저 블록으로 저장할 요소를 고르세요', true); return; }
-  const nm = window.prompt('내 블록 이름 (요소 패널 → 내 블록에 나옵니다)', els.length === 1 ? (els[0].name || elName(els[0])) : `블록 ${myBlocks.length + 1}`); if (nm == null || !nm.trim()) return;
+  const nm = await dvAsk('내 블록으로 담기', '블록 이름 — 요소 패널의 「내 블록」에 나옵니다', els.length === 1 ? (els[0].name || elName(els[0])) : `블록 ${myBlocks.length + 1}`, true); if (nm == null || !nm.trim()) return;
   const x0 = Math.min(...els.map(e => e.x)), y0 = Math.min(...els.map(e => e.y)), w = Math.max(...els.map(e => e.x + e.w)) - x0, h = Math.max(...els.map(e => e.y + e.h)) - y0, g = els.length > 1 ? 'g' : null;
   const out = els.map(e => { const c = clone(e); delete c.id; delete c.locked; c.x = r1(c.x - x0); c.y = r1(c.y - y0); if (g) c.group = g; else delete c.group; if (typeof c.src === 'string' && c.src.startsWith('a:')) c.src = doc.assets[c.src.slice(2)] || c.src; delete c.srcOrig; return c; });
   const size = JSON.stringify(out).length; if (size > 12e6) { toast('그림이 너무 커서 블록으로 저장하지 못했습니다 (12MB 넘음)', true); return; }
@@ -9806,7 +9810,7 @@ function acctBind(root, ctx, after) {
   root.querySelectorAll('[data-acct]').forEach(b => b.onclick = async () => {
     const k = b.dataset.acct;
     if (k === 'save') { const v = (root.querySelector('#acctIn' + ctx) || {}).value; if (!acctOk(v)) { toast('구글 계정 이메일을 넣어 주세요 (예: dojang@gmail.com)', true); return; } acctSet(v); toast('구글 계정을 적어 두었습니다 — 다른 PC 안내에도 보입니다'); after(); }
-    else if (k === 'edit') { const a = acctGet(); const v = window.prompt('우리 공방 구글 계정 (비우면 지움)', a ? a.email : ''); if (v == null) return; if (v.trim() && !acctOk(v)) { toast('이메일 모양이 아닙니다', true); return; } acctSet(v); after(); }
+    else if (k === 'edit') { const a = acctGet(); const v = await dvAsk('우리 공방 구글 계정', '이메일 — 비우고 확인하면 지웁니다', a ? a.email : '', true); if (v == null) return; if (v.trim() && !acctOk(v)) { toast('이메일 모양이 아닙니다', true); return; } acctSet(v); after(); }
     else if (k === 'link') await acctCopyLink();
   });
 }
@@ -10496,7 +10500,7 @@ async function driveClick(e) {
     if (a === 'other') { $('#dlgDrive').close(); openOtherFile(); }
     if (a === 'clearq') { drv.q = ''; renderDrive(); }
     if (a === 'newhere') { $('#dlgDrive').close(); openNewDesign(); }  /* 빈 폴더 화면 (11/26 UI·UX 조) */
-    if (a === 'mkdir') { const n = window.prompt('새 폴더 이름', '새 폴더'); if (n) { try { await store.makeFolder(drv.path, n); renderDrive(); } catch (err) { toast(err.message, true); } } }
+    if (a === 'mkdir') { const n = await dvAsk('새 폴더', '폴더 이름', '새 폴더'); if (n) { try { await store.makeFolder(drv.path, n); renderDrive(); } catch (err) { toast(err.message, true); } } }
     if (a === 'empty' && window.confirm('휴지통을 비울까요? 안의 문서와 폴더가 영구히 삭제됩니다.')) { let kept = 0; for (const x of drv.folders.concat(drv.docs)) { if (x._cur) { kept++; continue; } await store.emptyEntry(x.name, x.handle); } toast(kept ? '휴지통을 비웠습니다 — 지금 작업 중인 문서 1개는 남겨 두었습니다' : '휴지통을 비웠습니다'); renderDrive(); }
     return;
   }
@@ -10584,11 +10588,11 @@ async function driveBg(op) {
   if (op === 'mkdir') { const n = await dvAsk('새 폴더', '폴더 이름', '새 폴더'); if (n) { try { await store.makeFolder(drv.path, n); renderDrive(); toast(`「${n}」 폴더를 만들었습니다`); } catch (err) { toast(err.message, true); } } return; }
   if (op === 'empty' && window.confirm('휴지통을 비울까요? 안의 문서와 폴더가 영구히 삭제됩니다.')) { let kept = 0; for (const x of drv.folders.concat(drv.docs)) { if (x._cur) { kept++; continue; } await store.emptyEntry(x.name, x.handle); } toast(kept ? '휴지통을 비웠습니다 — 지금 작업 중인 문서 1개는 남겨 두었습니다' : '휴지통을 비웠습니다'); renderDrive(); }
 }
-function dvAsk(title, label, val) {  /* 작은 입력 창 (window.prompt 대신 — 한글 입력·Enter·Esc) */
+function dvAsk(title, label, val, raw) {  /* 작은 입력 창 (window.prompt 대신 — 한글 입력·Enter·Esc). raw: 파일 이름이 아닌 글 — 쓴 그대로, 비우고 확인하면 '' (취소는 null) */
   return new Promise(res => { const d = document.createElement('dialog'); d.className = 'dvask'; let done = false; const fin = v => { if (done) return; done = true; res(v); d.close(); };
     d.innerHTML = `<div class="dhead"><h2>${esc(title)}</h2></div><div class="dbody"><label class="f"><span>${esc(label)}</span><input type="text" maxlength="80" value="${esc(val || '')}"></label><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-no>취소</button><button class="btn primary" data-ok>확인</button></div></div>`;
     document.body.appendChild(d); const i = d.querySelector('input'); d.querySelector('[data-no]').onclick = () => fin(null);
-    const ok = () => { const v = i.value.replace(/[\\/:*?"<>|]/g, '_').trim(); fin(v || null); }; d.querySelector('[data-ok]').onclick = ok;
+    const ok = () => { if (raw) { fin(i.value.trim()); return; } const v = i.value.replace(/[\\/:*?"<>|]/g, '_').trim(); fin(v || null); }; d.querySelector('[data-ok]').onclick = ok;
     i.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); ok(); } });
     d.addEventListener('close', () => { if (!done) { done = true; res(null); } d.remove(); }); d.showModal(); i.focus(); i.select(); });
 }
@@ -10750,12 +10754,11 @@ function pickSaveLocation(o) {
       const on = $('#locTree .on'); if (on) on.scrollIntoView({ block: 'nearest' });
     };
     const inBusy = p => busy && p.length && busy.length >= p.length && same(busy.slice(0, p.length), p);
-    d.querySelector('#locTree').onclick = e => { const r = e.target.closest('.loc-row'); if (r) { sel = JSON.parse(r.dataset.p); draw(); } };
-    d.querySelector('#locTree').ondblclick = e => { if (e.target.closest('.loc-row')) $('#locOk').click(); };
-    $('#locNew').onclick = async () => { const n = window.prompt(`${locLabel(sel)} 안에 새 폴더를 만듭니다. 폴더 이름:`, '새 폴더'); if (!n) return; try { const h = await store.makeFolder(sel, n); sel = sel.concat(h.name); await load(); } catch (e) { toast(e.message, true); } };
+    let lcT = 0, lcP = ''; d.querySelector('#locTree').onclick = e => { const r = e.target.closest('.loc-row'); if (r) { const p9 = r.dataset.p, n9 = performance.now(), two = p9 === lcP && n9 - lcT < 500; lcP = two ? '' : p9; lcT = n9; sel = JSON.parse(p9); draw(); if (two) $('#locOk').click(); } };  /* 두 번 누르면 확인 — 첫 클릭에 줄이 새로 그려져 dblclick이 오지 않으므로 직접 셈 */
+    $('#locNew').onclick = async () => { const n = await dvAsk('새 폴더', `${locLabel(sel)} 안에 만들 폴더 이름`, '새 폴더'); if (!n) return; try { const h = await store.makeFolder(sel, n); sel = sel.concat(h.name); await load(); } catch (e) { toast(e.message, true); } };
     $('#locRen').onclick = async () => {
       if (!sel.length) return; if (inBusy(sel)) { toast('지금 열린 문서가 이 폴더 안에 있어 이름을 바꿀 수 없습니다', true); return; }
-      const old = sel[sel.length - 1], n = window.prompt('폴더의 새 이름', old); if (!n || n.trim() === old) return; const name = n.replace(/[\\/:*?"<>|]/g, '_').trim(); if (!name) return;
+      const old = sel[sel.length - 1], n = await dvAsk('폴더 이름 바꾸기', '새 이름', old); if (!n || n.trim() === old) return; const name = n.replace(/[\\/:*?"<>|]/g, '_').trim(); if (!name) return;
       try { const parent = sel.slice(0, -1), pd = await store.dirAt(parent); for await (const [x] of pd.entries()) if (x === name) throw new Error('같은 이름의 폴더가 이미 있습니다'); const h = await pd.getDirectoryHandle(old); await store.moveEntry(h, parent, parent, name); sel = parent.concat(name); await load(); toast('폴더 이름을 바꿨습니다'); } catch (e) { toast('바꾸지 못했습니다: ' + e.message, true); }
     };
     $('#locDel').onclick = async () => {
@@ -10804,7 +10807,7 @@ async function saveAs() {
   const inDir = await cloudReady();
   let nm, loc = null;
   if (inDir) { loc = await pickSaveLocation({ title: '새 이름으로 저장', name: (doc.name || '새 문서'), ok: '새 이름으로 저장', def: savePath().length ? savePath() : null, note: '지금 파일은 마지막으로 저장된 상태로 그대로 남고, 이제부터 새 파일에서 작업합니다.' }); if (!loc) return; nm = loc.name; }
-  else { nm = window.prompt('새 이름으로 저장합니다. 문서 이름을 입력하세요.\n(지금 파일은 마지막으로 저장된 상태로 그대로 남습니다)', doc.name || '새 문서'); if (nm == null || !nm.trim()) return; }
+  else { nm = await dvAsk('새 이름으로 저장', '문서 이름 — 지금 파일은 마지막으로 저장된 상태로 그대로 남습니다', doc.name || '새 문서'); if (nm == null || !nm.trim()) return; }
   gcAssets();
   try {
     if (store.state.handle && store.state.dirty) { clearTimeout(fileTimer); await saveFileNow(); }
@@ -11451,7 +11454,7 @@ function renderStudio(body) {
     if (d.quick != null) { const prev = clone(stu), qi = Number(d.quick); Object.assign(stu, clone(STU_DEF), clone(ST_QUICK[qi][1]), { step: 7, autoSave: stu.autoSave, quick: qi }); stu.cut = stuUseOf(stu)[4] && stuStyleOf(stu)[6] !== null; stuChatN = 0; stuChatOpen = false; stuRefDone = false; stuEdited = ''; ST_STEPS.forEach((x, i) => stuVisited.add(i + 1)); stuSave(); renderStudio(body); toastAction(`'${ST_QUICK[qi][0]}' 조합을 넣었습니다 — 바로 복사하거나 단계를 눌러 바꾸세요`, '되돌리기', () => { Object.assign(stu, prev); stuSave(); renderStudio(body); }); return; }
     if (d.preset != null) { const p = presets[d.preset]; if (p) { const prev = clone(stu); Object.assign(stu, clone(STU_DEF), clone(p.s), { step: 7 }); stuChatN = 0; stuChatOpen = false; stuRefDone = false; stuEdited = ''; ST_STEPS.forEach((x, i) => stuVisited.add(i + 1)); stuSave(); renderStudio(body); toastAction(`'${p.name}' 조합을 불렀습니다`, '되돌리기', () => { Object.assign(stu, prev); stuSave(); renderStudio(body); }); } return; }
     if (d.pdelp != null) { const p = presets[d.pdelp]; if (!p || !window.confirm(`'${p.name}' 조합을 지울까요?`)) return; presets.splice(Number(d.pdelp), 1); try { localStorage.setItem('naracal-studio-presets', JSON.stringify(presets)); } catch (er) {} renderStudio(body); return; }
-    if (d.savepreset != null) { const nm = window.prompt('이 조합의 이름 (빠른 시작 줄에 ⭐로 생겨요)', stuClassify(stu).name.split(' (')[0]); if (!nm || !nm.trim()) return; const s = clone(stu); delete s.step; delete s.quick; presets.unshift({ name: nm.trim().slice(0, 20), s }); try { localStorage.setItem('naracal-studio-presets', JSON.stringify(presets.slice(0, 12))); } catch (er) {} renderStudio(body); toast('내 조합으로 저장했습니다 (빠른 시작 줄의 ⭐, 두 PC에서 함께 씀)'); return; }
+    if (d.savepreset != null) { const nm = await dvAsk('내 조합으로 저장', '이 조합의 이름 — 빠른 시작 줄에 ⭐로 생깁니다', stuClassify(stu).name.split(' (')[0], true); if (!nm || !nm.trim()) return; const s = clone(stu); delete s.step; delete s.quick; presets.unshift({ name: nm.trim().slice(0, 20), s }); try { localStorage.setItem('naracal-studio-presets', JSON.stringify(presets.slice(0, 12))); } catch (er) {} renderStudio(body); toast('내 조합으로 저장했습니다 (빠른 시작 줄의 ⭐, 두 PC에서 함께 씀)'); return; }
     if (d.step) { stu.step = Number(d.step); stuVisited.add(stu.step); all(); refocus('data-step', d.step); return; }
     if (d.use) { stu.use = d.use; stu.cut = stuUseOf(stu)[4] && stuStyleOf(stu)[6] !== null; change(true); refocus('data-use', d.use); return; }
     if (d.style) { stu.style = d.style; stu.cut = stuUseOf(stu)[4] && stuStyleOf(stu)[6] !== null; change(true); refocus('data-style', d.style); return; }
@@ -13832,7 +13835,7 @@ document.addEventListener('change', e => {
 document.addEventListener('click', e => {
   if (!e.target.closest) return; if (e.target.closest('[data-dday]')) { openDday(); return; }
   const el = selEls()[0]; if (!el || el.type !== 'text') return;
-  if (e.target.closest('#psNew')) { const nm = window.prompt('새 문단 스타일 이름 (예: 제목, 소제목, 본문, 강조)', (doc.pstyles || []).length ? '' : '제목'); if (!nm || !nm.trim()) return; doc.pstyles = doc.pstyles || []; const ps = { id: uid(), name: nm.trim(), st: pstyleOf(el) }; doc.pstyles.push(ps); el.pstyle = ps.id; commit(); renderInspector(); toast(`"${ps.name}" 스타일을 만들었습니다 — 다른 글을 고르고 목록에서 고르면 같은 모양이 됩니다`); }
+  if (e.target.closest('#psNew')) { dvAsk('새 문단 스타일', '스타일 이름 (예: 제목, 소제목, 본문, 강조)', (doc.pstyles || []).length ? '' : '제목', true).then(nm => { if (!nm || !find(el.id)) return; doc.pstyles = doc.pstyles || []; const ps = { id: uid(), name: nm.trim(), st: pstyleOf(el) }; doc.pstyles.push(ps); el.pstyle = ps.id; commit(); renderInspector(); toast(`"${ps.name}" 스타일을 만들었습니다 — 다른 글을 고르고 목록에서 고르면 같은 모양이 됩니다`); }); }
   if (e.target.closest('#psUpd')) { const ps = (doc.pstyles || []).find(p => p.id === el.pstyle); if (!ps) return; ps.st = pstyleOf(el); let n = 0; doc.pages.forEach(p => p.els.forEach(x => { if (x.pstyle === ps.id && x !== el && !x.locked) { psApply(x, ps); n++; } })); commit(); rerender(); toast(`"${ps.name}" 스타일을 ${n}개 글에 반영했습니다 (모든 쪽, Ctrl+Z로 되돌리기)`); }
 });
 
@@ -14308,14 +14311,14 @@ async function cxImgSave(ref) { try { const u = src(ref); if (!u) throw new Erro
 
 /* ② 넣을 것(카드): [고르는 법, 메뉴] — 위에서부터 맞는 것 하나 */
 const CX_CARDS = [
-  ['[data-inps]', b => { const id = b.dataset.inps, L = inPs(), p = L.find(q => q.id === id); return p && [cxH(p.n), [() => inUse(id), '고른 것에 쓰기'], '-', [() => { const n = window.prompt('새 이름', p.n); if (n == null || !n.trim()) return; p.n = n.trim().slice(0, 24); inPsSet(L); inFresh(); }, '이름 바꾸기…'], [() => { inPsSet(L.filter(q => q.id !== id)); inFresh(); toast('지웠습니다'); }, '내 모음에서 지우기']]; }],
+  ['[data-inps]', b => { const id = b.dataset.inps, L = inPs(), p = L.find(q => q.id === id); return p && [cxH(p.n), [() => inUse(id), '고른 것에 쓰기'], '-', [async () => { const n = await dvAsk('이름 바꾸기', '새 이름', p.n, true); if (n == null || !n.trim()) return; p.n = n.trim().slice(0, 24); inPsSet(L); inFresh(); }, '이름 바꾸기…'], [() => { inPsSet(L.filter(q => q.id !== id)); inFresh(); toast('지웠습니다'); }, '내 모음에서 지우기']]; }],
   ['[data-tstyle], #sidebody [data-add^="text:"]', b => { const st = b.dataset.tstyle, k = b.dataset.add && b.dataset.add.split(':')[1], p = st && FX.TEXT_PRESETS.find(x => x.id === st), tx = selEls().filter(x => x.type === 'text' && !x.locked), cap = isVideoDoc() && capSelIt(), cs = st ? TX_CAP[st] : 'f-plain', put = () => { if (p) addText('h', Object.assign({ font: 'Jua', size: 32 }, p.st)); else if (k === 'v') addText('s', { vertical: true, text: '세로로 쓰는 글', w: 14, h: 60 }); else addText(k); };
     return isVideoDoc() && !vBlank() ? [[() => txAddCap(k || null, st), '재생 헤드 자리에 넣기 (타임라인 자막 줄)', '', k === 'v' || !!(st && !cs)], [put, '지금 장면 위에 붙이기'], '-', [() => { NC.vcap.setStyle(cap.it, cs); cap.it.fit = true; commit(); tl.Vkey = ''; renderTimeline(); tlDraw().catch(() => {}); toastUndo('고른 자막의 모양을 바꿨습니다'); }, '고른 자막을 이 모양으로', '', !cap || !st || !cs], ...(p ? [[() => { tx.forEach(x => Object.assign(x, clone(p.st))); commit(); rerender(); toastUndo('고른 글자의 모양을 바꿨습니다'); }, '고른 장면 글자를 이 모양으로', '', !tx.length]] : [])]
       : [[put, '이 쪽에 넣기'], ...(p ? [[() => { tx.forEach(x => Object.assign(x, clone(p.st))); commit(); rerender(); toastUndo('고른 글자의 모양을 바꿨습니다'); }, '고른 글자를 이 모양으로', '', !tx.length]] : [])]; }],
   ['[data-pair]', b => [[() => b.click(), '이 조합으로 제목·본문 넣기'], [() => { const f = b.dataset.pair.split('|')[0], L = selEls().filter(x => x.type === 'text'); L.forEach(x => { x.font = f; }); commit(); rerender(); toastUndo('고른 글자의 글꼴을 바꿨습니다'); }, '고른 글자를 제목 글꼴로', '', !selEls().some(x => x.type === 'text')], [() => { const f = b.dataset.pair.split('|')[1], L = selEls().filter(x => x.type === 'text'); L.forEach(x => { x.font = f; }); commit(); rerender(); toastUndo('고른 글자의 글꼴을 바꿨습니다'); }, '고른 글자를 본문 글꼴로', '', !selEls().some(x => x.type === 'text')]]],
   ['.ecard[data-el]', b => { const id = b.dataset.el, it = getElem(id), tg = cxImgSel(), mine = id.startsWith('blk-'), ai = !!(it && it.lib && /^ai-/.test(it.lib.id || '')); if (!it) return null;
     return [cxH(it.name || '요소'), [() => insertElem(id, null, { add: true }), `이 ${cxUnit()}에 넣기`], [() => insertElem(id, null, { target: tg }), '고른 그림과 바꾸기 (자리·크기 그대로)', '', !tg], '-',
-      ...(ai ? [[async () => { const nm = window.prompt('새 이름', it.name); if (nm == null || !nm.trim()) return; try { await NC.lib.renameMine(it.lib.id, nm.trim()); toast('이름을 바꿨습니다'); renderElems(); } catch (er) { toast(er.message, true); } }, '이름 바꾸기…']] : []), [() => elemDelete(id), mine ? '내 블록 지우기…' : ai ? '내 그림에서 지우기…' : '목록에서 빼기 (되살릴 수 있음)']]; }],
+      ...(ai ? [[async () => { const nm = await dvAsk('이름 바꾸기', '새 이름', it.name, true); if (nm == null || !nm.trim()) return; try { await NC.lib.renameMine(it.lib.id, nm.trim()); toast('이름을 바꿨습니다'); renderElems(); } catch (er) { toast(er.message, true); } }, '이름 바꾸기…']] : []), [() => elemDelete(id), mine ? '내 블록 지우기…' : ai ? '내 그림에서 지우기…' : '목록에서 빼기 (되살릴 수 있음)']]; }],
   ['#sidebody [data-img], #sidebody [data-libimg]', b => { const tg = cxImgSel(), ref = async () => b.dataset.libimg ? await libInsert(b.dataset.libimg) : b.dataset.img, k = b.dataset.del || (/^a:/.test(b.dataset.img || '') ? b.dataset.img.slice(2) : '');
     return [cxH(String(b.title || '').split(' — ')[0].replace(/^누르면.*/, '') || '그림'), [async () => { const r = await ref(); if (r) addImage(r); }, `이 ${cxUnit()}에 넣기`], [async () => { const r = await ref(); if (!r || !page().els.includes(tg)) return; tg.src = r; delete tg.srcOrig; commit(); rerender(); toastUndo('그림을 바꿨습니다 (자리·크기 그대로)'); }, '고른 그림과 바꾸기', '', !tg], [async () => cxImgBg(await ref()), `이 ${cxUnit()} 배경으로 깔기`], '-', [async () => { const r = await ref(); if (r) cxImgSave(r); }, '컴퓨터에 저장'],
       ...(k && doc.assets[k] ? [[() => { const n = doc.pages.reduce((a, p) => a + (p.els || []).filter(x => x.src === 'a:' + k).length, 0); if (!window.confirm(n ? `이 그림을 지울까요?\n문서 안 ${n}곳에 쓰이고 있어 그 자리가 비워집니다.` : '이 그림을 지울까요?')) return; delete doc.assets[k]; commit(); markDirty(); renderAll(); }, '내 이미지에서 지우기…']] : [])]; }],
@@ -14336,7 +14339,7 @@ const CX_CARDS = [
 ];
 const selAnyEls = () => selEls().filter(x => !x.locked);
 /* 막대(슬라이더): 숫자로 넣기 */
-function cxRange(r) { if (!r) return; const v = window.prompt(`값 (${r.min || 0} ~ ${r.max || 100})`, r.value); if (v == null || v.trim() === '' || isNaN(Number(v))) return; cxSetR(r, Number(v)); }
+async function cxRange(r) { if (!r) return; const v = await dvAsk('숫자로 넣기', `값 (${r.min || 0} ~ ${r.max || 100})`, r.value, true); if (!v || isNaN(Number(v))) return; cxSetR(r, Number(v)); }
 function cxSetR(r, v) { r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); }
 const cxInput = r => { const a = Number(r.min || 0), b = Number(r.max || 100), st = Number(r.step) || 1, mid = Math.round((a + b) / 2 / st) * st; return [[() => cxRange(r), `숫자로 넣기… (지금 ${r.value})`], [() => cxSetR(r, a), '가장 작게'], [() => cxSetR(r, mid), '가운데로'], [() => cxSetR(r, b), '가장 크게']]; };
 
@@ -14367,7 +14370,7 @@ document.addEventListener('contextmenu', e => {
   if (link) return show([[() => window.open(link.href, '_blank', 'noopener'), '새 탭에서 열기'], [() => cxCopy(link.href), '주소 복사']]);
   for (const [q, f] of CX_CARDS) { const b = t.closest(q); if (b) { const L = f(b); if (L) { if (!L[0] || !L[0].html) L.unshift(cxH(cxName(b))); return show(L); } } }
   const rg = t.closest('input[type=range]'); if (rg) return show([cxH(cxName(rg.closest('label') || rg) || rg.title || '값'), ...cxInput(rg), '-', ...cxUndo()]);
-  const co = t.closest('input[type=color]'); if (co) return show([cxH('색 ' + co.value.toUpperCase()), [() => cxCopy(co.value.toUpperCase()), '색 코드 복사'], [() => { const v = window.prompt('색 코드 (예: #B82837)', co.value); if (v && /^#?[0-9a-f]{6}$/i.test(v.trim())) cxSetR(co, '#' + v.trim().replace('#', '').toLowerCase()); else if (v) toast('#과 여섯 자리로 적어 주세요', true); }, '색 코드로 바꾸기…'], '-', ...cxUndo()]);
+  const co = t.closest('input[type=color]'); if (co) return show([cxH('색 ' + co.value.toUpperCase()), [() => cxCopy(co.value.toUpperCase()), '색 코드 복사'], [async () => { const v = await dvAsk('색 코드로 바꾸기', '색 코드 (예: #B82837)', co.value, true); if (v && /^#?[0-9a-f]{6}$/i.test(v.trim())) cxSetR(co, '#' + v.trim().replace('#', '').toLowerCase()); else if (v) toast('#과 여섯 자리로 적어 주세요', true); }, '색 코드로 바꾸기…'], '-', ...cxUndo()]);
   const dg = t.closest('dialog'); if (dg) { const hd = dg.querySelector('.dhead') || dg, x = [...hd.querySelectorAll('button')].find(q => q.matches('[data-close]') || /^(닫기|✕|×|취소)$/.test(cxName(q))), b = t.closest('button'); return show([cxH(b ? cxName(b) : (dg.querySelector('h2, h3') || {}).textContent || '창'), b && !b.disabled ? [() => b.click(), cxName(b) || '누르기'] : null, ...cxDetails(dg), '-', [() => { if (x && (!b || x !== b)) x.click(); if (dg.open) dg.close(); }, '창 닫기', 'Esc']]); }
   const st = t.closest('[data-studio]'); if (st) return show(cxStudio(st));
   if (t.closest('#rail')) return show(cxRail(t.closest('button')));
@@ -14422,7 +14425,7 @@ function pageCmd0(k) {
   if (k === 'all') { pgSel = new Set(doc.pages.map((_, i) => i)); pgSelCur = cur; pgFocus = true; renderThumbs(); toast(`${doc.pages.length}쪽을 모두 골랐습니다`); return; }
   if (k === 'add') { doc.pages.splice(idx[n - 1] + 1, 0, newPage(page().bg)); pgAfter(idx[n - 1] + 1, 1); return; }
   if (k === 'grid') { openPageGrid(); return; }
-  if (k === 'rename') { const pg = doc.pages[idx[0]]; const v = window.prompt(`${idx[0] + 1}쪽 이름`, pg.label || ''); if (v == null) return; pg.label = v.trim(); commit(); renderAll(); return; }
+  if (k === 'rename') { const id9 = doc.pages[idx[0]].id; dvAsk('쪽 이름', `${idx[0] + 1}쪽 이름 — 비우면 이름을 지웁니다`, doc.pages[idx[0]].label || '', true).then(v => { const pg = doc.pages.find(q => q.id === id9); if (v == null || !pg) return; pg.label = v; commit(); renderAll(); }); return; }
   if (k === 'up' || k === 'down' || k === 'first' || k === 'last') {
     const moving = idx.map(i => doc.pages[i]), curPg = page(), rest = doc.pages.filter((p, i) => !idx.includes(i)); const before = j => idx.length ? doc.pages.slice(0, j).filter(p => !moving.includes(p)).length : 0;
     const to = k === 'first' ? 0 : k === 'last' ? rest.length : k === 'up' ? Math.max(0, before(idx[0]) - 1) : Math.min(rest.length, before(idx[n - 1]) + 1);
@@ -14495,7 +14498,9 @@ document.addEventListener('drop', e => {
   els.splice(els.indexOf(el), 1); const ti = els.findIndex(x => x.id === tid); els.splice(above ? ti + 1 : ti, 0, el); // 목록은 위가 앞(배열 뒤쪽)
   commit(); rerender(); renderSide();
 });
-document.addEventListener('dblclick', e => { const sp = e.target.closest && e.target.closest('#sidebody .layer span'); if (!sp) return; const el = find(sp.closest('.layer').dataset.id); const n = window.prompt('레이어 이름', el.name || elName(el)); if (n == null) return; el.name = n.trim(); commit(); renderSide(); renderInspector(); });
+/* 12/23 첫 번째 클릭에 목록이 새로 그려져 브라우저의 dblclick이 오지 않던 것 → 같은 이름을 0.5초 안에 두 번 누르면 직접 셈 */
+let lyT = 0, lyId = '';
+document.addEventListener('click', async e => { const sp = e.target.closest && e.target.closest('#sidebody .layer span'); if (!sp || e.shiftKey || e.metaKey || e.ctrlKey) { lyId = ''; return; } const id9 = sp.closest('.layer').dataset.id, n9 = performance.now(), two = lyId === id9 && n9 - lyT < 500; lyT = n9; lyId = two ? '' : id9; if (!two) return; let el = find(id9); const n = await dvAsk('레이어 이름', '비우면 원래 이름으로', el.name || elName(el), true); el = find(id9); if (n == null || !el) return; el.name = n.trim(); commit(); renderSide(); renderInspector(); }, true);
 
 /* ---- 색 고르기: HEX 입력 · 브랜드 색 · 문서에 쓰인 색 · 최근 색 · 스포이트 · 같은 색 모두 바꾸기 ----
    속성 패널의 모든 색 칸(input[type=color]) 옆에 HEX 칸과 ▾ 단추를 붙임. 고른 색은 원래 색 칸에 넣고 input·change를 보내므로 기존 처리 그대로 동작 */
