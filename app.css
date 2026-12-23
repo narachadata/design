@@ -1503,6 +1503,7 @@ dialog.mandlg .dhead h2 small{font-size:12.5px;font-weight:500;color:var(--ui-mu
 /* 상장 틀 출력 선택 (2026-11-18) */
 .cfseg button{display:inline-flex;flex-direction:column;align-items:center;line-height:1.15;padding:5px 10px}.cfseg button small{font-size:10.5px;font-weight:500;opacity:.8}
 .prframe{background:#fff8e6;border:1px solid #f1d58a;border-radius:10px;padding:8px 10px}
+.pratt{flex-basis:100%;display:grid;gap:6px;border-top:1px solid #f1d58a;padding-top:8px}.pratt>b{font-size:13px}.pratt-a5{display:flex;gap:10px;align-items:center}.pratt-a5 svg{flex:none}.pratt-a5 ol{margin:0;padding-left:18px;font-size:12.5px;line-height:1.5}
 
 /* 출력 여백 (워드 여백 대화창처럼, 2026-11-18) */
 .prmg{align-items:flex-start!important}.prmg-box{flex:1;min-width:0}
