@@ -47,5 +47,26 @@ NC.track = (function () {
   /* 조각 떼기 (따라가기의 본보기) */
   function patch(A, x, y, s) { const x0 = Math.round(x - s / 2), y0 = Math.round(y - s / 2), g = new Float32Array(s * s); for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) g[j * s + i] = A.g[clamp(y0 + j, 0, A.h - 1) * A.w + clamp(x0 + i, 0, A.w - 1)]; return { g, w: s, h: s }; }
   function blend(T, A, x, y, k) { const N = patch(A, x, y, T.w); for (let i = 0; i < T.g.length; i++) T.g[i] = T.g[i] * (1 - k) + N.g[i] * k; return T; }
-  return { gray, global, plan, off, point, patch, blend, find };
+  /* 튼튼한 따라가기 (12/23): 닮은 정도(가운데를 무겁게 잰 상관값)로 견주어 밝기·대비가 바뀌어도 되고, 처음 짚은 모습(T0)에 늘 다시 맞춰 미끄러지지 않으며, 잠깐 가려지면 기다렸다 다시 찾음
+     step(판) → { x, y, ok } — ok=false는 가려진 사이(짐작한 자리), wait번 넘게 못 찾으면 null */
+  function soft(A) { const w = A.w, h = A.h, g = A.g, t = new Float32Array(w * h), o = new Float32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0, q = y * w; x < w; x++, q++) t[q] = (g[x ? q - 1 : q] + 2 * g[q] + g[x < w - 1 ? q + 1 : q]) / 4; for (let y = 0; y < h; y++) for (let x = 0, q = y * w; x < w; x++, q++) o[q] = (t[y ? q - w : q] + 2 * t[q] + t[y < h - 1 ? q + w : q]) / 4; return { g: o, w, h }; }
+  function follow(A0, x, y, size, wait) {
+    const s = Math.round(clamp(size, 14, 44)), n = s * s, w = new Float32Array(n); let sw = 0; for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) { const r = Math.hypot(i - (s - 1) / 2, j - (s - 1) / 2) / (s * 0.42); sw += w[j * s + i] = Math.exp(-r * r); } for (let i = 0; i < n; i++) w[i] /= sw;
+    const px = (A, X, Y) => A.g[(Y < 0 ? 0 : Y >= A.h ? A.h - 1 : Y) * A.w + (X < 0 ? 0 : X >= A.w ? A.w - 1 : X)];
+    const norm = t => { let m = 0, v = 0; for (let k = 0; k < n; k++) m += t[k] * w[k]; for (let k = 0; k < n; k++) { t[k] -= m; v += t[k] * t[k] * w[k]; } v = Math.sqrt(v); const d = Math.max(v, 1e-3); for (let k = 0; k < n; k++) t[k] /= d; return v; };
+    const cut = (A, X, Y) => { const t = new Float32Array(n), x0 = Math.floor(X), y0 = Math.floor(Y), fx = X - x0, fy = Y - y0; for (let j = 0, k = 0; j < s; j++) for (let i = 0; i < s; i++, k++) { const a = x0 + i, b = y0 + j; t[k] = (px(A, a, b) * (1 - fx) + px(A, a + 1, b) * fx) * (1 - fy) + (px(A, a, b + 1) * (1 - fx) + px(A, a + 1, b + 1) * fx) * fy; } return t; };
+    const cost = (t, A, X, Y) => { let m = 0, q2 = 0, c = 0; const inn = X >= 0 && Y >= 0 && X + s <= A.w && Y + s <= A.h, g = A.g, W = A.w; for (let j = 0, k = 0; j < s; j++) { let q = (Y + j) * W + X; for (let i = 0; i < s; i++, k++, q++) { const v = inn ? g[q] : px(A, X + i, Y + j), a = v * w[k]; m += a; q2 += a * v; c += a * t[k]; } } return 1 - c / Math.max(3, Math.sqrt(Math.max(0, q2 - m * m))); };
+    const seek = (t, A, cx, cy, R, st) => { cx = Math.round(cx); cy = Math.round(cy); const lo = -s * 0.45, hx = A.w - s * 0.55, hy = A.h - s * 0.55, M = new Map(); let b = null; const at = (X, Y) => { const k = X * 4096 + Y; let e = M.get(k); if (e === undefined) { e = X < lo || Y < lo || X > hx || Y > hy ? 9 : cost(t, A, X, Y); M.set(k, e); } if (!b || e < b.e) b = { x: X, y: Y, e }; return e; };
+      for (let v = -R; v <= R; v += st) for (let u = -R; u <= R; u += st) at(cx + u, cy + v); for (let z = 0; z < 8; z++) { const o = b; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) at(o.x + u, o.y + v); if (b === o) break; }
+      const X = b.x, Y = b.y, e = b.e, f = (l, r) => { const q = l - 2 * e + r; return q > 1e-6 && l < 8 && r < 8 ? clamp((l - r) / (2 * q), -0.5, 0.5) : 0; }; return e > 8 ? null : { x: X + f(at(X - 1, Y), at(X + 1, Y)), y: Y + f(at(X, Y - 1), at(X, Y + 1)), e }; };
+    let X = x - s / 2, Y = y - s / 2, vu = 0, vv = 0, miss = 0; const T0 = cut(soft(A0), X, Y), tex = norm(T0), T = Float32Array.from(T0), out = ok => ({ x: X + s / 2, y: Y + s / 2, ok }), OK = 0.45, NEAR = 0.3;
+    return { tex, step(B) {
+      if (tex < 3) return null; const A = soft(B); let p = null;  /* 무늬 없는 민바탕은 따라갈 수 없음 */
+      if (!miss) { p = seek(T, A, X + vu, Y + vv, 10 + Math.min(14, Math.ceil(Math.hypot(vu, vv))), 2); if (p && p.e > OK) p = null; const q = p && seek(T0, A, p.x, p.y, 4, 2); if (q && q.e <= OK && Math.hypot(q.x - p.x, q.y - p.y) < 6) p = q; }
+      if (!p) { const q = seek(T0, A, X + vu, Y + vv, 24 + Math.min(40, miss * 5), 3); if (q && q.e <= NEAR) p = q; }
+      if (!p) { if (++miss > (wait || 15)) return null; X += vu; Y += vv; vu *= 0.92; vv *= 0.92; return out(false); }
+      const g9 = 1 / (miss + 1); if (!miss) { vu = clamp(p.x - X, -30, 30) * 0.6 + vu * 0.4; vv = clamp(p.y - Y, -30, 30) * 0.6 + vv * 0.4; } else { vu += clamp((p.x - X) * g9, -30, 30); vv += clamp((p.y - Y) * g9, -30, 30); } X = p.x; Y = p.y; miss = 0;
+      if (p.e < NEAR) { const N = cut(A, X, Y); norm(N); for (let i = 0; i < n; i++) T[i] = T[i] * 0.88 + N[i] * 0.12; norm(T); } return out(true); } };
+  }
+  return { gray, global, plan, off, point, patch, blend, find, follow };
 })();

@@ -1231,7 +1231,7 @@ body.tl-focus .stage{grid-column:4}
 /* 글자 빠른 도구 막대 (캔버스 위 도구 막대 안) */
 .qbar{display:flex;align-items:center;gap:2px}.qbar[hidden]{display:none}
 .qbar .fp-btn{width:150px;height:30px;margin-right:4px}
-.qbar .qsz{display:flex;align-items:center;border:1px solid var(--ui-line,#ddd);border-radius:8px;overflow:hidden;margin-right:4px}.qbar .qsz .btn{width:24px;height:28px;padding:0;border-radius:0}.qbar .qsz input{width:44px;height:28px;border:0;text-align:center;background:transparent;font-weight:600}
+.qbar .qsz{display:flex;align-items:center;border:1px solid var(--ui-line,#ddd);border-radius:8px;overflow:hidden;margin-right:4px}.qbar .qsz .btn{width:24px;height:28px;padding:0;border-radius:0}.qbar .qsz input::-webkit-inner-spin-button{display:none}.qbar .qsz input{padding:0 2px;-moz-appearance:textfield;width:46px;height:28px;border:0;text-align:center;background:transparent;font-weight:600}
 .qbar .qcol{position:relative;width:30px;height:30px;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:8px}.qbar .qcol:hover{background:var(--ui-field)}.qbar .qcol span{width:20px;height:20px;border-radius:5px;border:1px solid rgba(0,0,0,.15);color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;text-shadow:0 0 2px rgba(0,0,0,.6)}.qbar .qcol input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
 .qbar .btn.on{background:var(--ui-accent-soft);color:var(--ui-accent)}
 details.pgvid{margin-top:10px}details.pgvid>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px;font-weight:700;font-size:13px}
@@ -3418,3 +3418,5 @@ body.tr-on #inspector, body.tr-on .tl-wrap, body.tr-on #timeline { pointer-event
 .fmenu.ctx .ctx-sub.open{background:var(--ui-accent);color:#fff}.fmenu.ctx .ctx-sub.open>i{opacity:1}
 .ctx-fly[hidden]{display:none}.ctx-fly.fmenu{position:fixed;max-height:calc(100vh - 16px);overflow:auto;z-index:1}
 .fmenu.ctx:has(.ctgrid){max-width:366px}  /* 정렬 그림 6개가 잘리지 않게 (전에는 「아래」가 잘리고 가로 막대가 생김) */
+/* 따라갈 사람 짚기 (12/23) */
+#trPick{position:absolute;inset:0;z-index:30;cursor:crosshair;touch-action:none}#trPick i{display:none;position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;border:2px solid #ffd43b;border-radius:50%;box-shadow:0 0 0 1px #000a,inset 0 0 0 1px #000a;pointer-events:none}
