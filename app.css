@@ -3423,3 +3423,4 @@ body.tr-on #inspector, body.tr-on .tl-wrap, body.tr-on #timeline { pointer-event
 
 /* 장면 이름표 (12/23): 좁으면 이름이 …으로 줄고 시간은 안 잘림 */
 .tl-cl>*{flex:none}.tl-cl>.nm{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-style:normal}
+body.pgm2 .toast.tlow{bottom:22px}  /* 재생창의 크기 조절 틀과 겹칠 때만 타임라인 아래로 (12/23) */
