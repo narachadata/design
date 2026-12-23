@@ -3420,3 +3420,6 @@ body.tr-on #inspector, body.tr-on .tl-wrap, body.tr-on #timeline { pointer-event
 .fmenu.ctx:has(.ctgrid){max-width:366px}  /* 정렬 그림 6개가 잘리지 않게 (전에는 「아래」가 잘리고 가로 막대가 생김) */
 /* 따라갈 사람 짚기 (12/23) */
 #trPick{position:absolute;inset:0;z-index:30;cursor:crosshair;touch-action:none}#trPick i{display:none;position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;border:2px solid #ffd43b;border-radius:50%;box-shadow:0 0 0 1px #000a,inset 0 0 0 1px #000a;pointer-events:none}
+
+/* 장면 이름표 (12/23): 좁으면 이름이 …으로 줄고 시간은 안 잘림 */
+.tl-cl>*{flex:none}.tl-cl>.nm{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-style:normal}
