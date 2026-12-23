@@ -3411,3 +3411,10 @@ body.tr-on #inspector, body.tr-on .tl-wrap, body.tr-on #timeline { pointer-event
 #mcBar.idle .mc-a{opacity:.35;pointer-events:none}
 .tl-mcq{position:absolute;top:0;bottom:0;width:0;border-left:2px solid #ffd34d;z-index:7;pointer-events:none;font:800 11px/1 var(--font-ui);font-style:normal;color:#ffd34d;padding-left:3px}
 .tl-bd.mc{background:#ffd34d;color:#1a1400}
+
+/* 오른쪽 버튼 메뉴의 하위 메뉴 (12/23): 큰 줄 → 옆으로 열리는 칸 */
+.fmenu.ctx .ctx-sub{position:relative;padding-right:28px}
+.fmenu.ctx .ctx-sub>i{position:absolute;right:12px;top:50%;width:6px;height:6px;margin-top:-4px;border:solid currentColor;border-width:1.6px 1.6px 0 0;transform:rotate(45deg);opacity:.65}
+.fmenu.ctx .ctx-sub.open{background:var(--ui-accent);color:#fff}.fmenu.ctx .ctx-sub.open>i{opacity:1}
+.ctx-fly[hidden]{display:none}.ctx-fly.fmenu{position:fixed;max-height:calc(100vh - 16px);overflow:auto;z-index:1}
+.fmenu.ctx:has(.ctgrid){max-width:366px}  /* 정렬 그림 6개가 잘리지 않게 (전에는 「아래」가 잘리고 가로 막대가 생김) */
