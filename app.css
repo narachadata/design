@@ -2454,8 +2454,24 @@ table.dvinfo th{font-weight:700}
 .inspector > .itabs button:hover{background:color-mix(in srgb,var(--ui-accent) 14%,var(--ui-panel))}
 .inspector > .itabs button.on{background:var(--ui-accent);border-color:var(--ui-accent);color:#fff;box-shadow:0 2px 6px -2px color-mix(in srgb,var(--ui-accent) 70%,transparent)}
 .inspector > .itabs button.mm{border-color:#e0a800;color:#8a5a00;background:#fff6db}.inspector > .itabs button.mm.on{background:#e0a800;border-color:#e0a800;color:#fff}
-.inspector > .itab-hide{display:none !important}
+.inspector > .itab-hide,.inspector > .itab-dup{display:none !important}
 .inspector > .itabs button.all{border-style:dashed}.inspector > .itabs button.all.on{border-style:solid}
+/* 두 단 메뉴: 윗단 = 그림이 있는 큰 갈래, 아랫단 = 고른 갈래의 하위 칸 (윗단 켜진 단추에서 이어지는 판 위에) */
+.inspector > .itabs.two{display:block;padding:8px 10px 0;background:var(--ui-panel);border-bottom:1px solid var(--ui-line)}
+.itabs.two .itg{display:flex;gap:3px;padding-bottom:8px}
+.inspector > .itabs.two .itg button{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:7px 2px 6px;border:0;border-radius:10px;background:transparent;color:var(--ui-fg2);font:700 12px var(--font-ui);line-height:1.1;position:relative;box-shadow:none}
+.itabs.two .itg svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.itabs.two .itg span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inspector > .itabs.two .itg button:hover{background:color-mix(in srgb,var(--ui-accent) 12%,transparent);color:var(--ui-accent)}
+.inspector > .itabs.two .itg button.on{background:var(--ui-accent);color:#fff}
+.inspector > .itabs.two .itg button.mm:not(.on){color:#b07a00}
+.itabs.two .itg:has(+ .its:not([hidden])) button.on::after,.itabs.two .itg:has(~ .its:not([hidden])) button.on::after{content:"";position:absolute;left:50%;bottom:-8px;width:0;height:0;margin-left:-6px;border:6px solid transparent;border-top:0;border-bottom-color:color-mix(in srgb,var(--ui-accent) 16%,var(--ui-panel))}
+.itabs.two .its{display:flex;flex-wrap:wrap;gap:2px 4px;margin:0 -10px;padding:5px 10px;background:color-mix(in srgb,var(--ui-accent) 16%,var(--ui-panel))}
+.itabs.two .its[hidden]{display:none}
+.inspector > .itabs.two .its button{border:0;border-radius:7px;background:transparent;color:var(--ui-fg);font:600 12.5px var(--font-ui);padding:7px 10px;box-shadow:none}
+.inspector > .itabs.two .its button:hover{background:color-mix(in srgb,var(--ui-accent) 18%,transparent)}
+.inspector > .itabs.two .its button.on{background:var(--ui-panel);color:var(--ui-accent);font-weight:800;box-shadow:0 1px 3px rgba(0,0,0,.22)}
+.itabs.two button:focus-visible{outline:2px solid var(--ui-accent);outline-offset:1px}
 .inspector > .itabs + h2.phead,.inspector > .itabs ~ h3.itab-first{margin-top:4px}
 
 /* 출력 창 메일머지 칸 (11/27) */

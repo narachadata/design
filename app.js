@@ -9153,22 +9153,42 @@ function mmColsHTML(ex) {
    속성 창의 칸(제목 h2.phead·h3·메일머지·영상 장면)을 맨 위 탭 막대로 — 누르면 그 칸으로 가고(접힌 칸은 펼침), 스크롤하면 지금 칸 탭이 켜짐. 속성 창을 다시 그릴 때마다 저절로 */
 const ITAB_SKIP = /^(동작)$/;
 function itabLabel(h) { const c = h.cloneNode(true); c.querySelectorAll('small, button, input, select, svg, .sst').forEach(x => x.remove()); let t = (c.textContent || '').replace(/\s+/g, ' ').trim(); t = t.replace(/^[^\p{L}\p{N}]+/u, '').replace(/\s*(MM|mm|FIGMA.*|포토샵.*)$/, '').replace(/\s+—.*$/, '').trim(); if (/^영상 장면/.test(t)) t = '영상'; return t.length > 9 ? t.slice(0, 9) + '…' : t; }
+/* 12/23 팀장님 「메뉴 정돈 — 위계를 두고 최상단 메뉴 아래 하위 메뉴로, 단에 맞는 단추 모양」: 윗단 = 큰 갈래(그림+이름), 아랫단 = 그 갈래의 칸.
+   칸이 하나뿐인 갈래는 그 칸 이름을 그대로 윗단에 쓰고 아랫단은 없음. 칸이 적으면(디자인 4개 이하) 한 줄 그대로 */
+const ITAB_G = [['mm', '메일머지', /메일머지/, '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="m3.500 7.500 8.500 6 8.500-6"/>'],
+  ['text', '글자', /^(글자|스타일 프리셋|글 상자|글 배치)$/, '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>'],
+  ['shape', '모양', null, '<rect x="4" y="4" width="10" height="10" rx="2"/><circle cx="15.500" cy="15.500" r="4.500"/>'],
+  ['view', '화면', /^(화면|위치·크기|색|필터|마스크)$/, '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/>'],
+  ['fx', '효과', /^(효과|키프레임|애니메이션)$/, '<path d="M12 3.500l2.200 5.300 5.300 2.200-5.300 2.200L12 18.500l-2.200-5.300L4.500 11l5.300-2.200zM19 16.500v4M17 18.500h4"/>'],
+  ['snd', '소리', /^소리$/, '<path d="M4 10v4h3.500L12 18V6l-4.500 4zM15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11"/>'],
+  ['scene', '장면', /^(영상|배경|정보|내 모음)$/, '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7.500 5v14M16.500 5v14M3 9.700h4.500M3 14.300h4.500M16.500 9.700H21M16.500 14.300H21"/>']];
+const ITAB_ALL = '<path d="M4 6h16M4 12h16M4 18h16"/>', ITAB_NM = { '화면': '크기·기울기', '영상': '장면 설정' }, itabLast = {};
+const itabNm = t => ITAB_NM[t] || t, itabG = t => (ITAB_G.find(g => g[2] && g[2].test(t)) || ITAB_G[2]);
+function itabGroups(L) {  /* 칸 이름들 → 갈래 [{ k, n, ic, L }] · 묶지 않을 때 null */
+  if (L.length < (isVideoDoc() ? 3 : 5)) return null; const E = selEls().length, G = ITAB_G.map(g => ({ k: g[0], n: g[1], ic: g[3], L: L.filter(t => (t === '글 배치' && !L.includes('글자') ? ITAB_G[2] : itabG(t)) === g) })).filter(g => g.L.length); if (G.length < 2) return null;
+  G.forEach(g => { if (g.L.length === 1) g.n = itabNm(g.L[0]); else if (g.k === 'scene' && !g.L.includes('영상') && !g.L.includes('배경')) g.n = '정보'; else if (g.k === 'shape' && !E) g.n = '내용'; if (g.k === 'scene') g.L.sort((a, b) => (b === '영상') - (a === '영상')); if (g.k === 'view') g.L.sort((a, b) => (b === '화면') - (a === '화면')); if (g.k === 'text') g.L.sort((a, b) => (b === '글자') - (a === '글자')); });
+  return G;
+}
 let itabSel = '';  /* 고른 탭(칸 이름) — 다른 요소를 골라도 같은 이름 칸이 있으면 그대로, 없으면 전체 */
 function buildInspTabs() {
   const ins = $('#inspector'); if (!ins) return; const old = ins.querySelector(':scope > .itabs'); if (old) old.remove();
-  ins.querySelectorAll(':scope > .itab-hide').forEach(n => n.classList.remove('itab-hide'));
+  ins.querySelectorAll(':scope > .itab-hide, :scope > .itab-dup').forEach(n => n.classList.remove('itab-hide', 'itab-dup'));
   const kids = [...ins.children].filter(n => !n.classList.contains('in-off')), isHead = n => n.matches('h2.phead, h3, details.mmbox, details.pgvid');
   const secs = []; kids.forEach(n => { if (isHead(n)) { const t = itabLabel(n.tagName === 'DETAILS' ? (n.querySelector('summary .anim-h') || n.querySelector('summary')) : n); secs.push({ h: n, t, nodes: [n] }); } else if (secs.length) secs[secs.length - 1].nodes.push(n); });
   /* 「동작」(복제·지우기)은 늘 보이게 — 어느 탭에서도 맨 아래 */
   const keep = secs.filter(x => !x.t || ITAB_SKIP.test(x.t)), tabs = secs.filter(x => x.t && !ITAB_SKIP.test(x.t));
   if (tabs.length < 2) { itabSel = itabSel; return; }
   const sel0 = tabs.some(x => x.t === itabSel) ? itabSel : '';
-  const bar = document.createElement('div'); bar.className = 'itabs'; bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', '속성 칸');
-  bar.innerHTML = `<button type="button" role="tab" data-itab="" class="all">전체</button>` + tabs.map((x, i) => `<button type="button" role="tab" data-itab="${i + 1}" class="${/메일머지/.test(x.t) ? 'mm' : ''}">${esc(x.t)}</button>`).join('');
+  const bar = document.createElement('div'); bar.className = 'itabs'; bar.setAttribute('aria-label', '속성 칸');
+  const G = itabGroups([...new Set(tabs.map(x => x.t))]), no = t => tabs.findIndex(x => x.t === t) + 1, svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  if (G) { bar.classList.add('two'); bar.innerHTML = `<div class="itg" role="tablist" aria-label="큰 갈래"><button type="button" role="tab" data-itab="" class="all" title="모든 칸을 한 번에 펼쳐 보기">${svg(ITAB_ALL)}<span>전체</span></button>${G.map(g => `<button type="button" role="tab" data-itg="${g.k}"${g.L.length === 1 ? ` data-itab="${no(g.L[0])}"` : ''} class="${g.k === 'mm' ? 'mm' : ''}" title="${esc(g.L.map(itabNm).join(' · '))}">${svg(g.ic)}<span>${esc(g.n)}</span></button>`).join('')}</div>${G.filter(g => g.L.length > 1).map(g => `<div class="its" role="tablist" aria-label="${esc(g.n)} 하위 메뉴" data-its="${g.k}" hidden>${g.L.map(t => `<button type="button" role="tab" data-itab="${no(t)}">${esc(itabNm(t))}</button>`).join('')}</div>`).join('')}`; }
+  else { bar.setAttribute('role', 'tablist'); bar.innerHTML = `<button type="button" role="tab" data-itab="" class="all">전체</button>` + tabs.map((x, i) => `<button type="button" role="tab" data-itab="${i + 1}" class="${/메일머지/.test(x.t) ? 'mm' : ''}">${esc(x.t)}</button>`).join(''); }
   ins.prepend(bar);
   const show = t => { itabSel = t; tabs.forEach(x => x.nodes.forEach(n => n.classList.toggle('itab-hide', !!t && x.t !== t))); tabs.forEach(x => { if (t && x.t === t && x.h.tagName === 'DETAILS') x.h.open = true; });
-    bar.querySelectorAll('[data-itab]').forEach(q => { const on = (q.dataset.itab === '' && !t) || (q.dataset.itab !== '' && tabs[Number(q.dataset.itab) - 1].t === t); q.classList.toggle('on', on); q.setAttribute('aria-selected', String(on)); }); };
-  bar.addEventListener('click', e => { const q = e.target.closest('[data-itab]'); if (!q) return; const t = q.dataset.itab === '' ? '' : tabs[Number(q.dataset.itab) - 1].t; show(t); ins.scrollTo({ top: 0 }); });
+    bar.querySelectorAll('[data-itab]').forEach(q => { const on = (q.dataset.itab === '' && !t) || (q.dataset.itab !== '' && tabs[Number(q.dataset.itab) - 1].t === t); q.classList.toggle('on', on); q.setAttribute('aria-selected', String(on)); });
+    if (G) tabs.forEach(x => x.h.classList.toggle('itab-dup', !!t && x.h.tagName === 'H3' && !x.h.querySelector('button, input, select, small')));  /* 고른 칸은 메뉴에 이름이 있으므로 같은 제목을 또 보이지 않음 */
+    if (G) { const g = t ? G.find(q => q.L.includes(t)) : null; if (g) itabLast[g.k] = t; bar.querySelectorAll('[data-itg]').forEach(q => { const on = !!g && q.dataset.itg === g.k; q.classList.toggle('on', on); q.setAttribute('aria-selected', String(on)); }); bar.querySelectorAll('.its').forEach(q => { q.hidden = !g || q.dataset.its !== g.k; }); } };
+  bar.addEventListener('click', e => { const q = e.target.closest('button'); if (!q) return; let t; if (q.dataset.itg) { const g = G.find(x => x.k === q.dataset.itg); if (g.L.includes(itabSel)) t = itabSel; else t = g.L.includes(itabLast[g.k]) ? itabLast[g.k] : g.L[0]; } else t = q.dataset.itab === '' ? '' : tabs[Number(q.dataset.itab) - 1].t; show(t); ins.scrollTo({ top: 0 }); });
   show(sel0); void keep;
 }
 { let iq = 0; const mo = new MutationObserver(ms => { if (ms.every(m => [...m.addedNodes, ...m.removedNodes].every(n => n.classList && n.classList.contains('itabs')))) return; if (iq) return; iq = 1; queueMicrotask(() => { iq = 0; buildInspTabs(); }); });
