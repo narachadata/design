@@ -268,7 +268,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#tbMenu')) $('#tbMenu').remove(); });
 function updDocBadge() { const pn = $('#pname'); if (pn) { pn.title = doc && doc.name ? doc.name : ''; let vb = document.getElementById('vcopyBadge'); const isCopy = !!(doc && doc.video && doc.video.isCopy) || isVideoDoc(); if (isCopy && !vb) { vb = document.createElement('span'); vb.id = 'vcopyBadge'; vb.className = 'vcopy-badge'; pn.after(vb); } if (vb) { vb.hidden = !isCopy; const cp9 = !!(doc && doc.video && doc.video.isCopy); vb.textContent = cp9 ? '🎬 영상 사본' : '🎬 영상'; vb.title = cp9 ? '영상용 사본입니다 — 원본 문서는 그대로 남아 있습니다' : '영상 문서입니다 — 동영상·소리 원본은 이 PC에만 두고, 편집한 내용만 저장합니다'; } } }
-function updateSaveBadge() { clearTimeout(studioNoteT); studioNoteT = setTimeout(() => studioNote().catch(() => {}), 1200); updDocSize(); updDocBadge(); /* 이름이 길어도 전체 이름(마우스 올림)·영상 사본 딱지 (11/24 검토) */ const b = $('#btnSave'); if (!b) return; const st = store.state; b.querySelector('span').textContent = '저장'; b.title = st.handle ? `저장 (Ctrl+S) · ${st.dir ? '동기화 폴더' : '파일'}: ${st.fileName}` : '저장 (Ctrl+S) · 아직 파일로 저장하지 않음'; b.classList.toggle('on', !!st.handle); gdChip(); }
+function updateSaveBadge() { clearTimeout(studioNoteT); studioNoteT = setTimeout(() => studioNote().catch(() => {}), 1200); updDocSize(); updDocBadge(); /* 이름이 길어도 전체 이름(마우스 올림)·영상 사본 딱지 (11/24 검토) */ const b = $('#btnSave'); if (!b) return; const st = store.state; b.querySelector('span').textContent = '저장'; b.title = st.handle ? `저장 (Ctrl+S) · ${vLocal() ? '이 PC의 파일' : st.dir ? '동기화 폴더' : '파일'}: ${st.fileName}` : '저장 (Ctrl+S) · 아직 파일로 저장하지 않음'; b.classList.toggle('on', !!st.handle); gdChip(); }
 // 이 PC에 원본이 없는 동영상·소리(내 PC 원본 'm:'만 해당 — 공방 그림·기본 소리·공유 자료는 온라인에 있으므로 늘 열림)
 const mediaMissing = new Set(), mediaPerm = new Set(), nfc = v => String(v || '').normalize('NFC');  /* 맥 파일 이름은 한글이 풀려 있어(NFD) 합쳐서 비교 */
 function mediaRefs() { const out = []; doc.pages.forEach((pg, i) => pg.els.forEach(el => { if (el.type === 'video' && NC.media.isLocal(el.src)) out.push({ id: el.src.slice(2), where: `${i + 1}번 장면 동영상`, kind: 'video' }); })); if (doc.audio && NC.media.isLocal(doc.audio.src)) out.push({ id: doc.audio.src.slice(2), where: '배경 음악', kind: 'audio' }); (doc.tracks || []).forEach(t => (t.items || []).forEach(it => { if (NC.media.isLocal(it.ref)) out.push({ id: it.ref.slice(2), where: `${t.name} 트랙`, kind: 'audio' }); })); return out; }
@@ -429,12 +429,13 @@ async function afterFolderReady(opts) {
     if (opts.loadCurrent) { try { await loadDoc(await store.readFile()); } catch (e) { console.warn(e); } }
     return;
   }
+  if (docHas(doc) && vLocal()) { setTimeout(updateSaveBadge, 0); return; }  /* 12/23 영상을 하던 중이면 묻지도 저장하지도 않음 — 영상은 이 PC에만 */
   const docs = (await store.walkDocs()).sort((a, b) => b.lastModified - a.lastModified);
   gcAssets();
   if (docs.length) {
     const nm = docs[0].name.replace(/\.design\.json$/i, '');
     if (!freshDraft && docHas(doc)) {  /* 빈 문서는 폴더에 따로 저장하지 않음 (11/25 — 빈 「새 문서」 파일이 쌓였음) */
-      if (!window.confirm(`동기화 폴더에 문서가 ${docs.length}개 있습니다.\n\n확인: 가장 최근 문서 "${nm}"를 엽니다 (지금 화면의 문서도 폴더에 따로 저장해 둡니다)\n취소: 지금 문서를 계속 쓰고 폴더에 저장합니다`)) { await store.saveIntoFolder(doc); setStatus(`파일에 저장됨 ${tnow()} · ${store.state.fileName}`); return; }
+      if (!await confirmBtns(`동기화 폴더에 문서가 ${docs.length}개 있습니다.\n\n확인: 최근 문서 「${nm}」 열기 — 지금 화면의 문서도 폴더에 따로 저장해 둡니다\n취소: 지금 문서를 계속 쓰기 — 이 문서를 폴더에 저장합니다`)) { await store.saveIntoFolder(doc); setStatus(`파일에 저장됨 ${tnow()} · ${store.state.fileName}`); return; }
       await store.saveIntoFolder(doc); store.state.dirty = false;
     }
     await openFolderDoc(docs[0].handle, `동기화 폴더의 최근 문서 "${nm}"를 열었습니다`); return;
@@ -8124,7 +8125,7 @@ function renderSide0() {
     <label class="chk"><input type="checkbox" id="guideToggle" ${showGuides() ? 'checked' : ''}> 👁 인쇄 안내선 <small class="hint" style="margin:0">빨강 도련 · 파랑 안전 여백 ${SAFE}mm</small></label>
     <p class="hint">${docSizeLabel()} · ${doc.pages.length}쪽 <button class="btn sm" id="docSizeBtn" type="button">크기 조정…</button></p>
     <h3>저장 · 동기화</h3>
-    <p class="hint">${st.dir && st.handle ? `동기화 폴더 <b>${esc(st.dirName)}</b>의 <b>${esc(st.fileName)}</b>에 자동 저장 중 · 설정값도 함께 동기화` : st.handle ? `파일 <b>${esc(st.fileName)}</b>에 자동 저장 중` : '브라우저에만 자동 저장 중 (여러 PC에서 쓰려면 "저장·동기화"에서 구글 드라이브 폴더 연결)'}</p>
+    <p class="hint">${st.dir && st.handle && !vLocal() ? `동기화 폴더 <b>${esc(st.dirName)}</b>의 <b>${esc(st.fileName)}</b>에 자동 저장 중 · 설정값도 함께 동기화` : st.handle ? `파일 <b>${esc(st.fileName)}</b>에 자동 저장 중` : (vLocal() ? '아직 이 브라우저에만 — 저장(Ctrl+S)으로 이 PC에 저장할 곳을 정하세요' : '브라우저에만 자동 저장 중 (여러 PC에서 쓰려면 "저장·동기화"에서 구글 드라이브 폴더 연결)')}</p>
     <div class="tile"><button data-pj="save"><svg class="ic" style="width:22px;height:22px"><use href="#i-save"/></svg>저장·동기화</button><button data-pj="open"><svg class="ic" style="width:22px;height:22px"><use href="#i-open"/></svg>열기</button><button data-pj="new"><svg class="ic" style="width:22px;height:22px"><use href="#i-new"/></svg>새 문서</button><button data-pj="down"><svg class="ic" style="width:22px;height:22px"><use href="#i-upload"/></svg>사본 내려받기</button></div>
     <h3>내보내기</h3><div class="tile"><button data-pj="pdf"><svg class="ic" style="width:22px;height:22px"><use href="#i-pdf"/></svg>PDF</button><button data-pj="png"><svg class="ic" style="width:22px;height:22px"><use href="#i-img"/></svg>현재 쪽 PNG</button><button data-pj="present" title="도장 TV·빔프로젝터에 쪽을 화면 가득 (← → 넘김, Esc 끝)"><span style="font-size:20px;line-height:22px">📺</span>TV 발표</button></div>
     <h3>공휴일</h3><p class="hint">${Object.keys(doc.holidays).length ? '적용 연도: ' + Object.keys(doc.holidays).sort().map(y => `${y}년(${doc.holidays[y].length})`).join(', ') : '아직 없습니다.'}</p><button class="btn sm" data-pj="hol">공휴일 가져오기·편집</button>
@@ -10008,11 +10009,11 @@ async function renderSaveDialog() {
   const docs = ready ? await store.listDocs() : [];
   const curIn = ready && st.handle && await store.inFolder(st.handle);
   const when = t => new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const fileOK = !!st.handle && (!ready || curIn), oc = b => b ? 'ok' : 'no', gd = store.isDrive(), gs = gd ? NC.gdrive.status() : {};
+  const VL = vLocal(), fileOK = !!st.handle && (!ready || curIn || VL), oc = b => b ? 'ok' : 'no', gd = store.isDrive(), gs = gd ? NC.gdrive.status() : {};
   const flow = `<div class="svflow">
     <div class="svstep ok"><i>💻</i><b>이 브라우저</b><small>늘 자동으로 임시 보관</small><em>✔ 켜짐</em></div><span class="svarr">→</span>
-    <div class="svstep ${oc(ready && !(gd && gs.need))}"><i>☁️</i><b>${gd ? '구글 드라이브 (앱 없이)' : '구글 드라이브 폴더'}</b><small>${gd ? `${gs.email ? '👤 ' + esc(gs.email) + '<br>' : ''}${gdLine(gs)}` : `${ready ? esc(st.dirName || '동기화 폴더') : st.dir ? '연결했지만 이 창에서 허락이 필요' : '아직 연결 안 함'}${acctGet() ? `<br>👤 ${esc(acctGet().email)}` : ''}`}</small><em>${gd ? (gs.need ? '🔑 로그인 필요' : '✔ 연결됨') : ready ? '✔ 연결됨' : '○ 아직'}</em></div><span class="svarr">→</span>
-    <div class="svstep ${oc(fileOK)}"><i>📄</i><b>지금 문서</b><small>${st.handle ? esc(String(st.fileName || '').replace(/\.design\.json$/i, '')) + (ready ? (curIn ? ' · 폴더 안' : ' · 폴더 밖') : '') : '파일로는 아직 안 저장'}</small><em>${fileOK ? '✔ 파일에 자동 저장' : '○ 브라우저에만'}</em></div></div>`;
+    <div class="svstep ${oc(ready && !(gd && gs.need))}"><i>☁️</i><b>${gd ? '구글 드라이브 (앱 없이)' : '구글 드라이브 폴더'}</b><small>${gd ? `${gs.email ? '👤 ' + esc(gs.email) + '<br>' : ''}${gdLine(gs)}` : `${ready ? esc(st.dirName || '동기화 폴더') : st.dir ? '연결했지만 이 창에서 허락이 필요' : '아직 연결 안 함'}${acctGet() ? `<br>👤 ${esc(acctGet().email)}` : ''}`}</small><em>${gd ? (gs.need ? '🔑 로그인 필요' : '✔ 연결됨') : ready ? '✔ 연결됨' : '○ 아직'}${VL ? ' · 디자인·책만' : ''}</em></div><span class="svarr">${VL ? '✕' : '→'}</span>
+    <div class="svstep ${oc(fileOK)}"><i>📄</i><b>지금 문서</b><small>${st.handle ? esc(String(st.fileName || '').replace(/\.design\.json$/i, '')) + (ready ? (vLocal() ? ' · 이 PC에만' : curIn ? ' · 폴더 안' : ' · 폴더 밖') : '') : '파일로는 아직 안 저장'}</small><em>${fileOK ? '✔ 파일에 자동 저장' : '○ 브라우저에만'}</em></div></div>`;
   let todo;
   if (!st.dirSupported && !ready) todo = `<div class="svtodo warn"><b>⚠️ 이 브라우저는 폴더 연결을 못 합니다</b><p>Chrome이나 Edge에서 열면 구글 드라이브 폴더에 저장할 수 있어요. 지금은 「사본 내려받기」로 보관하세요.</p></div>`;
   else if (gd && gs.need) todo = `<div class="svtodo"><b>🔑 구글에 다시 로그인해 주세요</b><p>로그인은 한 시간쯤 지나면 끝납니다. 그동안 고친 것은 <b>이 PC에 안전하게 저장</b>되어 있고${gs.pending ? ` (드라이브에 올릴 것 ${gs.pending}개)` : ''}, 로그인하면 바로 올라갑니다.</p><button class="btn primary" data-sv="gdlogin">🔑 구글 로그인</button></div>`;
@@ -10022,6 +10023,7 @@ async function renderSaveDialog() {
       <li><span>2</span><div><b>저장 폴더 고르기</b><small>아래 단추 → <b>내 드라이브 → 나라차디자인공방</b> 폴더 고르기. <b>다른 PC에서 쓰던 폴더가 저절로 내려오니 새로 만들지 마세요</b> (어느 PC에서도 처음일 때만 그 창에서 「새 폴더」). Windows는 <code>G:\\내 드라이브</code>, Mac은 Finder 왼쪽 <code>Google Drive</code></small><button class="btn primary" data-sv="dir">☁️ 저장 폴더 고르기</button></div></li>
       <li><span>3</span><div><b>이 PC 이름 정하기</b><small>아래 「내 저장 설정」의 이 PC 이름 (예: 도장 PC, 집 맥북) — 두 PC에서 함께 쓸 때 어느 PC인지 알려 줌</small></div></li></ol></details>
       <p class="hint" style="margin:6px 0 0">연결하면 문서와 설정(글꼴·요소·API 키 등)이 이 폴더를 통해 다른 PC와 같아집니다. 안 해도 이 브라우저에는 저장됩니다.</p></div>`;
+  else if (vLocal()) todo = `<div class="svtodo${st.handle ? ' done' : ''}"><b>${st.handle ? '✅ 이 영상은 이 PC의 파일에 저장됩니다' : '🎬 이 영상을 이 PC에 저장하세요'}</b><p>영상 편집 파일은 드라이브·동기화 폴더에 올리지 않고 이 PC에만 저장합니다.${st.handle ? ' 고칠 때마다 저절로 저장됩니다.' : ''}</p>${st.handle ? '' : '<button class="btn primary" data-sv="intodir">이 PC에 저장할 곳 고르기</button>'}</div>`;
   else if (!curIn) todo = `<div class="svtodo"><b>📥 지금 문서를 폴더에 넣기</b><p>폴더는 연결됐지만 지금 문서는 ${st.handle ? '폴더 밖 파일' : '아직 브라우저에만'} 있습니다. 폴더에 저장하면 다른 PC에서도 열 수 있어요.</p><button class="btn primary" data-sv="intodir">지금 문서를 폴더에 저장</button></div>`;
   else todo = `<div class="svtodo done"><b>✅ 저장 설정이 모두 되어 있습니다</b><p>고칠 때는 아래 「내 저장 설정」에서 바꾸세요. 문서는 고칠 때마다 저절로 폴더에 저장됩니다.</p></div>`;
   const row = (ic, t, val, ctl) => `<div class="svrow"><i>${ic}</i><span><b>${t}</b><small>${val}</small></span><div class="svctl">${ctl}</div></div>`;
@@ -10032,9 +10034,9 @@ async function renderSaveDialog() {
     ${await (async () => { const b = await NC.backup.status().catch(() => null); if (!b) return ''; return row('🛟', '백업 (외장 하드·USB·클라우드 폴더)', `${b.last ? '마지막 ' + bkWhen(b.last.t) : '아직 안 함'} · ${b.has ? esc(b.dirName) + ' · ' + bkEveryTxt(b.every) : (b.mode === 'drive' ? '구글 드라이브에 이미 저장 중 — 백업은 선택' : '<b style="color:#b3261e">백업 곳을 정해 주세요</b>')}`, `<button class="btn sm${b.mode !== 'drive' && !b.has ? ' primary' : ''}" data-sv="backup">백업 · 되살리기</button>`); })()}
     ${gd ? '' : row('☁️', store.isLocal() ? '저장 폴더 (이 PC)' : '저장 폴더 (구글 드라이브)', ready ? `<code>${esc(st.dirName || '')}</code> — 두 PC가 이 폴더로 같아짐` : st.dir ? `${esc(st.dirName || '')} (허락 필요)` : '연결 안 함 — 이 브라우저에만 저장', ready ? `<button class="btn sm" data-sv="dir">바꾸기</button><button class="btn sm danger" data-sv="discdir">연결 끊기</button>` : st.dir ? `<button class="btn sm primary" data-sv="redir">허락</button>` : `<button class="btn sm primary" data-sv="dir" ${st.dirSupported ? '' : 'disabled'}>연결</button>`)}
     ${row('🏷', '이 PC 이름', '두 PC에서 함께 쓸 때·버전 기록에 표시', `<input type="text" id="svPcName" value="${esc(store.pcName())}" maxlength="20" placeholder="예: 도장 PC">`)}
-    ${row('📄', '지금 문서', st.handle ? `${esc(String(st.fileName || ''))}${ready ? (curIn ? ' — 폴더 안 (자동 저장)' : ' — 폴더 밖 파일') : ' — 파일에 자동 저장'}` : '파일 없이 브라우저에만', `<button class="btn sm" data-sv="now" ${st.handle ? '' : 'disabled'}>지금 저장</button>${ready ? (curIn ? '' : '<button class="btn sm primary" data-sv="intodir">폴더에 저장</button>') : `<button class="btn sm" data-sv="connect" ${st.supported ? '' : 'disabled'}>${st.handle ? '다른 파일로' : '파일 하나 연결'}</button>`}${st.handle && !ready ? '<button class="btn sm danger" data-sv="disc">연결 해제</button>' : ''}`)}
+    ${row('📄', '지금 문서', st.handle ? `${esc(String(st.fileName || ''))}${ready ? (vLocal() ? ' — 이 PC에만 (자동 저장)' : curIn ? ' — 폴더 안 (자동 저장)' : ' — 폴더 밖 파일') : ' — 파일에 자동 저장'}` : '파일 없이 브라우저에만', `<button class="btn sm" data-sv="now" ${st.handle ? '' : 'disabled'}>지금 저장</button>${ready ? (curIn || (vLocal() && st.handle) ? '' : `<button class="btn sm primary" data-sv="intodir">${vLocal() ? '이 PC에 저장' : '폴더에 저장'}</button>`) : `<button class="btn sm" data-sv="connect" ${st.supported ? '' : 'disabled'}>${st.handle ? '다른 파일로' : '파일 하나 연결'}</button>`}${st.handle && !ready ? '<button class="btn sm danger" data-sv="disc">연결 해제</button>' : ''}`)}
     ${ready ? row('🗂', '새 문서 저장 위치', prefOn('naracal-kind-folders') ? '종류 폴더(이미지·영상·도서·캘린더…)를 미리 골라 둠' : '마지막에 쓴 폴더를 골라 둠', swc('svKind', prefOn('naracal-kind-folders'))) : ''}
-    ${ready ? row('📤', '내려받은 파일 사본', prefOn('naracal-export-copy') ? 'PNG·PDF·영상도 「종류 폴더 › 내보낸 파일」에 함께 (드라이브에 올라감)' : '다운로드 폴더에만', swc('svExp', prefOn('naracal-export-copy'))) : ''}
+    ${ready ? row('📤', '내려받은 파일 사본', prefOn('naracal-export-copy') ? 'PNG·PDF도 「종류 폴더 › 내보낸 파일」에 함께 (드라이브에 올라감) · 영상은 이 PC에만' : '다운로드 폴더에만', swc('svExp', prefOn('naracal-export-copy'))) : ''}
     ${row('💾', '사본 내려받기', '지금 문서를 파일 한 개(JSON)로 — USB·메일로 옮길 때', '<button class="btn sm" data-sv="down">내려받기</button>')}
     ${row('📂', '다른 곳의 문서 열기', '폴더 밖이나 받은 파일', '<button class="btn sm" data-sv="other">열기</button>')}
   </div>
@@ -10453,7 +10455,7 @@ ${BS ? bookHomeHTML() : VS ? `      <h3>새 영상 만들기 <small class="hint"
   if (drv.view === 'kind' && !q) { const K = kindInfo(drv.kind), sz = n => n > 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
     main.insertAdjacentHTML('beforeend', `${drv.stray.length ? `<div class="dvgather"><span>${K[2]} 이 종류인데 「${esc(K[1])}」 폴더 밖에 있는 문서가 <b>${drv.stray.length}개</b> 있습니다.</span><button class="btn sm" data-dvgather="1">「${esc(K[1])}」 폴더로 모으기</button></div>` : ''}
       <h3 style="margin:18px 0 6px">내보낸 파일 <small class="hint" style="font-weight:400">— 내 드라이브 › ${esc(K[1])} › ${EXPORT_DIR} (PNG·JPG·PDF·영상)</small></h3>
-      ${drv.exp.length ? `<div class="dvexp">${drv.exp.map((x, i) => `<button class="dvexpi" data-dvexp="${i}" title="누르면 새 탭에서 엽니다"><span class="dvx-ext">${esc((x.name.match(/\.([a-z0-9]+)$/i) || ['', '파일'])[1].toUpperCase())}</span><b>${esc(x.name)}</b><small>${when(x.lastModified)} · ${sz(x.size)}</small></button>`).join('')}</div>` : `<p class="hint">아직 없습니다 — 이 종류 문서를 다운로드(PNG·PDF·영상)하면 여기에도 저장됩니다${prefOn('naracal-export-copy') ? '' : ' (저장·동기화 설정에서 「내려받은 파일도 종류 폴더에」를 켜세요)'}.</p>`}`); }
+      ${drv.exp.length ? `<div class="dvexp">${drv.exp.map((x, i) => `<button class="dvexpi" data-dvexp="${i}" title="누르면 새 탭에서 엽니다"><span class="dvx-ext">${esc((x.name.match(/\.([a-z0-9]+)$/i) || ['', '파일'])[1].toUpperCase())}</span><b>${esc(x.name)}</b><small>${when(x.lastModified)} · ${sz(x.size)}</small></button>`).join('')}</div>` : `<p class="hint">아직 없습니다 — ${drv.kind === 'video' ? '영상은 이 PC에만 저장합니다. 드라이브에도 두려면 영상 내보내기 창에서 「내 드라이브 결과물 폴더에도 저장」을 켜세요' : '이 종류 문서를 다운로드(PNG·PDF)하면 여기에도 저장됩니다'}${drv.kind === 'video' ? '' : prefOn('naracal-export-copy') ? '' : ' (저장·동기화 설정에서 「내려받은 파일도 종류 폴더에」를 켜세요)'}.</p>`}`); }
   const qi = $('#dvQ'); qi.addEventListener('compositionstart', () => { qi._comp = true; }); qi.addEventListener('compositionend', () => { qi._comp = false; qi.oninput(); });  /* 한글 조합 중에는 다시 그리지 않음 (자소 분리 방지) */ qi.oninput = e => { if (e && (e.isComposing || qi._comp)) return; clearTimeout(drv.qt); drv.qt = setTimeout(() => { if (qi.matches(':focus') && qi._comp) return; drv.q = qi.value; renderDrive().then(() => { const n = $('#dvQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }); }, 300); };
   $('#dvSort').onchange = e => { drv.sort = e.target.value; renderDrive(); };
   // 미리보기는 화면에 보일 때 첫 쪽만 그림
@@ -10781,6 +10783,7 @@ function pickSaveLocation(o) {
    영상 문서는 동기화 위치(구글 로그인 드라이브·연결한 폴더)에 저장·사본·버전 기록·충돌 사본을 만들지 않고, 실시간 같이 편집에도 들어가지 않음.
    저장(Ctrl+S)하면 이 PC의 폴더를 골라 파일로 저장하고, 그 파일 손잡이를 이 브라우저(vloc)에 적어 두어 「이 PC의 영상」 목록에서 다시 엶 */
 const vLocal = d => docKind(d || doc) === 'video';
+store.state.noCloud = d => vLocal(d);  /* storage.js: 영상 문서는 동기화 위치에 쓰지 않음. 12/23: init 끝에서 정하던 것 → 여기서 바로 (init이 폴더를 먼저 연결해, 영상을 하던 채로 다시 열면 그 틈에 영상이 폴더에 저장됐음) */
 async function cloudReady(d) { return !vLocal(d) && await store.folderReady(); }
 const VLOC = 'vloc-list';
 async function vlocList() { try { return ((await store.idbGet(VLOC)) || []).filter(x => x && x.h && x.id); } catch (e) { return []; } }
@@ -10833,12 +10836,12 @@ function openFileMenu() {
   const old = $('#fmenu'); if (old) { old.remove(); return; }
   const st = store.state, b = $('#btnFileMenu').getBoundingClientRect();
   const m = document.createElement('div'); m.className = 'fmenu'; m.id = 'fmenu'; m.setAttribute('role', 'menu');
-  m.innerHTML = `<div class="fstate">${st.handle ? `<b>${esc(st.fileName.replace(/\.design\.json$/i, ''))}</b><br>${st.dir ? '구글 드라이브 동기화 폴더에 자동 저장 중' : '파일에 자동 저장 중'}` : '아직 파일로 저장하지 않았습니다 (브라우저에만 저장 중)'}</div><hr>
+  m.innerHTML = `<div class="fstate">${st.handle ? `<b>${esc(st.fileName.replace(/\.design\.json$/i, ''))}</b><br>${vLocal() ? '이 PC의 파일에 자동 저장 중 (드라이브에는 올리지 않음)' : st.dir ? '구글 드라이브 동기화 폴더에 자동 저장 중' : '파일에 자동 저장 중'}` : '아직 파일로 저장하지 않았습니다 (브라우저에만 저장 중)'}</div><hr>
   <button data-fm="save"><svg class="ic"><use href="#i-save"/></svg>저장<kbd>Ctrl+S</kbd></button>
   <button data-fm="saveas"><svg class="ic"><use href="#i-save"/></svg>새 이름으로 저장…<kbd>Ctrl+Shift+S</kbd></button>
   <button data-fm="dup"><svg class="ic"><use href="#i-dup"/></svg>사본 만들기 (복제)</button>
   <button data-fm="bulk"><svg class="ic"><use href="#i-dup"/></svg>대량 만들기… (상장·명찰을 명단으로)</button>
-  <button data-fm="versions"><svg class="ic"><use href="#i-pages"/></svg>버전 기록… (예전 상태로 되돌리기)</button>
+  ${vLocal() ? '' : '<button data-fm="versions"><svg class="ic"><use href="#i-pages"/></svg>버전 기록… (예전 상태로 되돌리기)</button>'}
   <button data-fm="resize"><svg class="ic"><use href="#i-pages"/></svg>크기 조정… (다른 크기로 사본)</button>
   <button data-fm="rename"><svg class="ic"><use href="#i-text"/></svg>이름 바꾸기</button>
   <button data-fm="close"><svg class="ic" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>문서 닫기 (저장하고 홈으로)</button><hr>
@@ -12180,7 +12183,7 @@ const kindPath = d => [kindInfo(docKind(d))[1]];
 const kindOfPath = p => { const k = DOC_KINDS.find(x => x[1] === (p || [])[0]); return k ? k[0] : null; };
 const prefOn = k => { try { return localStorage.getItem(k) !== '0'; } catch (e) { return true; } };
 const setPref = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch (e) {} };
-async function exportCopy(b, name) { if (!prefOn('naracal-export-copy') || !b) return; try { if (!(await store.folderReady())) return; const k = kindInfo(docKind()), nm = await store.writeBlobAt([k[1], EXPORT_DIR], name, b); if (nm) setStatus(`내 드라이브 › ${k[1]} › ${EXPORT_DIR}에도 저장했습니다 · ${nm}`); } catch (e) { console.warn('내보낸 파일 사본 실패', e); } }
+async function exportCopy(b, name) { if (!prefOn('naracal-export-copy') || !b || vLocal()) return;  /* 12/23 영상 공방에서 내보낸 것은 저절로 드라이브에 올리지 않음(이 PC에만) — 내보내기 창의 「내 드라이브에도」를 고를 때만 */ try { if (!(await store.folderReady())) return; const k = kindInfo(docKind()), nm = await store.writeBlobAt([k[1], EXPORT_DIR], name, b); if (nm) setStatus(`내 드라이브 › ${k[1]} › ${EXPORT_DIR}에도 저장했습니다 · ${nm}`); } catch (e) { console.warn('내보낸 파일 사본 실패', e); } }
 /* 드라이브 문서의 종류: 종류 폴더 안이면 그 폴더, 아니면 파일을 한 번 읽어 판단(이름·수정 시각으로 기억) */
 const kindCache = (() => { try { return new Map(Object.entries(JSON.parse(localStorage.getItem('naracal-kind-cache2') || '{}'))); } catch (e) { return new Map(); } })();
 async function kindOfEntry(x) { const kp = kindOfPath(x.path); if (kp) return kp; const key = x.path.join('/') + '/' + x.name + '@' + x.lastModified; if (kindCache.has(key)) return kindCache.get(key);
@@ -14946,6 +14949,7 @@ function renderResize() {
 /* ---- 버전 기록 (Canva 'Version history'): 동기화 폴더에 15분마다 남은 문서 상태를 보고 되돌리거나 사본으로 ---- */
 const DOC_KEYS_SKIP = new Set(['saveId', 'lineage', 'savedBy', 'pcId', 'savedAt', 'docId', 'name', '_size']);
 async function openVersions() {
+  if (vLocal()) { toast('영상 편집은 이 PC에만 저장해서 드라이브의 버전 기록을 쓰지 않습니다 — 지금 상태를 따로 남기려면 저장 ▾ → 「사본 만들기」', true); return; }
   if (!(store.state.handle && (await store.folderReady()))) { toast('버전 기록은 동기화 폴더(구글 드라이브)에 저장된 문서에서 쓸 수 있습니다 (저장 ▾ → 저장·동기화 설정)', true); return; }
   let d = $('#dlgVer'); if (!d) { d = document.createElement('dialog'); d.id = 'dlgVer'; d.className = 'wide'; d.innerHTML = `<div class="dhead"><h2>버전 기록</h2><button class="btn sm" data-close>닫기</button></div><div class="dbody" id="verBody"></div>`; document.body.appendChild(d); d.querySelector('[data-close]').onclick = () => d.close(); }
   d.showModal(); await renderVersions();
@@ -15472,7 +15476,6 @@ function sameDoc(a, b) { return a && b && (a.docId && b.docId ? a.docId === b.do
   } catch (e) { console.warn(e); }
   try { if (store.isDrive()) { NC.gdrive.preload(); NC.gdrive.setAsk(gdAskLogin); NC.gdrive.autoStart().then(ok => { if (ok) gdChip(); }).catch(() => {}); } } catch (e) {}  /* 12/3: 열 때 구글 허락이 끝났으면 바로 로그인 */
   updateSaveBadge(); updateToolbarState();
-  store.state.noCloud = d => vLocal(d);  /* storage.js: 영상 문서는 동기화 위치에 쓰지 않음 */
   NC.live.attach({ local: d => vLocal(d), canSave: () => !!(store.state.handle && !store.state.needPerm), doc: () => doc, state: () => ({ cur, sel, drag: !!drag, dragKind: drag && drag.kind, editing: !!editing || !!$('#cellEd') }), afterRemote: liveAfterRemote, saveSoon: () => { if (store.state.dirty) markDirty(); }, openSettings: openSaveDialog, toast });
   document.fonts && document.fonts.ready.then(() => { fitCache.clear(); renderAll(); });
   /* 11/26 자료실 조: 글꼴이 늦게 도착하면 대체 글꼴 폭으로 맞춘 글이 넘쳤음(「축하합니/다」) — 글꼴이 새로 도착할 때마다 다시 맞춤 */

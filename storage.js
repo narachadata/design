@@ -143,6 +143,7 @@ NC.store = (function () {
   async function snapDir(docId, create) { if (!state.dir || !(await folderReady())) return null; const h = await state.dir.getDirectoryHandle(SNAP_DIR, { create: !!create }); return h.getDirectoryHandle(docId, { create: !!create }); }
   const clean = v => String(v || '').replace(/[\\/:*?"<>|_]/g, ' ').trim().slice(0, 40);
   async function snapshot(docId, text, memo) {
+    try { if (state.noCloud && noCloud(JSON.parse(text))) return false; } catch (e) {}  /* 12/23 영상 문서의 버전 기록은 어디서 부르든 동기화 폴더에 남기지 않음 */
     const d = await snapDir(docId, true); if (!d) return false;
     const t = new Date(), p2 = n => String(n).padStart(2, '0'); const stamp = `${t.getFullYear()}${p2(t.getMonth() + 1)}${p2(t.getDate())}-${p2(t.getHours())}${p2(t.getMinutes())}${p2(t.getSeconds())}`;
     // 그림(data URL)은 그림 폴더에 한 번만 두고, 버전 파일에는 그림 이름만 (사진 많은 캘린더도 드라이브를 덜 차지)
