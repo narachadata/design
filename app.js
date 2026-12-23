@@ -132,13 +132,28 @@ const TAB_KEY = 'naracal-tabdoc'; let tabMulti = false;
 function tabDocMark() { try { if (doc && doc.docId) sessionStorage.setItem(TAB_KEY, doc.docId); } catch (e) {} }
 async function slotSave() { if (!tabMulti || !doc || !doc.docId || freshDraft) return; try { await store.idbSet('doc@' + doc.docId, doc); let ix = (await store.idbGet('doc-slots')) || []; ix = [{ id: doc.docId, name: doc.name || '디자인', n: doc.pages.length, t: Date.now() }].concat(ix.filter(x => x && x.id && x.id !== doc.docId)); const drop = ix.slice(8); await store.idbSet('doc-slots', ix.slice(0, 8)); drop.forEach(x => store.idbDel('doc@' + x.id).catch(() => {})); } catch (e) { console.warn('탭 문서 칸 저장 실패', e); } }
 async function tabPick(saved) { let id = null; try { id = sessionStorage.getItem(TAB_KEY); } catch (e) {} if (!id || (saved && saved.docId === id)) return saved; try { const s2 = await store.idbGet('doc@' + id); if (s2 && s2.pages) return s2; } catch (e) {} return saved; }
+/* 12/23 비상 칸: 고친 직후(1초 안) 창을 닫거나 새로 고치면 브라우저 저장(IndexedDB — 나중에 끝나는 방식)이 다 되기 전에 끊겨 마지막 고친 것이 사라지던 것(18번 중 6번)
+   → 아직 저장이 안 끝난 채 닫히면 바로 끝나는 localStorage에 한 벌 적어 두고, 다음에 열 때 더 새 것이면 되살린 뒤 비움. 사진이 많아 안 들어가면 사진은 빼고 적음(사진은 브라우저 저장본의 것을 씀) */
+const LAST_KEY = 'naracal-lastsec'; let idbPend = false, idbSince = 0;
+const lastDrop = () => { try { localStorage.removeItem(LAST_KEY); } catch (e) {} };
+function lastKeep() {
+  if (!idbPend || freshDraft || !doc || !doc.pages) return; const o = { t: Date.now(), base: store.state.lastSaveId || '', doc };
+  try { localStorage.setItem(LAST_KEY, JSON.stringify(o)); } catch (e) { try { localStorage.setItem(LAST_KEY, JSON.stringify(Object.assign(o, { noA: Object.keys(doc.assets || {}), doc: Object.assign({}, doc, { assets: {} }) }))); } catch (er) { lastDrop(); } }
+}
+async function lastTake(dr) {
+  let q = null; try { q = JSON.parse(localStorage.getItem(LAST_KEY) || 'null'); } catch (e) {} if (!q || !q.doc || !q.doc.pages) { lastDrop(); return dr; } const d = q.doc, same = !!dr && dr.docId === d.docId;
+  if (q.noA) { if (q.noA.length && (!same || q.noA.some(k => !(dr.assets || {})[k]))) { lastDrop(); return dr; } d.assets = same ? dr.assets || {} : {}; }
+  if (dr && (dr.updatedAt || 0) >= (d.updatedAt || 0)) { if (!same) try { await stashPrev(d); } catch (e) {} lastDrop(); return dr; }
+  try { await store.idbSet('doc', d); await store.idbSet('docMeta', { dirty: true, docId: d.docId || '', base: q.base || '', t: q.t }); lastDrop(); } catch (e) {} return d;
+}
 // 창을 닫거나 새로 고칠 때: 미뤄 둔 미세 이동을 기록하고 브라우저 저장을 바로, 파일 저장이 남았으면 경고
-addEventListener('pagehide', () => { try { if (typeof nwfT !== 'undefined' && nwfT) nwfFlush(); } catch (e) {} try { flushNudge(); if (store.state.dirty) store.idbSet('doc', doc); if (tabMulti && doc.docId) store.idbSet('doc@' + doc.docId, doc); tabDocMark(); } catch (e) {} });
-addEventListener('beforeunload', e => { try { if (typeof nwfT !== 'undefined' && nwfT) nwfFlush(); } catch (er) {} try { flushNudge(); store.idbSet('doc', doc); if (tabMulti && doc.docId) store.idbSet('doc@' + doc.docId, doc); tabDocMark(); } catch (err) {} try { if (recState || (idbFailShown && !store.state.handle && !NC.live.deferSave())) { e.preventDefault(); e.returnValue = ''; } } catch (err) {} if (store.state.handle && store.state.dirty && !store.state.conflict && !NC.live.deferSave()) { saveFileNow(); e.preventDefault(); e.returnValue = ''; } });
+addEventListener('pagehide', () => { try { if (typeof nwfT !== 'undefined' && nwfT) nwfFlush(); } catch (e) {} try { flushNudge(); lastKeep(); if (store.state.dirty) store.idbSet('doc', doc); if (tabMulti && doc.docId) store.idbSet('doc@' + doc.docId, doc); tabDocMark(); } catch (e) {} });
+addEventListener('beforeunload', e => { try { if (typeof nwfT !== 'undefined' && nwfT) nwfFlush(); } catch (er) {} try { flushNudge(); lastKeep(); store.idbSet('doc', doc); if (tabMulti && doc.docId) store.idbSet('doc@' + doc.docId, doc); tabDocMark(); } catch (err) {} try { if (recState || (idbFailShown && !store.state.handle && !NC.live.deferSave())) { e.preventDefault(); e.returnValue = ''; } } catch (err) {} if (store.state.handle && store.state.dirty && !store.state.conflict && !NC.live.deferSave()) { saveFileNow(); e.preventDefault(); e.returnValue = ''; } });
 let bootBusy = false, idbTimer, fileTimer, freshDraft = false, idbFailShown = false; const liveAssetKeys = new Set(); // freshDraft: 처음 열 때 만든 초안을 아직 고치지 않음
 function markDirty() {
   freshDraft = false; doc.updatedAt = Date.now(); store.state.dirty = true; store.state.seq++;
-  clearTimeout(idbTimer); idbTimer = setTimeout(async () => { try { await store.idbSet('doc', doc); tabDocMark(); slotSave(); store.idbSet('docMeta', { dirty: !!store.state.dirty, docId: doc.docId || '', base: store.state.lastSaveId || '', t: Date.now() }).catch(() => {}); idbFailShown = false; if (!store.state.handle) setStatus('브라우저에 저장됨 ' + tnow()); } catch (e) { setStatus('브라우저 저장 실패'); if (!idbFailShown) { idbFailShown = true; toast(`브라우저 저장소에 저장하지 못했습니다(${e.name === 'QuotaExceededError' ? '저장 공간 부족' : e.message || e.name}). 저장 ▾ → 동기화 폴더에 저장하거나 내려받아 두세요`, true); } } }, 900);
+  if (!idbPend) { idbPend = true; idbSince = Date.now(); }
+  clearTimeout(idbTimer); idbTimer = setTimeout(async () => { idbSince = Date.now(); const sq = store.state.seq; try { await store.idbSet('doc', doc); if (store.state.seq === sq) { idbPend = false; lastDrop(); } tabDocMark(); slotSave(); store.idbSet('docMeta', { dirty: !!store.state.dirty, docId: doc.docId || '', base: store.state.lastSaveId || '', t: Date.now() }).catch(() => {}); idbFailShown = false; if (!store.state.handle) setStatus('브라우저에 저장됨 ' + tnow()); } catch (e) { setStatus('브라우저 저장 실패'); if (!idbFailShown) { idbFailShown = true; toast(`브라우저 저장소에 저장하지 못했습니다(${e.name === 'QuotaExceededError' ? '저장 공간 부족' : e.message || e.name}). 저장 ▾ → 동기화 폴더에 저장하거나 내려받아 두세요`, true); } } }, Date.now() - idbSince > 4000 ? 0 : 900);  /* 쉬지 않고 고쳐도 4초마다 한 번은 저장 */
   if (NC.live.deferSave() && store.state.handle && !store.state.needPerm && Object.keys(doc.assets || {}).some(k => !liveAssetKeys.has(k))) { clearTimeout(fileTimer); fileTimer = setTimeout(saveFileNow, 2500); } /* 실시간 중 이 PC가 넣은 사진은 실시간 통로로 가지 않으므로 이 PC가 직접 파일에 한 번 저장 */
   if (store.state.handle && !store.state.needPerm && !NC.live.deferSave()) { clearTimeout(fileTimer); fileTimer = setTimeout(saveFileNow, 1500); } // 파일 권한을 다시 받기 전에는 브라우저에만 저장. 실시간 연결 중엔 먼저 들어온 PC가 저장
   updateSaveBadge(); NC.live.changed();
@@ -5466,8 +5481,8 @@ function tpkSide(pg, side) {
 /* 12/23 두 화면이 같은 그림으로 굳던 것: 재생창도 같은 영상을 다른 시각으로 옮기는데, 그 「도착」을 우리 것으로 알고 엉뚱한 장을 그렸음
    → 신호를 믿지 않고 정말 그 시각에 멈춰 있는지 보고, 아니면 다시 옮김. stop(): 손을 뗐거나 더 새 자리가 생기면 그만 — 단 한 번은 옮겨 봄(빠르게 끌 때 반대쪽이 비지 않게) */
 async function tpkSeek(v, t, stop) {
-  const ok = () => !v.seeking && Math.abs(v.currentTime - t) <= 0.012, end = performance.now() + 5000;
-  for (let n = 0; !ok(); n++) { if ((n && stop()) || v.error || performance.now() > end) return false; await new Promise(res => { const f = () => { clearTimeout(z); v.removeEventListener('seeked', f); res(); }, z = setTimeout(f, 700); v.addEventListener('seeked', f); if (Math.abs(v.currentTime - t) > 0.012) v.currentTime = t; }); }
+  const at = () => Math.min(t, v.duration > 0 ? v.duration : t), ok = () => !v.seeking && Math.abs(v.currentTime - at()) <= 0.012, /* at: 실제 영상이 적힌 길이보다 짧으면 그 끝 */ end = performance.now() + 5000;
+  for (let n = 0; !ok(); n++) { if ((n && stop()) || v.error || performance.now() > end) return false; await new Promise(res => { const f = () => { clearTimeout(z); v.removeEventListener('seeked', f); res(); }, z = setTimeout(f, 700); v.addEventListener('seeked', f); v._sk = (v._sk || 0) + 1; /* 다듬는 중엔 이쪽이 우선 — 재생창(seekVideos)이 되돌리며 다투면 둘 다 검게 남음 */ if (Math.abs(v.currentTime - at()) > 0.012) v.currentTime = at(); }); }
   return true;
 }
 async function tpkDraw(c, q) {
@@ -15407,7 +15422,7 @@ function sameDoc(a, b) { return a && b && (a.docId && b.docId ? a.docId === b.do
   const bootOff = () => { clearTimeout(bootT); boot.remove(); }, bootT = setTimeout(bootOff, 10000);
   let loaded = false;
   /* 11/27 시작 중 덮임 ②: 10초 가림이 걷힌 뒤에도 되살리기가 안 끝난 PC — 그사이 다른 문서를 열었거나 새로 쓰기 시작했으면 지금 문서를 그대로 두고, 되살릴 문서는 「직전 문서」로 보관 (브라우저에만 있던 작업은 가장 먼저 읽어 둠 — 새로 쓴 글이 그 칸을 덮기 전에) */
-  const doc0 = doc; let drEarly = null; try { drEarly = await store.idbGet('doc'); } catch (e) {} bootBusy = true;
+  const doc0 = doc; let drEarly = null; try { drEarly = await store.idbGet('doc'); } catch (e) {} try { drEarly = await lastTake(drEarly); } catch (e) { console.warn('비상 칸 읽기 실패', e); } bootBusy = true;
   const late = () => doc !== doc0 || hist.length > 0;
   const bootYield = async (h0, ...cands) => { let kept = ''; for (const c of cands) { try { const k = await stashPrev(c); if (k && !kept) kept = k; } catch (e) { console.warn('직전 문서 보관 실패', e); } } if (h0 && store.state.handle === h0) { try { await store.disconnect(); } catch (e) {} updateSaveBadge(); } else if (store.state.handle && store.state.handle !== h0) { try { await store.readFile(); } catch (e) {} }  /* 11/30 저장 조: 늦게 끝난 지난 파일 읽기가 그사이 연 문서의 계보(기준판)를 덮던 것 → 지금 파일로 다시 맞춤 */ loaded = true; toast(kept ? `지난 문서 「${kept}」를 여는 데 오래 걸려 지금 문서를 그대로 두었습니다 — 지난 문서는 저장 ▾ → 직전 문서 되살리기에 있습니다` : '지난 문서를 여는 데 오래 걸려 지금 문서를 그대로 두었습니다 — 지난 문서는 내 드라이브에서 여세요'); };
   let h0 = null;
