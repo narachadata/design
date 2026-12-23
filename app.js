@@ -190,7 +190,7 @@ function confirmBtns(msg) {
   if (!/\[native code\]/.test(String(window.confirm))) return Promise.resolve(window.confirm(msg));
   const lines = String(msg).split('\n'), yes = (lines.find(l => /^확인: /.test(l)) || '확인: 예').slice(4), no = (lines.find(l => /^취소: /.test(l)) || '취소: 아니오').slice(4), body = lines.filter(l => !/^(확인|취소): /.test(l)).join('\n').trim();
   const part = t => { const k = t.indexOf(' — '); return k > 0 ? [t.slice(0, k), t.slice(k + 3)] : [t, '']; }, [y1, y2] = part(yes), [n1, n2] = part(no);
-  return new Promise(res => { const d = document.createElement('dialog'); d.className = 'nw-dlg askdlg'; d.innerHTML = `<div class="dbody" style="max-width:520px"><p style="white-space:pre-line;margin:0 0 14px">${esc(body)}</p><div style="display:flex;flex-direction:column;gap:8px"><button class="btn primary full" data-a="1" style="flex-direction:column;align-items:flex-start;text-align:left;padding:10px 14px"><b>${esc(y1)}</b>${y2 ? `<small style="opacity:.85;font-weight:400">${esc(y2)}</small>` : ''}</button><button class="btn full" data-a="0" style="flex-direction:column;align-items:flex-start;text-align:left;padding:10px 14px"><b>${esc(n1)}</b>${n2 ? `<small style="font-weight:400;color:var(--ui-muted)">${esc(n2)}</small>` : ''}</button></div></div>`;
+  return new Promise(res => { const d = document.createElement('dialog'); d.className = 'nw-dlg askdlg'; d.style.maxWidth = '520px'; d.innerHTML = `<div class="dbody" style="max-width:520px"><p style="white-space:pre-line;margin:0 0 14px">${esc(body)}</p><div style="display:flex;flex-direction:column;gap:8px"><button class="btn primary full" data-a="1" style="flex-direction:column;align-items:flex-start;text-align:left;padding:10px 14px"><b>${esc(y1)}</b>${y2 ? `<small style="color:inherit;opacity:.9;font-weight:400">${esc(y2)}</small>` : ''}</button><button class="btn full" data-a="0" style="flex-direction:column;align-items:flex-start;text-align:left;padding:10px 14px"><b>${esc(n1)}</b>${n2 ? `<small style="font-weight:400;color:var(--ui-muted)">${esc(n2)}</small>` : ''}</button></div></div>`;
     document.body.appendChild(d); d.addEventListener('cancel', e => e.preventDefault()); d.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; d.close(); d.remove(); res(b.dataset.a === '1'); }; d.showModal(); d.querySelector('[data-a="1"]').focus(); });
 }
 /* 11/26 팀장님 「같은 파일을 여러 곳에서 열면 충돌 사본이 자꾸 — 따로 저장한 게 아니면 같이 작업」: 두 판이 함께 가졌던 판(store.baseFor)을 찾으면
@@ -13063,7 +13063,7 @@ async function openMeasImport(again) {
 /* ======================= 출석부 (메일머지) — 2026-11-18 팀장님 요청 =======================
    이미 인쇄된 출석부 용지(가로 209 × 세로 150mm)의 위쪽 빈칸에 학생 정보를 찍음. 아래쪽 12달×31일 출석 칸은 건드리지 않음.
    자리(mm)는 팀장님 빈 틀·채운 예시 사진을 종이 가장자리로 원근을 펴서 잼(두 사진 차이 1mm 안): 밑줄 21.0·32.3·43.2·54.5mm, 칸 66~162mm, 이름 줄 170.5~200.5mm, 표 위 62mm
-   doc.att = { rows:[{name,st,bd,reg,addr,tel,days,school,guard,no,photo,join,b,off}], year, stMode:'join'(등록일, 기본)|'auto'|'old'|'year'|'none', fv:2, printFrame:false, showFrame:false, layout:{[칸]:{x,y,w,h,font,size,…}} }
+   doc.att = { rows:[{name,st,bd,reg,addr,tel,days,school,guard,no,photo,join,b,nim,off}], year, stMode:'join'(등록일, 기본)|'auto'|'old'|'year'|'none', fv:2, printFrame:false, showFrame:false, layout:{[칸]:{x,y,w,h,font,size,…}} }
    만든 쪽은 pg.att={i}. 틀은 attFrameSVG()로 그린 벡터 틀(type 'path' + attSvg, 11/19 — 예전 사진 틀 naracha-att-frame.jpg는 참고용으로만 남김)이고 certFrame+attFrame 표시 — 출력 창의 틀 켜기·끄기(elVisOv)를 상장과 함께 씀
    자료: 관리프로그램 명단(store=att의 roster.list·퇴관 quitMapAtt·휴관 closedMapAtt·시간표 weeks)과 사진(이 PC IndexedDB naracha-media/kv/photo → 없으면 서버 store=photo)을 읽기만 함 — 관리 앱 작업방 확인(2026-11-18) */
 const ATT_W = 209, ATT_H = 150, ATT_FRAME = 'assets/att/naracha-att-frame.jpg';
@@ -13091,6 +13091,9 @@ function attState() {
   if (A.fv === 7) { A.fv = 8; (doc.pages || []).forEach(p => { if (p.els.some(e => e.attSvg)) p.els = p.els.flatMap(e => e.attSvg ? attFrameEls(A, 'front') : [e]); }); }  /* 한 장 그림 틀 → 고칠 수 있는 요소 틀 (11/24) */
   return A;
 }
+/* 성인부는 이름 뒤에 「님」 (12/23 팀장님) — 반 이름에 「성인」이 있으면 저절로(관리프로그램과 같은 기준: 5성인1·6성인2), 명단 표의 「님」 체크(r.nim)로 사람마다 바꿈. 명단·쪽 이름표·찾기는 원래 이름 그대로, 찍는 글자에만 */
+const attNimOn = r => r && r.nim != null ? !!r.nim : /성인/.test(String((r && r.b) || ''));
+const attPrintName = r => { const n = String((r && r.name) || '').trim(); return n && attNimOn(r) && !/님$/.test(n) ? n + '님' : n; };
 const attRowsOn = () => attState().rows.filter(r => String(r.name || '').trim() && !r.off);
 let attPrev = 0;
 /* 연도 칸: 자동이면 이번 달(오늘이 든 달) 등록생은 '신규', 아니면 '기등록' (11/18 팀장님 "신규는 이번달 등록생") */
@@ -13162,7 +13165,7 @@ function attRowFrom(s, A, daysOf, busSet) {
 function attEls(r) {
   const A = attState(), out = [];
   ATT_F.forEach(([key, label, x, line, w, align, size, weight, color]) => {
-    const text = String(r[key] == null ? '' : r[key]).trim(); if (!text) return; const two = key === 'addr', h = two ? 6.4 : r1(size * 0.3528 * 1.3 + 0.6), L = A.layout[key] || {};  /* 주소는 두 줄까지(긴 주소가 4pt로 작아지지 않게) (11/24 검토) */
+    const text = key === 'name' ? attPrintName(r) : String(r[key] == null ? '' : r[key]).trim(); if (!text) return; const two = key === 'addr', h = two ? 6.4 : r1(size * 0.3528 * 1.3 + 0.6), L = A.layout[key] || {};  /* 주소는 두 줄까지(긴 주소가 4pt로 작아지지 않게) (11/24 검토) */
     const el = Object.assign({}, TEXT_DEF, { id: uid(), text, font: 'Nanum Myeongjo', size, weight, italic: false, color: color || '#1a1a1a', align, lh: 1.2, ls: 0, name: '출석부 · ' + label, attKey: key, x, y: r1(line - 1 - h), w, h, sizing: 'fixed', fitText: true, valign: 'bottom' }, two ? { lh: 1.12 } : {}, L);
     el.fitMax = Number(L.fitMax) || el.size; out.push(el);
   });
@@ -13311,7 +13314,7 @@ const attFrameEl = A => ({ type: 'path', attSvg: 1, pts: [], id: uid(), x: 0, y:
 function attPage(r, i) { const A = attState(); return { id: uid(), bg: '#ffffff', els: attFrameEls(A, 'front').concat(attEls(r)), label: `출석부 ${i + 1} · ${r.name || ''}`, att: { i } }; }
 /* 뒷면(승급현황표 · 상담일지 · 체격체력) — 이름만 찍음 */
 function attBackPage(r, i) { const A = attState(), L = A.layout.bname || {}, nm = String((r && r.name) || '').trim();
-  const els = attFrameEls(A, 'back'); if (nm) els.push(Object.assign({}, TEXT_DEF, { id: uid(), text: nm, font: 'Nanum Myeongjo', size: 15, weight: 800, italic: false, color: '#1a1a1a', align: 'left', lh: 1.2, ls: 0, name: '출석부 뒷면 · 이름', attKey: 'bname', x: 55, y: 6.9, w: 44, h: 6, sizing: 'fixed', fitText: true, valign: 'middle' }, L));
+  const els = attFrameEls(A, 'back'); if (nm) els.push(Object.assign({}, TEXT_DEF, { id: uid(), text: attPrintName(r), font: 'Nanum Myeongjo', size: 15, weight: 800, italic: false, color: '#1a1a1a', align: 'left', lh: 1.2, ls: 0, name: '출석부 뒷면 · 이름', attKey: 'bname', x: 55, y: 6.9, w: 44, h: 6, sizing: 'fixed', fitText: true, valign: 'middle' }, L));
   return { id: uid(), bg: '#ffffff', els, label: `출석부 ${i + 1} 뒷면 · ${nm}`, att: { i, side: 'back', empty: !r } }; }
 const attPagesFor = (r, i) => attState().back ? [attPage(r, i), attBackPage(r, i)] : [attPage(r, i)];
 const attPer = () => attState().back ? 2 : 1;
@@ -13461,13 +13464,13 @@ function renderAttSide(body) {
   <div class="row" style="gap:6px;align-items:flex-end;flex-wrap:wrap"><label class="f" style="margin:0;width:6.5em"><span>출석부 연도</span><input type="number" min="2000" max="2100" data-aset="year" value="${Number(A.year)}"></label>
     <label class="f" style="margin:0;flex:1;min-width:12em"><span>'연도' 칸에 넣을 글</span><select data-aset="stMode">${[['join', '등록일'], ['auto', '자동: 신규 / 기등록'], ['old', '모두 기등록'], ['year', `연도 숫자 (${Number(A.year)})`], ['none', '비움']].map(([k, t]) => `<option value="${k}" ${A.stMode === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
   ${A.stMode === 'join' ? `<p class="hint" style="margin:4px 0 0">관리프로그램의 등록일(예: 2026-11-03). 등록일이 없는 사람은 비어 있으니 칸을 직접 채우세요.</p>` : ''}${A.stMode === 'auto' ? `<p class="hint" style="margin:4px 0 0">자동: 이번 달(${new Date().getMonth() + 1}월)에 등록한 사람은 「신규」, 그 전에 등록한 사람은 「기등록」. 칸을 직접 고쳐도 됩니다.</p>` : ''}
-  <div class="ctable-wrap" style="margin-top:6px"><table class="ctable"><tr><th title="출력">✓</th><th>#</th>${cols.map(([, l]) => `<th>${esc(l)}</th>`).join('')}<th title="차량 이용 — 이름 오른쪽에 차 표시">🚌</th><th title="관리프로그램 사진">📷</th><th></th></tr>
-  ${rows.map((r, i) => `<tr class="${i === attPrev ? 'cur' : ''} ${r.off ? 'off' : ''}"><td><input type="checkbox" data-aon="${i}" ${r.off ? '' : 'checked'} title="체크를 풀면 출력에서 빠짐"></td><td class="ci" data-apick="${i}" title="미리 보기">${i + 1}</td>${cols.map(([k]) => `<td><input data-ar="${i}" data-ak="${k}" value="${esc(r[k] || '')}" style="min-width:${W[k]}em"></td>`).join('')}<td><input type="checkbox" data-abus="${i}" ${r.bus ? 'checked' : ''} title="차량 이용 (관리프로그램 차량 노선에서 자동)"></td><td>${r.photo ? `<button class="x" data-aphdel="${i}" title="사진 빼기">📷</button>` : `<button class="x" data-aphadd="${i}" title="사진 넣기 (그림 파일)">＋</button>`}</td><td><button class="x" data-adel="${i}" title="이 줄 지우기">×</button></td></tr>`).join('')}</table></div>
+  <div class="ctable-wrap" style="margin-top:6px"><table class="ctable"><tr><th title="출력">✓</th><th>#</th>${cols.map(([k, l]) => `<th>${esc(l)}</th>${k === 'name' ? '<th title="이름 뒤에 「님」 — 성인부는 저절로 켜짐">님</th>' : ''}`).join('')}<th title="차량 이용 — 이름 오른쪽에 차 표시">🚌</th><th title="관리프로그램 사진">📷</th><th></th></tr>
+  ${rows.map((r, i) => `<tr class="${i === attPrev ? 'cur' : ''} ${r.off ? 'off' : ''}"><td><input type="checkbox" data-aon="${i}" ${r.off ? '' : 'checked'} title="체크를 풀면 출력에서 빠짐"></td><td class="ci" data-apick="${i}" title="미리 보기">${i + 1}</td>${cols.map(([k]) => `<td><input data-ar="${i}" data-ak="${k}" value="${esc(r[k] || '')}" style="min-width:${W[k]}em"></td>${k === 'name' ? `<td><input type="checkbox" data-ahon="${i}" ${attNimOn(r) ? 'checked' : ''} title="출석부에 이름 뒤 「님」을 붙임 (성인부는 저절로 켜짐)"></td>` : ''}`).join('')}<td><input type="checkbox" data-abus="${i}" ${r.bus ? 'checked' : ''} title="차량 이용 (관리프로그램 차량 노선에서 자동)"></td><td>${r.photo ? `<button class="x" data-aphdel="${i}" title="사진 빼기">📷</button>` : `<button class="x" data-aphadd="${i}" title="사진 넣기 (그림 파일)">＋</button>`}</td><td><button class="x" data-adel="${i}" title="이 줄 지우기">×</button></td></tr>`).join('')}</table></div>
   <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm" data-ax="add">+ 한 명 (손으로)</button>${rows.length ? '<button class="btn sm" data-ax="allon">모두 체크</button><button class="btn sm" data-ax="alloff">모두 해제</button><button class="btn sm" data-ax="clear">명단 비우기</button>' : ''}</div>
   <h3>③ 출력</h3>
   <button class="btn primary full" data-ax="printnow" ${nOn ? '' : 'disabled'} title="출석부는 왼쪽 값대로 이미 오른쪽에 만들어져 있습니다 — 출력 창으로 바로">🖨 출석부 출력하기 (${nOn}장)</button>
   <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn sm" data-ax="pdf" ${made ? '' : 'disabled'}>PDF로 저장</button><button class="btn sm" data-ax="layout" ${page() && page().att ? '' : 'disabled'} title="지금 출석부 쪽에서 글 상자·사진을 옮기거나 글꼴·크기를 바꾼 뒤 누르면, 모든 출석부에 같은 배치로">이 쪽 배치를 모든 출석부에</button>${Object.keys(A.layout).length ? '<button class="btn sm" data-ax="layoutreset">배치 처음대로</button>' : ''}</div>
-  <p class="hint" style="margin-bottom:2px">🖨 A4 세로 맨 위 · 실제 크기 · 용지를 위쪽부터</p><details class="bk-more"><summary>ⓘ 자세히</summary><div>출석부는 왼쪽에서 고르는 대로 오른쪽에 바로 만들어집니다. 출력 창은 <b>A4 세로 맨 위·실제 크기</b>(엡손에 맞춘 기본 자리)로 열리니, 출석부 용지를 A4처럼 위쪽부터 넣으세요. 어긋나면 출력 창의 <b>위치 보정</b>(가로·세로 mm) — 이 PC가 출석부용으로 따로 기억합니다. 이름이 길면 글자가 저절로 줄어듭니다.</div></details></div>`;
+  <p class="hint" style="margin-bottom:2px">🖨 A4 세로 맨 위 · 실제 크기 · 용지를 위쪽부터</p><details class="bk-more"><summary>ⓘ 자세히</summary><div>출석부는 왼쪽에서 고르는 대로 오른쪽에 바로 만들어집니다. 출력 창은 <b>A4 세로 맨 위·실제 크기</b>로 열리니, 출석부 용지를 A4처럼 위쪽부터 넣으세요. 어긋나면 출력 창의 <b>위치 보정</b>(세로 -3 = 3mm 위로) — 이 PC가 출석부용으로 따로 기억합니다. 이름이 길면 글자가 저절로 줄어듭니다.</div></details></div>`;
   const pv = $('#aprev'); if (pv) { const r = rows[attPrev] || {}, tmp = attPage(r, attPrev), bw = pv.clientWidth || 260, kk = bw / (doc.w * MM); pv.style.height = doc.h * MM * kk + 'px'; tmp.els.forEach(e => { if (e.attFrame) { e.hidden = false; if (!A.printFrame) e.opacity = 0.45; } });
     const draw = () => { pv.innerHTML = `<div style="transform:scale(${kk});transform-origin:0 0;position:absolute;left:0;top:0">${tmpSheet(ATT_W, ATT_H, tmp.els, '#ffffff')}</div>`; prevFitWatch(pv, ATT_W, ATT_H); }; draw(); fitTextOffscreen(tmp.els).then(() => { if (document.body.contains(pv)) draw(); }); }
 }
@@ -13477,6 +13480,7 @@ function renderAttSide(body) {
   document.addEventListener('input', e => { if (!on() || !sb().contains(e.target)) return; const t = e.target, A = attState(); if (t.dataset.ar != null) { const i = Number(t.dataset.ar); A.rows[i] = A.rows[i] || {}; A.rows[i][t.dataset.ak] = t.value; attPrev = i; soon(); } });
   document.addEventListener('change', e => { if (!on() || !sb().contains(e.target)) return; const t = e.target, A = attState();
     if (t.dataset.aon != null) { const r = A.rows[Number(t.dataset.aon)]; if (r) { r.off = !t.checked; attPrev = Number(t.dataset.aon); markDirty(); renderSide(); } return; }
+    if (t.dataset.ahon != null) { const r = A.rows[Number(t.dataset.ahon)]; if (r) { r.nim = t.checked; attPrev = Number(t.dataset.ahon); markDirty(); renderSide(); } return; }  /* 이름 뒤 「님」 손으로 */
     if (t.dataset.abus != null) { const r = A.rows[Number(t.dataset.abus)]; if (r) { r.bus = t.checked; attPrev = Number(t.dataset.abus); markDirty(); renderSide(); } return; }  /* 차량 이용 손으로 */
     if (t.dataset.aset === 'year') { A.year = Number(t.value) || attDefYear(); A.rows.forEach(r => { if (r.src) r.st = attStatus(r.join, A); }); markDirty(); renderSide(); return; }
     if (t.dataset.aset === 'stMode') { A.stMode = t.value; A.rows.forEach(r => { if (r.src) r.st = attStatus(r.join, A); }); markDirty(); renderSide(); toast('관리프로그램에서 가져온 사람의 연도 칸을 새로 채웠습니다'); return; }
@@ -13524,9 +13528,9 @@ function prUse(cert) {
   const keep = { pages: prState.pages, range: prState.range, pick: prState.pick }; let o = prLoad(k);
   /* 출석부 (11/19 팀장님: 프린터 창 용지는 A4 그대로, 출석부 용지(폭 209 ≈ A4 폭)를 A4처럼 넣음 — 209×150 가로 쪽을 보내면 맥이 A4 세로에 맞춰 90° 돌려 찍었음):
      A4 세로 쪽 맨 위에 실제 크기 100%로(워드 메일머지와 같게) · 여백 0 · 돌리지 않음. 예전 설정(판 없음)은 한 번 이 값으로 */
-  const ATT_PR = { paper: 'A4', orient: 'p', fit: 'actual', margin: 0, mt: 0, mb: 0, ml: 0, mr: 0, ax: 0.5, ay: 0, dx: 0, dy: 0, feed: 'none', nup: 1, attV: 7 };  /* 팀장님 엡손으로 맞춘 '위 5mm'는 ATT_BASE_Y로 자리에 넣어 두고, 칸 숫자는 모두 0에서 시작 (11/19 "그 위치 그냥 두고 0으로") */  /* 위 여백 5mm: 팀장님 엡손 실제 출력으로 맞춘 자리(11/19 "5mm 위 여백을 주니 맞았어") */  /* dy: 11/19 +5mm 해 보니 너무 아래 → 팀장님 "5mm 다시 올려" → 0 */
+  const ATT_PR = { paper: 'A4', orient: 'p', fit: 'actual', margin: 0, mt: 0, mb: 0, ml: 0, mr: 0, ax: 0.5, ay: 0, dx: 0, dy: 0, feed: 'none', nup: 1, attV: 7 };  /* 자리 = A4 맨 위(0mm). 11/19에는 엡손에 맞춰 5mm를 저절로 더했으나, 12/23 팀장님 실제 출력이 5mm 아래로 나와 뺌 — 저장된 여백·위치 보정은 그대로 두므로 누구든 전보다 정확히 5mm 위에 찍힘. 어긋나면 출력 창 「위치 보정 세로」 */
   if (cert === 'att' && (!o || (o.attV || 0) < 2)) o = Object.assign({}, o || {}, ATT_PR);
-  else if (cert === 'att' && (o.attV || 0) < 7) o = Object.assign({}, o, { margin: 0, mt: 0, mb: 0, ml: 0, mr: 0, dx: 0, dy: 0, attV: 7 });  /* 11/19 팀장님: 손으로 넣었던 위 여백 5mm가 기본 자리 5mm와 겹쳐 10mm로 찍힘 → 칸은 모두 0, 자리는 기본(ATT_BASE_Y 5mm)만 */  /* 기본 자리 = 위 여백 5mm·세로 보정 0 (예전 판에서 오면 이 값으로) */
+  else if (cert === 'att' && (o.attV || 0) < 7) o = Object.assign({}, o, { margin: 0, mt: 0, mb: 0, ml: 0, mr: 0, dx: 0, dy: 0, attV: 7 });  /* 11/19 팀장님: 손으로 넣었던 위 여백 5mm가 기본 자리 5mm와 겹쳐 10mm로 찍힘 → 칸은 모두 0, 자리는 기본만 */
   else if (!o && (cert === 'cal' || cert === 'book')) { const g = prLoad('naracal-print') || {}, m = Number(g.margin); o = Object.assign({}, g, isNaN(m) ? {} : { mt: m, mb: m, ml: m, mr: m }, { mgLink: true, nup: cert === 'book' ? 1 : g.nup }); }  /* 처음: 일반 설정에서 시작하되 네 쪽 여백은 같게 */
   else if (!o && cert) { const g = prLoad('naracal-print') || {}; o = (Number(g.dx) || Number(g.dy)) ? g : { fit: 'actual', margin: 0, mt: 0, mb: 0, ml: 0, mr: 0 }; }  /* 처음: 예전에 맞춰 둔 위치 보정이 있으면 그대로 이어받음, 없으면 실제 크기 */
   prKey = k; prState = Object.assign({}, PR_DEF, o || {}, keep);
@@ -13551,14 +13555,12 @@ function prPages0() {
 /* 여백 (워드 '페이지 설정 → 여백'처럼 위·아래·왼쪽·오른쪽 mm) — 예전 한 값(margin)만 있던 설정은 네 쪽에 같게 */
 function prMg(S) { const m0 = Math.max(0, Number(S.margin) || 0), v = k => { const n = Number(S[k]); return S[k] == null || S[k] === '' || isNaN(n) ? m0 : Math.max(0, Math.min(100, n)); }; return { t: v('mt'), b: v('mb'), l: v('ml'), r: v('mr') }; }
 function prSetMg(S, t, b, l, r) { Object.assign(S, { mt: t, mb: b == null ? t : b, ml: l == null ? t : l, mr: r == null ? (l == null ? t : l) : r }); S.margin = Math.min(S.mt, S.mb, S.ml, S.mr); }
-const ATT_BASE_Y = 5;  /* 출석부 용지를 A4처럼 넣을 때 맞는 자리 (11/19 팀장님 엡손: 위 5mm) — 출력 창 여백·위치 보정은 0에서 시작 */
 function prLayout() {
   const S = prState; let [pw, ph] = S.paper === 'doc' ? [doc.w, doc.h] : (PR_PAPERS[S.paper] || PR_PAPERS.A4);
   const land = S.orient === 'l' || (S.orient === 'auto' && doc.w > doc.h); if (land !== pw > ph) [pw, ph] = [ph, pw];
   const M = prMg(S), m = Math.min(M.t, M.b, M.l, M.r), bw = Math.max(1, pw - M.l - M.r), bh = Math.max(1, ph - M.t - M.b);
   const k = S.fit === 'actual' ? 1 : S.fit === 'custom' ? Math.max(0.05, (Number(S.pct) || 100) / 100) : Math.min(bw / doc.w, bh / doc.h);
-  const baseY = prKey === 'naracal-print-att' && (Number(S.nup) || 1) === 1 && S.paper === 'A4' ? ATT_BASE_Y : 0;  /* 출석부 기본 자리: A4 맨 위에서 5mm 아래 (엡손 실제 출력으로 맞춤) */
-  const w = doc.w * k, h = doc.h * k, x = M.l + (bw - w) * S.ax + (Number(S.dx) || 0), y = M.t + (bh - h) * S.ay + (Number(S.dy) || 0) + baseY;
+  const w = doc.w * k, h = doc.h * k, x = M.l + (bw - w) * S.ax + (Number(S.dx) || 0), y = M.t + (bh - h) * S.ay + (Number(S.dy) || 0);
   const over = x < -0.1 || y < -0.1 || x + w > pw + 0.1 || y + h > ph + 0.1; let note = over ? '종이 밖으로 나갑니다' : '';
   /* 상장: 틀을 빼고 찍으면(틀이 인쇄된 상장 용지) 글자만 종이 안에 있으면 됨. 틀까지 찍는데 위치 보정 때문이면 그렇게 알려 줌 */
   const cp = doc.pages.find(p => p.cert); if (over && cp) { const els = cp.els.filter(e => !e.certFrame && !e.hidden && e.type !== 'image' || (e.type === 'image' && !e.certFrame && !e.hidden)); if (els.length) { const bx0 = Math.min(...els.map(e => e.x)), by0 = Math.min(...els.map(e => e.y)), bx1 = Math.max(...els.map(e => e.x + e.w)), by1 = Math.max(...els.map(e => e.y + e.h)), cOver = x + bx0 * k < -0.1 || y + by0 * k < -0.1 || x + bx1 * k > pw + 0.1 || y + by1 * k > ph + 0.1;
@@ -13656,7 +13658,8 @@ function openPrint(pre) {
       <div class="prpv">${pvHTML_}</div>
       <div class="prset"><div class="prcolA">
         <div class="prrange"><div class="prr-h">인쇄 범위</div><div class="prr-opts">${(() => { const cnt = m => { const sv = S.pages; S.pages = m; let n = 0; try { n = prPages().length; } finally { S.pages = sv; } return n; };
-            return [['all', '모두'], ['cur', '현재 쪽'], ['to', '현재까지'], ['from', '현재부터'], ['pick', '일부분'], ...(hasCert && doc.pages.some(p => p.els.length && !p.cert && !p.certTpl) ? [['cert', '상장 쪽만']] : []), ...(hasAtt && doc.pages.some(p => p.els.length && !p.att) ? [['att', '출석부 쪽만']] : [])].map(([a, t]) => `<label class="prr ${S.pages === a ? 'on' : ''}"><input type="radio" name="prPgR" value="${a}" ${S.pages === a ? 'checked' : ''}> ${t} <small>${a === 'pick' && S.pages !== 'pick' ? '' : cnt(a) + '쪽'}</small></label>`).join(''); })()}</div>
+            const L = [['all', '모두'], ['cur', '현재 쪽'], ['to', '현재까지'], ['from', '현재부터'], ['pick', '일부분'], ...(hasCert && doc.pages.some(p => p.els.length && !p.cert && !p.certTpl) ? [['cert', '상장 쪽만']] : []), ...(hasAtt && doc.pages.some(p => p.els.length && !p.att) ? [['att', '출석부 쪽만']] : [])], now = L.some(x => x[0] === S.pages) ? S.pages : S.pages === 'att' || S.pages === 'cert' ? 'all' : S.pages;  /* 출석부·상장만 든 문서면 「출석부 쪽만」이 목록에 없어 아무것도 안 골라져 보였음 (12/23) */
+            return L.map(([a, t]) => `<label class="prr ${now === a ? 'on' : ''}"><input type="radio" name="prPgR" value="${a}" ${now === a ? 'checked' : ''}> ${t} <small>${a === 'pick' && S.pages !== 'pick' ? '' : cnt(a) + '쪽'}</small></label>`).join(''); })()}</div>
           ${S.pages === 'cur' || S.pages === 'to' || S.pages === 'from' ? `<div class="prr-at"><span>현재 쪽</span><button type="button" class="btn sm icon" data-prat="-1" title="앞 쪽">‹</button><input type="number" id="prAt" min="${pgOff()}" max="${pgNo(doc.pages.length - 1)}" value="${pgNo(prAt())}" style="width:60px"><button type="button" class="btn sm icon" data-prat="1" title="다음 쪽">›</button><small class="hint" style="margin:0">${esc(((doc.pages[prAt()] || {}).label) || '')} · ${S.pages === 'cur' ? '이 쪽만' : S.pages === 'to' ? `처음~${pgNo(prAt())}쪽` : `${pgNo(prAt())}쪽~끝`}</small></div>` : ''}</div>
         <div class="grid2">
         </div>${mmActive() ? mmPrBlock(S, list) : ''}<div class="prrow"><span>용지</span>${seg('paper', [['A4', 'A4', 'A4 (210×297mm) — 보통 종이', paperIc(21, 29.7)], ['A3', 'A3', 'A3 (297×420mm) — A4 두 배', paperIc(29.7, 42)], ['B5', 'B5', 'B5 (182×257mm)', paperIc(18.2, 25.7)], ['Letter', 'Letter', 'Letter (216×279mm)', paperIc(21.6, 27.9)], ['doc', '문서 크기', `문서 크기 (${Math.round(doc.w)}×${Math.round(doc.h)}mm)`, paperIc(doc.w, doc.h)]])}</div>
