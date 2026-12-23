@@ -372,7 +372,7 @@ NC.video = (function () {
   function voiceX(list, x, el) {
     const o = { head: 0, tail: 0, fin: 0.01, fout: 0.01 }; if (!x.xo || el.loop) return o;
     const k = list.indexOf(x), p = list[k - 1], hi = p ? p.xt / 2 : 0, ho = k < list.length - 1 ? x.xt / 2 : 0, d0 = has(el.anim) ? Number(el.anim.d || 0) : 0, tin = Number(el.tin || 0), tout = Number(el.tout || el.dur || 0), sp = Math.max(0.1, Number(el.speed || 1));
-    if (hi && d0 < 0.02) { o.head = Math.min(hi, tin / sp); o.fin = Math.max(0.01, o.head + hi); }
+    if (hi && d0 < 0.02) { o.head = Math.max(0, Math.min(hi, tin / sp)); o.fin = Math.max(0.01, o.head + hi); }
     if (ho && (tout - tin) / sp >= x.dur - d0 - 0.05) { o.tail = Math.max(0, Math.min(ho, (Number(el.dur || tout) - tin) / sp - (x.dur - d0))); o.fout = Math.max(0.01, ho + o.tail); }
     return o;
   }
