@@ -2113,8 +2113,9 @@ function nwfDeep(b, m, t) {
 }
 function nwfAlbums(B, M, T) {
   const J = nwfStable; B = B || []; M = M || []; T = T || []; if (J(M) === J(B)) return T; if (J(T) === J(B) || J(M) === J(T)) return M;
-  const key = a => String((a && a.title) || '').trim(), bk = new Set(B.map(key)), tk = new Set(T.map(key)), out = T.map(a => { const k = key(a), bm = B.find(x => key(x) === k), mm = M.find(x => key(x) === k); return mm && bm ? nwfDeep(bm, mm, a) : a; });
-  M.forEach(a => { const k = key(a); if (!bk.has(k) && !tk.has(k)) out.push(a); });   /* 이 PC가 새로 더한 사진첩 */
+  const key = a => String((a && a.title) || '').trim(), bk = new Set(B.map(key)), tk = new Set(T.map(key)), out = [];
+  T.forEach(a => { const k = key(a), bm = B.find(x => key(x) === k), mm = M.find(x => key(x) === k); if (bm && !mm && J(a) === J(bm)) return; out.push(mm && bm ? nwfDeep(bm, mm, a) : a); });   /* 12/26 팀장님(지운 사진첩이 되살아남): 이 PC에서 지운 사진첩은 다른 PC가 손대지 않았으면 빼고 합침 — 다른 PC가 사진·글을 고쳤으면 남김(데이터 보호) */
+  M.forEach(a => { const k = key(a), bm = B.find(x => key(x) === k); if (!bk.has(k) && !tk.has(k)) out.push(a); else if (bm && !tk.has(k) && J(a) !== J(bm)) out.push(a); });   /* 이 PC가 새로 더한 사진첩 · 다른 PC가 지웠어도 이 PC가 고친 사진첩은 남김 */
   return out;
 }
 function nwfMerge3(B, M, T) {
