@@ -1,5 +1,6 @@
 // [나라차 수련생관리 R4.505 연동] 인성덕목 2년 계획(극기·홍익) — 메인 프로그램(narachadata/naracha index.html) VIRTUE24의 캘린더 문구와 같은 내용.
 // 짝수 해 = 2년차 홍익(2026 캘린더 원문), 홀수 해 = 1년차 극기(2027용 — 학부모·수련생이 함께 보는 문체). 2026-10-27 관장님 확정.
+// [2027-01-01 · 관리앱 R4.943] 인성덕목 24개월 수정안(수신제도 후학회 · 관장님 지시서): 극기 1월 자중자애·9월 절제(과유불급)·11월 끈기(적수천석), 홍익 7월 불념구악·10월 신뢰·12월 봉사 — 24개월 모두 다른 덕목.
 window.NARACAL_VPLAN = {
  "극기": [
   {
@@ -10,9 +11,9 @@ window.NARACAL_VPLAN = {
     "아침마다 거울을 보며 \"나는 소중한 사람\"이라고 말해 보기.",
     "나의 장점 세 가지를 적어 잘 보이는 곳에 붙여 두기."
    ],
-   "idiom": "애기애타",
-   "hanja": "愛己愛他",
-   "meaning": "자신을 진심으로 아끼는 사람이 남도 사랑하고 이롭게 할 수 있습니다."
+   "idiom": "자중자애",
+   "hanja": "自重自愛",
+   "meaning": "스스로를 귀하게 여기고 아끼는 데서 성장이 시작됩니다."
   },
   {
    "virtue": "주도성",
@@ -99,16 +100,16 @@ window.NARACAL_VPLAN = {
    "meaning": "자신을 이기는 사람이 진정으로 강한 사람입니다."
   },
   {
-   "virtue": "정의",
-   "en": "JUSTICE",
-   "quote": "\"행동하기 전에\n그것이 옳은지 먼저 생각하는 것,\n정의는 거기서 시작됩니다.\"",
+   "virtue": "절제",
+   "en": "MODERATION",
+   "quote": "\"지나친 것은 모자란 것과 같아요.\n알맞게 멈출 줄 아는 사람이\n진짜 강한 사람입니다.\"",
    "practice": [
-    "어려움에 처한 친구의 편이 되어 도와주기.",
-    "규칙을 어겼을 때는 핑계 대지 않고 솔직하게 인정하기."
+    "간식·게임·영상은 정한 만큼만 하기.",
+    "배운 태권도 기술은 수련 시간에만 쓰고, 친구에게 함부로 쓰지 않기."
    ],
-   "idiom": "행즉사의",
-   "hanja": "行則思義",
-   "meaning": "행동할 때는 그것이 옳은지를 먼저 생각합니다."
+   "idiom": "과유불급",
+   "hanja": "過猶不及",
+   "meaning": "지나친 것은 미치지 못한 것과 같으니, 무엇이든 알맞게 합니다."
   },
   {
    "virtue": "정직",
@@ -123,16 +124,16 @@ window.NARACAL_VPLAN = {
    "meaning": "숨기거나 속이지 않으니 언제나 바르고 떳떳합니다."
   },
   {
-   "virtue": "봉사",
-   "en": "SERVICE",
-   "quote": "\"서로 사랑하고 서로 돕는 마음,\n작은 나눔이 모여\n세상을 이롭게 합니다.\"",
+   "virtue": "끈기",
+   "en": "PERSEVERANCE",
+   "quote": "\"물방울도 쉬지 않고 떨어지면\n단단한 돌을 뚫습니다.\n오늘의 작은 연습이 내일의 나를 만듭니다.\"",
    "practice": [
-    "도장이나 교실 청소에 먼저 나서서 참여하기.",
-    "도움이 필요한 친구나 이웃을 한 명 이상 도와주기."
+    "날마다 할 작은 연습 하나를 정해 한 달 동안 이어 가기.",
+    "잘 안 되는 동작은 잠깐 쉬었다가 다시 해 보기."
    ],
-   "idiom": "상애상조",
-   "hanja": "相愛相助",
-   "meaning": "서로 사랑하고 서로 도우며, 봉사는 여기서 시작됩니다."
+   "idiom": "적수천석",
+   "hanja": "滴水穿石",
+   "meaning": "작은 힘도 꾸준히 이어 가면 큰일을 이룰 수 있습니다."
   },
   {
    "virtue": "사랑",
@@ -228,9 +229,9 @@ window.NARACAL_VPLAN = {
     "속상한 일이 생기면 먼저 화내지말고, \"나는 ~해서 속상했어\" 하고 솔직하게 마음 표현하기.",
     "나에게 불쾌감을 준 사람의 좋은 점을 세가지 찾아보기."
    ],
-   "idiom": "서이해지",
-   "hanja": "恕而解之",
-   "meaning": "상대를 이해하고, 미움을 품지 않으며, 용서를 통해 마음의 매듭을 풀어야 합니다."
+   "idiom": "불념구악",
+   "hanja": "不念舊惡",
+   "meaning": "지난 잘못을 마음에 오래 담아 두지 않으면 원망이 적어집니다."
   },
   {
    "virtue": "우정",
@@ -257,16 +258,16 @@ window.NARACAL_VPLAN = {
    "meaning": "그릇된 것은 바름을 이기지 못합니다."
   },
   {
-   "virtue": "정직",
-   "en": "HONESTY",
-   "quote": "\"누가 지켜보지 않아도\n올바른 선택을 하는 것!\n그것이 참다운 '정직' 입니다.\"",
+   "virtue": "신뢰",
+   "en": "TRUST",
+   "quote": "\"작은 약속 하나를 지킬 때마다\n믿음이 한 칸씩 쌓입니다.\n믿음이 있어야 함께 설 수 있어요.\"",
    "practice": [
-    "실수나 잘못을 했을 때 숨기지 않고 바로 말하기.",
-    "학교 시험이나 퀴즈에서 컨닝하지 않고 내 실력으로 풀기."
+    "빌린 물건은 약속한 때에 돌려주기.",
+    "지킬 수 있는 약속만 하고, 못 지키게 되면 먼저 말하기."
    ],
    "idiom": "무신불립",
    "hanja": "無信不立",
-   "meaning": "참말로 쌓은 믿음이 있어야 사람은 바로 설 수 있습니다."
+   "meaning": "참말과 지킨 약속으로 쌓은 믿음이 있어야 사람은 바로 설 수 있습니다."
   },
   {
    "virtue": "공평",
@@ -281,12 +282,12 @@ window.NARACAL_VPLAN = {
    "meaning": "마음의 저울이 한쪽으로 치우치지 않아야 합니다."
   },
   {
-   "virtue": "협동",
-   "en": "COOPERATION",
-   "quote": "\"기합소리도 친구와 함께 외칠 때\n더 큰 힘을 만듭니다.\n힘찬 기합으로 더 행복한 수련시간!\"",
+   "virtue": "봉사",
+   "en": "SERVICE",
+   "quote": "\"한 사람이 한 숟가락씩 보태면\n누군가의 따뜻한 한 끼가 됩니다.\n작은 나눔이 세상을 이롭게 합니다.\"",
    "practice": [
-    "도장에서 힘든 수련이 있을 때, 서로 격려의 박수 쳐주기.",
-    "집에서 부모님과 함께 집안일을 분담해서 도와드리기."
+    "도장이나 교실 청소에 먼저 나서서 참여하기.",
+    "도움이 필요한 친구나 이웃을 한 명 이상 도와주기."
    ],
    "idiom": "십시일반",
    "hanja": "十匙一飯",
@@ -295,14 +296,19 @@ window.NARACAL_VPLAN = {
  ]
 };
 window.NARACAL_VTRACK = function (y) { return (Number(y) % 2 === 0) ? '홍익' : '극기'; };
+/* 2027-01-01: 극기 9월 절제(kg-09-moderation)·11월 끈기(kg-11-perseverance), 홍익 10월 신뢰(hi-10-trust) 그림을 새로 넣음 — 도장이 가진 라차 그림에 소품을 직접 그려 얹은 것. 홍익 12월 봉사는 십시일반 그림(hi-12-cooperation) 그대로 */
 /* 인성덕목 삽화 (달마다 1장) — 극기 = 팀장님이 만든 그림(assets/virtue, 2026-11), 홍익 = 2026 캘린더 그림(assets.js)
    달력의 그 달 삽화가 비었거나 '다른 해 덕목의 기본 그림'이면 그 해 덕목 그림으로 바꿔 넣음(직접 넣은 그림은 그대로) */
 window.NARACAL_VIRTUE_ART = {
-  '극기': ['self-respect', 'initiative', 'courage', 'passion', 'courtesy', 'gratitude', 'patience', 'self-control', 'justice', 'honesty', 'service', 'love'].map((k, i) => 'assets/virtue/kg-' + String(i + 1).padStart(2, '0') + '-' + k + '.webp'),
+  '극기': ['self-respect', 'initiative', 'courage', 'passion', 'courtesy', 'gratitude', 'patience', 'self-control', 'moderation', 'honesty', 'perseverance', 'love'].map((k, i) => 'assets/virtue/kg-' + String(i + 1).padStart(2, '0') + '-' + k + '.webp'),
   /* 홍익 = 11/20 팀장님이 제미나이로 만든 장면 그림 12장(배경 있는 정사각, 모서리 둥글게) — 예전 그림(asset:illu-…)은 legacy에 */
-  '홍익': ['pride', 'morality', 'consideration', 'responsibility', 'respect', 'humility', 'forgiveness', 'friendship', 'justice', 'honesty', 'fairness', 'cooperation'].map((k, i) => 'assets/virtue/hi-' + String(i + 1).padStart(2, '0') + '-' + k + '.webp'),
-  legacy: { '홍익': ['pride', 'morality', 'consideration', 'responsibility', 'respect', 'humility', 'forgiveness', 'friendship', 'justice', 'honesty', 'fairness', 'cooperation'].map((k, i) => 'asset:illu-' + String(i + 1).padStart(2, '0') + '-' + k) },
-  extra: [['assets/virtue/racha-kick.webp', '라차 발차기'], ['assets/virtue/hi-racha-hello.webp', '라차 인사'], ['assets/virtue/hi-symbol.webp', '홍익 상징 (널리 이롭게)'], ['assets/virtue/hi-cover.webp', '홍익 표지 (가로)']],
+  '홍익': ['pride', 'morality', 'consideration', 'responsibility', 'respect', 'humility', 'forgiveness', 'friendship', 'justice', 'trust', 'fairness', 'cooperation'].map((k, i) => 'assets/virtue/hi-' + String(i + 1).padStart(2, '0') + '-' + k + '.webp'),
+  legacy: { '홍익': ['pride', 'morality', 'consideration', 'responsibility', 'respect', 'humility', 'forgiveness', 'friendship', 'justice', 'honesty', 'fairness', 'cooperation'].map((k, i) => 'asset:illu-' + String(i + 1).padStart(2, '0') + '-' + k).concat(['assets/virtue/hi-10-honesty.webp']),
+    /* 2027-01-01 덕목 수정안: 극기 9월 정의→절제 · 11월 봉사→끈기, 홍익 10월 정직→신뢰 — 예전 기본 그림도 '기본 그림'으로 보고 새 그림으로 바꿈(그림 파일은 그대로 둠) */
+    '극기': ['assets/virtue/kg-09-justice.webp', 'assets/virtue/kg-11-service.webp'] },
+  extra: [['assets/virtue/racha-kick.webp', '라차 발차기'], ['assets/virtue/hi-racha-hello.webp', '라차 인사'], ['assets/virtue/hi-symbol.webp', '홍익 상징 (널리 이롭게)'], ['assets/virtue/hi-cover.webp', '홍익 표지 (가로)'],
+    ['assets/virtue/kg-09-justice.webp', '한가위 달밤 (예전 9월 그림)'], ['assets/virtue/kg-11-service.webp', '봉사 · 띠 매 주기 (예전 11월 그림)'], ['assets/virtue/hi-10-honesty.webp', '정직 · 사실대로 말하기 (예전 10월 그림)'],
+    ['assets/virtue/vx-songpyeon-just.webp', '알맞게 두 개 (절제)'], ['assets/virtue/vx-songpyeon-big.webp', '송편 한 접시'], ['assets/virtue/vx-waterstone.webp', '물방울과 돌 (적수천석)'], ['assets/virtue/vx-stampchart.webp', '연습 도장판 (끈기)'], ['assets/virtue/vx-trustblocks.webp', '믿음 블록 탑 (신뢰)'], ['assets/virtue/vx-promise-heart.webp', '약속 하트']],
   /* 표지 그림: 홍익 해는 팀장님 새 표지(11/20), 극기 해는 예전 단체 그림 */
   cover: { '극기': 'asset:cover-group', '홍익': 'assets/virtue/hi-cover.webp' },
 };

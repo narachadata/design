@@ -8369,7 +8369,7 @@ function renderElems0() {
   if (hadF) { const i = $('#elSearch'); if (i) { i.focus(); try { i.setSelectionRange(caret, caret); } catch (e) {} } }
 }
 /* 그림 이름: 파일 이름에서 (레이어에서 그림끼리 구분되게 — 11/24 검토: 모두 '이미지') */
-const IMG_KO = { 'self-respect': '자기존중', initiative: '주도성', courage: '용기', passion: '열정', courtesy: '예의', gratitude: '감사', patience: '인내', 'self-control': '극기', justice: '정의', honesty: '정직', service: '봉사', pride: '긍지', morality: '도덕성', consideration: '배려', responsibility: '책임감', respect: '존경', humility: '겸손', forgiveness: '용서', friendship: '우정', fairness: '공평', cooperation: '협동', mascot: '마스코트', racha: '라차' };
+const IMG_KO = { 'songpyeon-just': '알맞게 두 개', songpyeon: '송편', waterstone: '물방울과 돌', stampchart: '연습 도장판', trustblocks: '믿음 블록 탑', 'promise-heart': '약속 하트', moderation: '절제', perseverance: '끈기', trust: '신뢰', 'self-respect': '자기존중', initiative: '주도성', courage: '용기', passion: '열정', courtesy: '예의', gratitude: '감사', patience: '인내', 'self-control': '극기', justice: '정의', honesty: '정직', service: '봉사', pride: '긍지', morality: '도덕성', consideration: '배려', responsibility: '책임감', respect: '존경', humility: '겸손', forgiveness: '용서', friendship: '우정', fairness: '공평', cooperation: '협동', mascot: '마스코트', racha: '라차' };
 /* 발표자료 분위기 바꾸기 (11/24 검토: 다 만든 뒤에는 분위기를 못 바꿈) — 글·자리는 그대로, 쓰인 색·글꼴만 새 분위기의 같은 역할 색으로 */
 const isPresDoc = () => !!(doc && Math.abs(doc.w - 508) < 1 && Math.abs(doc.h - 285.75) < 1 && NC.tpl && NC.tpl.presThemes);
 const PRES_KEYS = ['cbg', 'ctx', 'bbg', 'btx', 'ac', 'onAc', 'card', 'sub'];

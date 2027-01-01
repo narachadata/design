@@ -34,7 +34,7 @@ const LIST = [
 ];
 /* 인성 라차 그림 요소 (mm 단위): x·바닥 y·높이 h. 배경 없는 캐릭터는 그대로, 배경 있는 장면(ra-·hi-)은 흰 테두리 카드로 살짝 기울여.
    12/1 팀장님 「계절·절기에 맞는 인성 라차」 — 소식지 표지·일반 템플릿이 함께 씀 */
-const RACHA_CUT = { kick: ['assets/virtue/racha-kick.webp', 650, 785], hello: ['assets/virtue/hi-racha-hello.webp', 677, 790], 'kg-01-self-respect': [0, 937, 852], 'kg-03-courage': [0, 1024, 939], 'kg-04-passion': [0, 938, 833], 'kg-05-courtesy': [0, 1024, 902], 'kg-06-gratitude': [0, 1024, 901], 'kg-07-patience': [0, 970, 913], 'kg-10-honesty': [0, 957, 884], 'kg-11-service': [0, 957, 955], 'kg-12-love': [0, 1024, 1024] };
+const RACHA_CUT = { kick: ['assets/virtue/racha-kick.webp', 650, 785], hello: ['assets/virtue/hi-racha-hello.webp', 677, 790], 'kg-01-self-respect': [0, 937, 852], 'kg-03-courage': [0, 1024, 939], 'kg-04-passion': [0, 938, 833], 'kg-05-courtesy': [0, 1024, 902], 'kg-06-gratitude': [0, 1024, 901], 'kg-07-patience': [0, 970, 913], 'kg-10-honesty': [0, 957, 884], 'kg-11-service': [0, 957, 955], 'kg-09-moderation': [0, 1024, 831], 'kg-11-perseverance': [0, 1024, 714], 'kg-12-love': [0, 1024, 1024] };
 function rachaEls(sp, x, yb, h, uid, o) {
   o = o || {}; const key = typeof sp === 'string' ? sp : sp.racha, ac = (typeof sp === 'object' && sp.ac) || '#E0A526', R = v => Math.round(v * 100) / 100, CUT = RACHA_CUT[key], rot = o.rot != null ? o.rot : -4;
   if (CUT) { const src = CUT[0] || `assets/virtue/${key}.webp`, w = h * CUT[1] / CUT[2]; return [{ id: uid(), type: 'image', src, x: R(o.center ? x - w / 2 : x), y: R(yb - h), w: R(w), h: R(h), rot: 0, fit: 'contain', pos: '50% 50%', flip: false, radius: 0, opacity: 1, name: '라차' }]; }
